@@ -6,6 +6,7 @@
 #   "neo4j>=5.26.0",
 #   "neo4j-mcp-server>=1.6,<2",
 #   "litellm>=1.0",
+#   "fastembed>=0.4",
 # ]
 # ///
 """The plugin's memory MCP server: episodic tools and read-only graph tools.

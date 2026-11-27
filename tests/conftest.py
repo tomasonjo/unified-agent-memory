@@ -6,7 +6,12 @@ database your hooks write to. Connection settings come from the plugin's
 env file or exported NEO4J_* variables, as for the hooks. Without it, only
 the tests that need no graph run::
 
-    UAM_TEST_DATABASE=uam uv run --with pytest --with neo4j pytest tests
+    UAM_TEST_DATABASE=uam uv run --with pytest --with neo4j \\
+        --with detect-secrets pytest tests
+
+The credential tests need detect-secrets and skip without it. Add
+``--with fastembed`` to run the one test that loads the local embedding
+model, which downloads it on first use.
 """
 
 from __future__ import annotations
@@ -51,7 +56,7 @@ def graph(monkeypatch, tmp_path):
     monkeypatch.setenv("UAM_PROJECT_ID", PROJECT)
     monkeypatch.setenv("UAM_USER_ID", MARIA)
     monkeypatch.setenv("UAM_DATA_DIR", str(tmp_path))
-    monkeypatch.delenv("UAM_EMBEDDING_MODEL", raising=False)
+    monkeypatch.setenv("UAM_EMBEDDING_MODEL", "off")
     with common.graph_driver(connection_timeout=5.0) as driver:
         with driver.session(database=TEST_DATABASE) as session:
             session.run("MATCH (n) DETACH DELETE n").consume()
@@ -172,3 +177,32 @@ def summary(headline: str, progress: str, outcome: str = "") -> dict:
         "progress": progress,
         "outcome": outcome,
     }
+
+
+@pytest.fixture
+def learner(monkeypatch):
+    """Scripts the learning job's model: the extraction call, then one
+    safety and consistency call per learning that passed the rule checks."""
+    import extract_learnings
+
+    def install(*responses) -> ScriptedModel:
+        scripted = ScriptedModel(*responses)
+        monkeypatch.setattr(extract_learnings, "_complete", scripted)
+        return scripted
+
+    return install
+
+
+def learning(kind: str, scope: str, statement: str, evidence: list[str],
+             task=None, tool=None, reasoning=None) -> dict:
+    return {
+        "kind": kind, "scope": scope, "statement": statement, "task": task,
+        "tool": tool, "evidence": evidence,
+        "reasoning": reasoning or f"{', '.join(evidence)} support the statement.",
+    }
+
+
+def verdict(relation: str = "new", target=None, date=None, safety: str = "pass",
+            reason: str = "Checked against the stored learnings.") -> dict:
+    return {"safety": safety, "reason": reason, "relation": relation,
+            "target": target, "date": date}

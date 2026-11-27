@@ -778,6 +778,7 @@ ENV_KEYS = (
     "UAM_LLM_MODEL",
     "UAM_CLAUDE_CLI_MODEL",
     "UAM_EMBEDDING_MODEL",
+    "UAM_TASK_MATCH_THRESHOLD",
     "ANTHROPIC_API_KEY",
     "OPENAI_API_KEY",
     "GEMINI_API_KEY",
@@ -816,12 +817,19 @@ ENV_TEMPLATE = """\
 # so one person's machines and addresses share one id. The project key
 # defaults to the repository's directory name; UAM_PROJECT_ID pins it,
 # but set here it pins every repository on this machine, so prefer
-# exporting it per repository. An embedding model (a LiteLLM model
-# string, paid for by its provider key) adds similarity search to the
-# memory tools and recall; without one they search stored text only.
+# exporting it per repository.
 # UAM_USER_ID=
 # UAM_PROJECT_ID=
+
+# Embeddings add similarity search to the memory tools and to the checks
+# on new learnings. The default runs BAAI/bge-small-en-v1.5 on this
+# machine (about 70 MB, downloaded once, no key). A LiteLLM model string
+# uses a provider instead, paid for by its key; "off" searches stored
+# text only. Keep one model per graph: vectors from different models do
+# not compare.
+# UAM_EMBEDDING_MODEL=local
 # UAM_EMBEDDING_MODEL=openai/text-embedding-3-small
+# UAM_EMBEDDING_MODEL=off
 """
 
 

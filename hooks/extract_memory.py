@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["neo4j>=5.26.0", "litellm>=1.0"]
+# dependencies = ["neo4j>=5.26.0", "litellm>=1.0", "fastembed>=0.4"]
 # ///
 """Consolidation: interpret captured events once, in the background.
 
@@ -26,8 +26,13 @@ markers::
     (:Observation)-[:NEXT]->(:Observation)      project timeline
     (:Project)-[:LATEST_OBSERVATION]->(:Observation)
     (:Session)-[:HAS_SUMMARY]->(:SessionSummary)
-    (:ExtractionRun)-[:PROCESSED_EVENT]->(:SessionEvent)
+    (:ExtractionRun {job: 'episode'})-[:PROCESSED_EVENT]->(:SessionEvent)
     (:ExtractionRun)-[:PRODUCED]->(:Observation)
+
+The learning job (``hooks/extract_learnings.py``) reads the same events
+and keeps its own position: its runs carry ``job: 'learning'``, and each
+job counts only its own runs. A run written before the property existed
+counts as an episode run.
 
 How it stays consistent:
 
@@ -101,6 +106,8 @@ PROMPT_LABELS = {
     "cross-session-message": "Message from another session",
     "channel": "Channel message",
 }
+# Which job a run belongs to. Runs from before the property count as this one.
+JOB = "episode"
 LEASE_SECONDS = 600
 MAX_FAILURES = 3
 
@@ -221,7 +228,10 @@ REMOVE s._uam_lock
 PENDING_WINDOW = """
 MATCH (:Session {session_id: $session_id})-[:FIRST_EVENT]->(first:SessionEvent)
 MATCH path = (first)-[:NEXT*0..]->(e:SessionEvent)
-WHERE NOT EXISTS { (:ExtractionRun {status: 'completed'})-[:PROCESSED_EVENT]->(e) }
+WHERE NOT EXISTS {
+    MATCH (r:ExtractionRun {status: 'completed'})-[:PROCESSED_EVENT]->(e)
+    WHERE coalesce(r.job, 'episode') = 'episode'
+}
 WITH e ORDER BY length(path)
 WITH collect(e) AS pending
 WITH pending, [i IN range(0, size(pending) - 1)
@@ -312,7 +322,10 @@ RETURN coalesce(s.extraction_lease_owner = $owner
 ALREADY_PROCESSED = """
 UNWIND $event_ids AS event_id
 MATCH (e:SessionEvent {event_id: event_id})
-WHERE EXISTS { (e)<-[:PROCESSED_EVENT]-(:ExtractionRun {status: 'completed'}) }
+WHERE EXISTS {
+    MATCH (e)<-[:PROCESSED_EVENT]-(r:ExtractionRun {status: 'completed'})
+    WHERE coalesce(r.job, 'episode') = $job
+}
 RETURN count(e) AS processed
 """
 
@@ -432,7 +445,10 @@ WHERE last.timestamp >= datetime() - duration({days: $days})
   AND EXISTS {
     MATCH (s)-[:HAS_EVENT]->(e:SessionEvent)
     WHERE e.event_name IN $closing
-      AND NOT EXISTS { (:ExtractionRun {status: 'completed'})-[:PROCESSED_EVENT]->(e) }
+      AND NOT EXISTS {
+        MATCH (r:ExtractionRun {status: 'completed'})-[:PROCESSED_EVENT]->(e)
+        WHERE coalesce(r.job, 'episode') = 'episode'
+      }
   }
 RETURN s.session_id AS session_id
 ORDER BY last.timestamp DESC
@@ -462,11 +478,31 @@ def _time(value) -> str:
 
 @dataclass
 class Message:
-    """One message of the window, as the model reads it."""
+    """One message of the window, as the model reads it.
+
+    ``event_id`` names the captured event that holds it; a response
+    reassembled from several display flushes names its first flush.
+    ``role`` says who wrote it: ``user`` for a prompt the session's owner
+    typed, ``subagent`` for a background subagent's report, ``other`` for
+    any other prompt the harness submitted, ``agent`` for a response. It
+    is empty for the two notes the worker adds itself (background work at
+    turn end, a turn ended by an API error). ``final`` marks the response
+    that ended a turn.
+    """
 
     time: str
     label: str
     text: str
+    event_id: str = ""
+    role: str = ""
+    final: bool = False
+
+
+def prompt_role(origin: str) -> str:
+    """The role of a submitted prompt, from the origin capture recorded."""
+    if origin == "user":
+        return "user"
+    return "subagent" if origin == "agent-message" else "other"
 
 
 def _comparable(text: str) -> str:
@@ -537,18 +573,21 @@ def window_messages(events: list[dict]) -> list[Message]:
             if key not in displayed:
                 displayed[key] = {"position": position, "event": e, "flushes": [],
                                   "finals": list(e.get("final_responses") or [])}
-            displayed[key]["flushes"].append((e.get("index") or 0, e.get("delta") or ""))
+            displayed[key]["flushes"].append(
+                (e.get("index") or 0, e.get("delta") or "", e["event_id"]))
             continue
         when = _time(e.get("timestamp"))
         if name == "UserPromptSubmit" and e.get("prompt"):
             # Events captured before capture recorded the origin get it here.
             origin = e.get("prompt_origin") or prompt_origin(e["prompt"])
             label = PROMPT_LABELS.get(origin, PROMPT_LABELS["user"])
-            entries.append((position, Message(when, label, str(e["prompt"]))))
+            entries.append((position, Message(
+                when, label, str(e["prompt"]), e["event_id"], prompt_role(origin))))
         elif name == "Stop":
             if e.get("last_assistant_message"):
                 entries.append((position, Message(
-                    when, "Agent final response", str(e["last_assistant_message"]))))
+                    when, "Agent final response", str(e["last_assistant_message"]),
+                    e["event_id"], "agent", True)))
             pending = background_work(e)
             if pending:
                 entries.append((position + 0.5, Message(
@@ -559,7 +598,8 @@ def window_messages(events: list[dict]) -> list[Message]:
             entries.append((position, Message(when, "Turn ended by an API error", text)))
     for response in displayed.values():
         first = response["event"]
-        text = "".join(delta for _, delta in sorted(response["flushes"])).strip()
+        flushes = sorted(response["flushes"])
+        text = "".join(delta for _, delta, _ in flushes).strip()
         prompt_id = first.get("prompt_id")
         turn = response["finals"] + (
             finals.get(prompt_id, []) if prompt_id
@@ -569,7 +609,7 @@ def window_messages(events: list[dict]) -> list[Message]:
             continue
         entries.append((response["position"], Message(
             _time(first.get("timestamp")), "Agent intermediate response",
-            _cut(text, MESSAGE_CHARS),
+            _cut(text, MESSAGE_CHARS), flushes[0][2], "agent",
         )))
     return [m for _, m in sorted(entries, key=lambda entry: entry[0])]
 
@@ -1027,6 +1067,7 @@ class Worker:
         """A failed or truncated run: diagnostics only, no edges."""
         props = {
             "id": f"run:{self.session_id}:{key}:{status}:{uuid.uuid4().hex[:8]}",
+            "job": JOB,
             "status": status,
             "session_id": self.session_id,
             "window_key": key,
@@ -1074,6 +1115,7 @@ class Worker:
             ]
         run_props = {
             "id": f"run:{self.session_id}:{key}",
+            "job": JOB,
             "status": "completed",
             "session_id": self.session_id,
             "window_key": key,
@@ -1108,7 +1150,7 @@ class Worker:
                 raise Stale("the lease expired or passed to another worker")
             if head["version"] != context.summary_version:
                 raise Stale("the summary changed since selection")
-            if tx.run(ALREADY_PROCESSED, event_ids=event_ids).single()["processed"]:
+            if tx.run(ALREADY_PROCESSED, event_ids=event_ids, job=JOB).single()["processed"]:
                 raise Stale("part of the window was processed meanwhile")
             tx.run(CREATE_RUN, props=run_props, event_ids=event_ids).consume()
             if observations:
@@ -1221,10 +1263,10 @@ def sweep_sessions(payload: dict) -> list[str]:
 # --- entry points ---------------------------------------------------------------
 
 
-def _log_file():
+def _log_file(name: str = "extract.log"):
     logs = data_dir() / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    path = logs / "extract.log"
+    path = logs / name
     try:
         if path.stat().st_size > LOG_BYTES:
             path.replace(path.with_suffix(".log.1"))
@@ -1233,17 +1275,19 @@ def _log_file():
     return open(path, "ab")
 
 
-def spawn(mode: str, payload: dict) -> None:
+def spawn(mode: str, payload: dict, script: Path | None = None,
+          log_name: str = "extract.log") -> None:
     """Start a detached worker with the hook payload on its stdin, and return.
 
     A new session, so the worker outlives the hook even when the harness
     ends the hook's process group; stdout is discarded and stderr goes to
     the log. ``sys.executable`` is the interpreter uv set up for this
-    script, dependencies included.
+    script, dependencies included. ``script`` and ``log_name`` let the
+    learning job start its own worker the same way.
     """
-    with _log_file() as log_file:
+    with _log_file(log_name) as log_file:
         proc = subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve()), mode],
+            [sys.executable, str((script or Path(__file__)).resolve()), mode],
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=log_file,

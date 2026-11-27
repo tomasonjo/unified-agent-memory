@@ -1,7 +1,7 @@
 {
   "name": "unified-agent-memory",
-  "version": "0.3.1",
-  "description": "Agent memory that works without being asked: capture every session event, and start each session from standing instructions, bundled or versioned in Neo4j.",
+  "version": "0.4.0",
+  "description": "Agent memory that works without being asked: capture every session event, start each session from standing instructions, and draw episodes and checked learnings from finished work.",
   "author": {
     "name": "Tomaz Bratanic"
   },

@@ -22,6 +22,12 @@ system, one piece per chapter of the book it accompanies:
 4. **Recall.** A new session starts with a recap of recent project
    activity, and the `memory` MCP server lets the agent search and open
    episodes on its own.
+5. **Learnings.** After each turn, a second background worker draws
+   *learnings* from the same events: short, self-contained statements that
+   should change how later work is done. Each one cites the messages or
+   failed tool calls behind it and passes a gate (rule checks in code, then
+   a safety and consistency check by a model) before it is stored. Nothing
+   serves learnings to a session yet; they are read with Cypher.
 
 It also ships one skill. `/orchestrate` turns the agent into a subagent
 orchestrator: hand each phase only the context it needs, verify the
@@ -55,6 +61,8 @@ hooks/
   inject_system_prompt.py  # recall: system prompt -> session context
   default_system_prompt.md # the bundled default prompt (injection's fallback)
   extract_memory.py    # consolidation: captured events -> observations + summary
+  extract_learnings.py # learning job: captured events -> gated learnings
+  learnings.py         # the learning window, the learning gate, the learning writer
   recall.py            # recall: session-start recap, delivery records
   llm.py               # background-agent LLM: headless claude (default) or LiteLLM
   episodes.py          # episodic reads and delivery records (memory server, recall)
@@ -68,7 +76,7 @@ docs/
   episodic-memory.md     # episodic memory design (chapter 3)
 examples/
   sales-data/            # the invented sales data the book's agents query
-tests/                   # consolidation and recall against a scratch database
+tests/                   # consolidation, recall, and learnings against a scratch database
 ```
 
 `mcp.json` carries the file name the
@@ -286,6 +294,89 @@ same script sweeps up windows an interrupted worker left behind. Each
 window's outcome goes to `~/.unified-agent-memory/logs/extract.log`, and
 `extract_memory.py --session ID` consolidates a session by hand.
 
+**`extract_learnings.py`** extracts learnings. It is wired to the same
+three events as `extract_memory.py` and starts a detached worker of its
+own, so a slow or failed run for one kind of memory does not hold up the
+other. Its runs carry `job: 'learning'` (the episode job's carry
+`job: 'episode'`), and each job counts only its own runs, so both read
+every event once. The learning window is everything no completed learning
+run has processed, up to the latest `Stop` or `SessionEnd`: when the run
+for one turn fails, the next run reads that turn again with the new one.
+
+The worker prepares the window before the model call. Each message gets an
+id numbered across the session (`m4`) and its author (the owner's email,
+`agent (intermediate)`, `agent (final)`, or `subagent report`). Each failed
+tool call gets an id (`t1`), the tool's error, and the first later
+successful call to the same tool whose input mostly matches, or
+`unresolved`. Timeouts, rate limits, lost connections, and aborted calls
+are left out. The prompt adds the standing instructions the session
+started with, the stored session summary, and the names of the tools the
+window called. One call returns the learnings, each with a kind (`fact`,
+`preference`, `procedure`, `pitfall`), a scope (`user`, `project`), a
+statement, an optional task and tool, the ids of its evidence, and the
+model's reasoning.
+
+Every learning then passes the learning gate:
+
+- **Rule checks, in code.** Allowed kind and scope, required fields, a
+  statement of at least three words, evidence ids that name something in
+  the window (an invented id is removed, and a learning left without
+  evidence is dropped), a user-scoped learning that cites a prompt its
+  owner typed, and no credential in the statement or the reasoning
+  ([detect-secrets](https://github.com/Yelp/detect-secrets), pattern
+  detectors only). The origin follows from who wrote the cited events:
+  `user_stated` when one is a person's prompt, else `agent_reported`.
+- **Safety and consistency check, by a model.** A hybrid search finds the
+  fifteen closest current learnings the session could receive (its
+  project's and its owner's). One call answers whether the statement is
+  safe to serve and whether it is new, restates one of them, or conflicts
+  with one. Code checks the answer: a restatement counts only between
+  learnings of the same kind, scope, and owner.
+
+The learning writer stores the result in one transaction:
+
+```
+(:Learning {statement, reasoning, kind, scope, origin, status,
+            observed_at, created_at, valid_from, valid_until})
+(:Learning)-[:IN_PROJECT]->(:Project)            project scope only
+(:Learning)-[:FROM_USER]->(:User)                owner of the source session
+(:Learning)-[:FOR_TASK]->(:TaskPattern)
+(:Learning)-[:ABOUT_TOOL]->(:Tool {server, name})
+(:Learning)-[:EVIDENCED_BY {role, ref}]->(:SessionEvent)
+(:Learning)-[:PRODUCED_BY]->(:ExtractionRun {job: 'learning'})
+(newer)-[:CONFLICTS_WITH {reason, date}]->(older)
+(newer)-[:SUPERSEDES {reason, recorded_at}]->(older)
+```
+
+A new learning is stored as a `candidate`. A restatement adds its evidence
+to the stored learning, whose origin is derived again. A conflict is
+settled by who stands behind each learning and when its evidence was
+captured. The newer one supersedes an older one that rests on an agent's
+words: the older is archived, and a date the evidence states closes its
+validity window. When the older one rests on a person's words, both stay
+in service, linked by `CONFLICTS_WITH`. Learnings of different scopes are
+only ever linked, so one person's preference cannot archive a project
+learning. A task name resolves to one `TaskPattern`: first by name,
+ignoring case and spacing, then by the closest existing name when the
+similarity of their embeddings reaches a threshold (0.9 by default,
+measured on the default local model; `UAM_TASK_MATCH_THRESHOLD` changes
+it), else as a new pattern. A tool is linked only if the window's events
+called it.
+
+A dropped learning leaves its position and the rule that dropped it on
+the run (`dropped_json`), never its text, which may be the credential that
+caused the drop. Each window's outcome goes to
+`~/.unified-agent-memory/logs/learn.log`, and
+`extract_learnings.py --session ID` runs a session by hand. To look at
+what was stored:
+
+```
+MATCH (l:Learning)-[x:EVIDENCED_BY]->(e:SessionEvent)
+RETURN l.display_id, l.kind, l.scope, l.origin, l.status, l.statement,
+       collect(x.ref + ' ' + x.role + ' ' + e.event_name) AS evidence
+ORDER BY l.created_at DESC
+```
+
 **`recall.py`** pushes episodes into the session and records what it
 received. At every `SessionStart` it injects a recap, selected by recency
 with no model call:
@@ -380,9 +471,10 @@ the same project, or `UAM_PROJECT_ID` when that is set. The `project`
 argument is a filter, not an authorization check: anyone who can reach the
 database can read all of it through these tools. `search_episodic` matches
 stored text through a fulltext index that consolidation creates on its
-first run (and the server on its first search, if it is missing). Setting
-`UAM_EMBEDDING_MODEL` adds similarity search. Each kind of match is
-scaled by its best score, and a record both find keeps its higher one.
+first run (and the server on its first search, if it is missing).
+Embeddings add similarity search unless `UAM_EMBEDDING_MODEL=off`. Each
+kind of match is scaled by its best score, and a record both find keeps
+its higher one.
 
 The server is read-only by construction. It pins
 `NEO4J_MCP_READ_ONLY=true` for the Neo4j server, which then never
@@ -466,15 +558,15 @@ credential store when no key is set, and the call degrades to headless
 by a hook carries the `UAM_IN_LLM_SUBPROCESS` sentinel, so the plugin's
 own hooks no-op inside it instead of capturing it or recursing.
 
-### Episodic memory
+### Episodic memory and learnings
 
-Episodic memory needs no setup beyond the database and the background LLM.
-Three optional settings change its defaults:
+Neither needs setup beyond the database and the background LLM. Three
+optional settings change the defaults:
 
 ```
 UAM_USER_ID=maria@company.com       # pin the user key
 UAM_PROJECT_ID=renewal-analysis     # pin the project key
-UAM_EMBEDDING_MODEL=openai/text-embedding-3-small
+UAM_EMBEDDING_MODEL=local           # the default; or a LiteLLM model, or off
 ```
 
 The user key defaults to the logged-in account's email. Pin it in a shared
@@ -485,13 +577,20 @@ checkouts of one project have different names, or when unrelated
 repositories share one, so that everyone working on the project lands on
 the same `(:Project)` node. A value in the env file pins every repository
 on the machine, so export it per repository instead; for Claude Code, use
-the `env` block of the repository's `.claude/settings.json`. An embedding
-model is a LiteLLM model string, paid for by its provider's key. The
-`claude-cli` backend has no embeddings, and without a model, search runs
-on stored text alone. The vector index sets no size, so any model works.
-Vectors from two models cannot be compared, though, so after switching
-models the episodes embedded earlier no longer find useful similarity
-matches.
+the `env` block of the repository's `.claude/settings.json`.
+
+Embeddings run on this machine by default: `BAAI/bge-small-en-v1.5` (384
+dimensions) through [fastembed](https://github.com/qdrant/fastembed), with
+no key and nothing sent to a provider. The model files, about 70 MB,
+download once into `~/.unified-agent-memory/models`. `local/<name>` picks
+another fastembed model. Any other value is a LiteLLM model string, such
+as `openai/text-embedding-3-small`, paid for by its provider's key
+(`OPENAI_API_KEY`). `off` turns embeddings off, and search then runs on
+stored text alone. The vector indexes set no size, so any model works.
+Vectors from two models cannot be compared, though, so keep one model per
+graph: after a switch, the records embedded earlier no longer find useful
+similarity matches, and the task threshold, which was measured on the
+default model, needs setting again.
 
 Consolidation is the first background job that calls the LLM, once per
 turn. With the default `claude-cli` backend that is the `claude` CLI's own
@@ -556,18 +655,32 @@ Resolution rules:
 
 ## Tests
 
-`tests/` checks consolidation and recall against a scratch Neo4j
-database, which the tests wipe, with a scripted model in place of the real
-one: the chapter's handoff between two users, leases, stale workers,
-window splits, the input budget, and the recall delivery records. Name the
-database in `UAM_TEST_DATABASE`, never the one your hooks write to; the
-connection comes from the env file as for the hooks:
+`tests/` checks consolidation, recall, and learning extraction against a
+scratch Neo4j database, which the tests wipe, with a scripted model in
+place of the real one: the chapter's handoff between two users, leases,
+stale workers, window splits, the input budget, the recall delivery
+records, the learning gate's rule checks, and each outcome of the safety
+and consistency check. Name the database in `UAM_TEST_DATABASE`, never
+the one your hooks write to; the connection comes from the env file as for
+the hooks:
 
 ```
-UAM_TEST_DATABASE=uam uv run --with pytest --with neo4j pytest tests
+UAM_TEST_DATABASE=uam uv run --with pytest --with neo4j --with detect-secrets pytest tests
 ```
+
+The credential tests skip without detect-secrets. Add `--with fastembed`
+to run the test that loads the local embedding model.
 
 ## Upgrading an existing graph
+
+**To 0.4.0.** No migration is needed. Extraction runs written earlier
+carry no `job` and count as episode runs. Sessions from before the upgrade
+have no learning runs, so the startup sweep works through this user's
+sessions of the last seven days, five per session start, and a resumed
+session is read from its beginning. Embeddings are now on by default with
+the local model: a graph that already holds vectors from another model
+should keep `UAM_EMBEDDING_MODEL` set to that model, and
+`UAM_EMBEDDING_MODEL=off` keeps the earlier text-only search.
 
 Earlier versions copied the injected prompt onto each `SessionStart`
 event (`prompt_content`, `prompt_version`), put a `version` on

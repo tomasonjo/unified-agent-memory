@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["litellm>=1.0", "tenacity>=8.0"]
+# dependencies = ["litellm>=1.0", "tenacity>=8.0", "fastembed>=0.4"]
 # ///
 """LLM access for Unified Agent Memory's background agents.
 
@@ -33,11 +33,22 @@ One entry point, :func:`llm_complete`, behind one backend knob
   to ``ANTHROPIC_API_KEY``, and degrading to headless ``claude -p``
   when neither is usable.
 
-Retrieval embeddings are separate from completions: :func:`embed_texts`
-calls the LiteLLM model named by ``UAM_EMBEDDING_MODEL``, whatever the
-backend, because headless Claude Code has no embeddings endpoint. With no
-model set, :func:`embeddings_ready` is false and retrieval stays on
-fulltext search.
+Retrieval embeddings are separate from completions, because headless
+Claude Code has no embeddings endpoint. :func:`embed_texts` uses the model
+named by ``UAM_EMBEDDING_MODEL``, whatever the backend:
+
+- unset, or ``local``: ``BAAI/bge-small-en-v1.5`` (384 dimensions), run on
+  this machine by fastembed. Nothing leaves the machine and no key is
+  needed; the model files (about 70 MB) download once into the plugin's
+  data directory. ``local/<name>`` picks another fastembed model.
+- any other value: a LiteLLM model string, such as
+  ``openai/text-embedding-3-small``, paid for by its provider key.
+- ``off``: no embeddings. :func:`embeddings_ready` is false and retrieval
+  stays on fulltext search.
+
+Vectors from different models do not compare, so a graph keeps to the
+model it started with; after a change, the stored vectors need
+re-embedding.
 
 The module mirrors the sister meta-knowledge-graph project's design and
 imports with the standard library alone; litellm is imported lazily
@@ -72,6 +83,11 @@ DEFAULT_CLAUDE_CLI_MODEL = "haiku"
 DEFAULT_CLAUDE_CLI_TIMEOUT = 300.0
 DEFAULT_NUM_RETRIES = 2
 EMBEDDING_TIMEOUT_SECONDS = 10.0
+# ``local/<fastembed model name>`` runs on this machine; anything else is a
+# LiteLLM model string.
+LOCAL_EMBEDDING_PREFIX = "local/"
+DEFAULT_EMBEDDING_MODEL = LOCAL_EMBEDDING_PREFIX + "BAAI/bge-small-en-v1.5"
+EMBEDDINGS_OFF = ("off", "none", "false", "0")
 
 CLAUDE_CODE_CREDENTIAL_SERVICE = "Claude Code-credentials"
 OAUTH_TOKEN_PREFIX = "sk-ant-oat"
@@ -100,34 +116,69 @@ def num_retries() -> int:
 
 
 def embedding_model() -> str:
-    """LiteLLM embedding model string from ``UAM_EMBEDDING_MODEL``; empty when unset."""
-    return (os.getenv("UAM_EMBEDDING_MODEL") or "").strip()
+    """The embedding model from ``UAM_EMBEDDING_MODEL``; empty when turned off.
+
+    Unset or ``local`` means the default local model. ``local/<name>``
+    names another fastembed model, ``off`` turns embeddings off, and
+    anything else is a LiteLLM model string.
+    """
+    value = (os.getenv("UAM_EMBEDDING_MODEL") or "").strip()
+    if not value or value.lower() == "local":
+        return DEFAULT_EMBEDDING_MODEL
+    if value.lower() in EMBEDDINGS_OFF:
+        return ""
+    return value
 
 
 def embeddings_ready() -> bool:
-    """True when an embedding model is configured.
+    """True unless embeddings are turned off.
 
-    Embeddings are optional: without a model, retrieval runs on fulltext
-    alone and the memory tools keep the same row contract. The claude-cli
-    backend has no embeddings endpoint, so a model here always goes
-    through LiteLLM and its provider key.
+    Without them, retrieval runs on fulltext alone and the memory tools
+    keep the same row contract. The claude-cli backend has no embeddings
+    endpoint, so a model here runs either on this machine or through
+    LiteLLM and its provider key.
     """
     return bool(embedding_model())
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
     """Embed ``texts`` with the configured model, one vector per text."""
+    model = embedding_model()
+    if model.startswith(LOCAL_EMBEDDING_PREFIX):
+        return _embed_local(model[len(LOCAL_EMBEDDING_PREFIX):], texts)
     os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
     import litellm
 
     response = litellm.embedding(
-        model=embedding_model(), input=texts, timeout=EMBEDDING_TIMEOUT_SECONDS
+        model=model, input=texts, timeout=EMBEDDING_TIMEOUT_SECONDS
     )
     vectors = []
     for item in response.data:
         vector = item["embedding"] if isinstance(item, dict) else item.embedding
         vectors.append([float(value) for value in vector])
     return vectors
+
+
+_local_models: dict = {}
+
+
+def _embed_local(name: str, texts: list[str]) -> list[list[float]]:
+    """Embed on this machine with fastembed, which runs the model on ONNX.
+
+    The model is loaded once per process and its files are kept under the
+    plugin's data directory: fastembed's own default is a temporary
+    directory, which a reboot can clear.
+    """
+    model = _local_models.get(name)
+    if model is None:
+        from fastembed import TextEmbedding
+
+        from common import data_dir
+
+        cache = data_dir() / "models"
+        cache.mkdir(parents=True, exist_ok=True)
+        model = _local_models[name] = TextEmbedding(model_name=name, cache_dir=str(cache))
+    return [[float(value) for value in vector] for vector in model.embed(texts)]
 
 
 def completion_model() -> str:

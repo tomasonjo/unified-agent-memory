@@ -1,5 +1,5 @@
 {
-  "description": "Unified Agent Memory hooks, one concern per script. log_event.py captures every lifecycle event as a :SessionEvent chain in Neo4j, including those that fire inside subagents and workflow agents. It is not wired to WorktreeCreate or WorktreeRemove: a hook there replaces the harness's own worktree handling. inject_system_prompt.py injects the standing instructions at session start. extract_memory.py consolidates captured events into episodes: on Stop and SessionEnd it starts a detached worker and returns, and on SessionStart (startup) it sweeps up windows an interrupted worker left behind. recall.py injects a recap of recent project activity at session start and records what the memory tools returned. All are PEP 723 uv scripts, run from ${CLAUDE_PLUGIN_ROOT}, which the harness sets for an installed plugin and for a --plugin-dir checkout.",
+  "description": "Unified Agent Memory hooks, one concern per script. log_event.py captures every lifecycle event as a :SessionEvent chain in Neo4j, including those that fire inside subagents and workflow agents. It is not wired to WorktreeCreate or WorktreeRemove: a hook there replaces the harness's own worktree handling. inject_system_prompt.py injects the standing instructions at session start. extract_memory.py consolidates captured events into episodes: on Stop and SessionEnd it starts a detached worker and returns, and on SessionStart (startup) it sweeps up windows an interrupted worker left behind. extract_learnings.py draws learnings from the same events with a worker, a prompt, and a position of its own, on the same three events: it checks each learning in code and with one more model call before storing it. recall.py injects a recap of recent project activity at session start and records what the memory tools returned. All are PEP 723 uv scripts, run from ${CLAUDE_PLUGIN_ROOT}, which the harness sets for an installed plugin and for a --plugin-dir checkout.",
   "hooks": {
     "SessionStart": [
       {
@@ -34,6 +34,15 @@
           {
             "type": "command",
             "command": "uv run --script \"${CLAUDE_PLUGIN_ROOT}/hooks/extract_memory.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --script \"${CLAUDE_PLUGIN_ROOT}/hooks/extract_learnings.py\""
           }
         ]
       }
@@ -154,6 +163,14 @@
             "command": "uv run --script \"${CLAUDE_PLUGIN_ROOT}/hooks/extract_memory.py\""
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --script \"${CLAUDE_PLUGIN_ROOT}/hooks/extract_learnings.py\""
+          }
+        ]
       }
     ],
     "StopFailure": [
@@ -250,6 +267,14 @@
           {
             "type": "command",
             "command": "uv run --script \"${CLAUDE_PLUGIN_ROOT}/hooks/extract_memory.py\""
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --script \"${CLAUDE_PLUGIN_ROOT}/hooks/extract_learnings.py\""
           }
         ]
       }
