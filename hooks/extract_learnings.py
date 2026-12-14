@@ -67,7 +67,9 @@ if str(HOOK_DIR) not in sys.path:
 
 import episodes  # noqa: E402
 import extract_memory as em  # noqa: E402
+import feedback  # noqa: E402
 import learnings  # noqa: E402
+import serving  # noqa: E402
 from common import (  # noqa: E402
     append_event,
     graph_driver,
@@ -220,12 +222,35 @@ class Context:
 
 @dataclass
 class Gated:
-    """A window's learnings after the gate."""
+    """A window's learnings after the gate, with the feedback and the
+    ``applied`` links the same output carried."""
 
     decisions: list
     dropped: list[dict]
     tasks: dict[int, dict]
     returned: int
+    feedback: list = None
+    applied: list = None
+
+
+@dataclass
+class Stored:
+    """The learnings the window's output may name."""
+
+    received: list[dict]
+    own: list[dict]
+    recorded: list[dict]
+
+    def by_display(self, rows) -> dict:
+        return {str(row["display_id"]).lower(): row for row in rows if row.get("display_id")}
+
+
+APPLY_LINKS = """
+UNWIND $links AS link
+MATCH (l:Learning {id: link.learning})
+MATCH (e:SessionEvent {event_id: link.event_id})
+MERGE (l)-[:APPLIED_AT]->(e)
+"""
 
 
 class Failed(RuntimeError):
@@ -345,6 +370,16 @@ class Worker:
                 # window stays unprocessed and the next trigger reads it.
                 return False
 
+    def stored(self, window: list[dict], context: Context) -> Stored:
+        run = episodes.reader(self.db)
+        until = episodes._native(window[-1].get("timestamp"))
+        received = run(learnings.RECEIVED, session_id=self.session_id,
+                       until=(until or datetime.now(timezone.utc)).isoformat())
+        own = run(learnings.OWN_USER_LEARNINGS, owner=context.owner, served=serving.SERVED)
+        recorded = run(learnings.RECORDED_FEEDBACK, session_id=self.session_id,
+                       event_ids=[e["event_id"] for e in window])
+        return Stored(received, own, recorded)
+
     def process(self, window: list[dict], key: str) -> em.Outcome:
         context = self.context()
         prepared = learnings.prepare_window(
@@ -359,8 +394,11 @@ class Worker:
                 return em.Outcome("stale", str(exc))
             return em.Outcome("lifecycle")
         standing = em._cut(context.standing, STANDING_CHARS) if context.standing else None
+        stored = self.stored(window, context)
+        lists = dict(received=stored.received, own=stored.own, recorded=stored.recorded)
         frame = learnings.extraction_input(
-            context.project, context.owner, standing, context.summary, "", prepared.tools)
+            context.project, context.owner, standing, context.summary, "", prepared.tools,
+            **lists)
         budget = (INPUT_CHARS - len(learnings.EXTRACTION_INSTRUCTIONS)
                   - len(frame) - 400)
         text = learnings.fit_window(prepared, budget, MESSAGE_FLOOR)
@@ -368,7 +406,7 @@ class Worker:
             return em.Outcome("split", "input over budget", em.split_point(window, budget))
         prompt = learnings.extraction_input(
             context.project, context.owner, standing, context.summary, text,
-            prepared.tools)
+            prepared.tools, **lists)
         messages = [
             {"role": "system", "content": learnings.EXTRACTION_INSTRUCTIONS},
             {"role": "user", "content": prompt},
@@ -381,7 +419,8 @@ class Worker:
             self.record(key, window, "failed", f"model call failed: {exc}", input_chars)
             return em.Outcome("failed", f"model call failed: {exc}")
         try:
-            raw = em.parse_response(answer).get("learnings")
+            output = em.parse_response(answer)
+            raw = output.get("learnings")
             if not isinstance(raw, list):
                 raise em.Invalid("learnings must be a list")
         except em.Truncated as exc:
@@ -390,11 +429,22 @@ class Worker:
         except em.Invalid as exc:
             self.record(key, window, "failed", f"invalid output: {exc}", input_chars)
             return em.Outcome("invalid", str(exc))
+        refs = prepared.refs()
+        received = stored.by_display(stored.received)
+        checked = feedback.check(
+            output.get("feedback"), refs, received, stored.by_display(stored.own),
+            {row["id"] for row in stored.recorded}, context.owner, self.session_id,
+            context.project)
+        said = {row["event"] for row in stored.recorded} | {
+            item.from_event for item in checked.items if item.from_event}
         try:
-            gated = self.gate(raw, prepared, context)
+            gated = self.gate(raw, prepared, context, said)
         except Failed as exc:
             self.record(key, window, "failed", str(exc), input_chars)
             return em.Outcome("failed", str(exc))
+        gated.feedback = checked.items
+        gated.dropped += [{**d, "by": "feedback"} for d in checked.dropped]
+        gated.applied = learnings.applied_links(output.get("applied"), refs, received)
         try:
             written = self.commit(window, key, context, prepared, gated,
                                   model=self.model, input_chars=input_chars)
@@ -409,16 +459,22 @@ class Worker:
 
     # the gate ----------------------------------------------------------------
 
-    def gate(self, raw: list, prepared: learnings.Window, context: Context) -> Gated:
+    def gate(self, raw: list, prepared: learnings.Window, context: Context,
+             feedback_events: set[str] = frozenset()) -> Gated:
         """Each proposed learning through the rule checks, then the safety
         and consistency check.
 
+        A learning that cites a message which gave feedback on a stored
+        learning is dropped first: that message is handled as feedback.
         A failed judge call fails the run, since nothing is stored
         unchecked. An answer the code cannot read drops that one learning.
         """
         refs = prepared.refs()
         proposals, dropped = [], []
         for position, item in enumerate(raw, start=1):
+            if learnings.cites_feedback(item, refs, feedback_events):
+                dropped.append({"position": position, "by": "rule", "reason": "feedback_message"})
+                continue
             try:
                 proposal, rule = learnings.rule_checks(item, position, refs, prepared.tools)
             except Exception as exc:
@@ -460,6 +516,10 @@ class Worker:
         if named:
             resolver = learnings.TaskResolver(run, _embed)
             tasks = {d.proposal.position: resolver.resolve(d.proposal.task) for d in named}
+            request = (context.summary or {}).get("request") or next(
+                (item.text for item in prepared.items if item.role == "user"), None)
+            for pattern in {id(p): p for p in tasks.values()}.values():
+                learnings.add_request(pattern, request, _embed)
         return Gated(decisions, dropped, tasks, len(raw))
 
     # writes ------------------------------------------------------------------
@@ -504,6 +564,15 @@ class Worker:
         }
         run_props = {k: v for k, v in run_props.items() if v is not None}
         event_ids = [e["event_id"] for e in window]
+        # Corrections waiting for this writer, and their new statements'
+        # embeddings, computed before the transaction.
+        pending = em._rows(self.db, feedback.ACCEPTED, session_id=self.session_id)
+        statements = [(row["f"]["id"], row["f"]["statement"]) for row in pending
+                      if row["f"]["verdict"] == "correct" and row["f"].get("statement")]
+        statements += [(item.id, item.statement) for item in gated.feedback or []
+                       if item.verdict == "correct" and item.status == "accepted"]
+        vectors = _embed([text for _, text in statements]) if statements else None
+        embeddings = {key: vectors[i] for i, (key, _) in enumerate(statements)} if vectors else {}
 
         def work(tx):
             head = tx.run(LOCK_AND_CHECK, session_id=self.session_id,
@@ -522,6 +591,17 @@ class Worker:
             written = learnings.write(
                 tx, gated.decisions, run_id, self.session_id, key, context.project,
                 context.owner, gated.tasks, display_numbers)
+            for item in gated.feedback or []:
+                feedback.record(tx, item)
+            if gated.applied:
+                tx.run(APPLY_LINKS, links=gated.applied).consume()
+            rows = [record.data() for record in
+                    tx.run(feedback.ACCEPTED, session_id=self.session_id)]
+            if rows:
+                applied = feedback.apply(tx, rows, run_id, display_numbers, embeddings)
+                tx.run("MATCH (r:ExtractionRun {id: $run_id}) "
+                       "SET r.feedback_applied = $count, r.versions = $versions",
+                       run_id=run_id, count=len(rows), versions=applied.versions).consume()
             tx.run(
                 "MATCH (r:ExtractionRun {id: $run_id}) "
                 "SET r.learnings_stored = $stored, r.learnings_restated = $restated",

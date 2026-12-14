@@ -35,6 +35,10 @@ CREATE (:Session {session_id: 's-maria', display_id: 's1',
 
 @pytest.fixture
 def indexed(graph):
+    # Learning indexes another run left in the scratch database are not
+    # this test's concern.
+    for name in ("learning_embedding", "task_request_embedding"):
+        graph.session.run(f"DROP INDEX {name} IF EXISTS").consume()
     graph.session.run(
         "CREATE VECTOR INDEX observation_embedding IF NOT EXISTS "
         "FOR (o:Observation) ON (o.embedding) OPTIONS {indexConfig: "

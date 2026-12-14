@@ -9,7 +9,8 @@ Wired in hooks/hooks.json for SessionStart, InstructionsLoaded,
 UserPromptSubmit, UserPromptExpansion, PreToolUse, PostToolUse,
 PostToolUseFailure, PermissionDenied, Notification, MessageDisplay, Stop,
 StopFailure, SubagentStart, SubagentStop, TaskCreated, TaskCompleted,
-PreCompact, PostCompact, PostModelSwitch, and SessionEnd. Reads the hook
+PreCompact, PostCompact, PostModelSwitch, Elicitation, ElicitationResult,
+and SessionEnd. Reads the hook
 payload from stdin and appends one :SessionEvent to the per-session chain,
 the same episodic shape the meta-knowledge-graph sister project uses::
 
@@ -293,6 +294,11 @@ def build_event_props(data: dict) -> dict:
         "parent_file_path": data.get("parent_file_path"),
         "notification_type": data.get("notification_type"),
         "message": data.get("message"),
+        # Elicitation and ElicitationResult: the MCP server that asked, and
+        # the person's answer to its form.
+        "mcp_server_name": data.get("mcp_server_name"),
+        "action": data.get("action"),
+        "content": data.get("content"),
         "transcript_path": data.get("transcript_path"),
     }
     props = {k: _storable(v) for k, v in props.items() if v is not None}

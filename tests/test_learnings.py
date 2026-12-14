@@ -61,6 +61,16 @@ PO_PITFALL = (
     "characters reserved in a fulltext query. Put such a number in quotes when "
     "searching the notes for it."
 )
+# What the prompt lists after the window since learnings are served: the
+# learnings the session received, the owner's own, and feedback already
+# recorded.
+STORED_SECTIONS = (
+    "\n\nLearnings this session received:\nnone\n\n"
+    "The session owner's own user learnings:\nnone\n\n"
+    "Feedback already recorded in this window:\nnone"
+)
+
+
 SAM_OUTPUT = {"learnings": [
     learning("fact", "project", AUGUST_FACT, ["m2", "m3"], task="renewal planning"),
     learning("preference", "user", TABLE_PREFERENCE, ["m1"], task="renewal rate reporting"),
@@ -90,6 +100,29 @@ def sam_turn(session_id: str = "s-sam", start: bool = True) -> None:
             tool_use_id=retried, tool_response="3 notes", prompt_id=prompt_id)
     capture(session_id, "Stop", last_assistant_message=FINAL, stop_hook_active=False,
             prompt_id=prompt_id)
+
+
+def test_the_memory_tools_stay_out_of_the_window(graph, learner):
+    revise = "mcp__plugin_unified-agent-memory_memory__revise_learning"
+    guest = "mcp__plugin_unified-agent-memory_memory__read-cypher"
+    capture("s-sam", "SessionStart", source="startup")
+    prompt_id = uuid.uuid4().hex
+    capture("s-sam", "UserPromptSubmit", prompt=ASK, prompt_id=prompt_id)
+    for tool, error in [(revise, "Input should be 'confirm', 'correct'"),
+                        (guest, "Invalid input 'MATCHH'")]:
+        call = f"toolu_{uuid.uuid4().hex[:12]}"
+        capture("s-sam", "PreToolUse", tool_name=tool, tool_input={"x": 1},
+                tool_use_id=call, prompt_id=prompt_id)
+        capture("s-sam", "PostToolUseFailure", tool_name=tool, tool_input={"x": 1},
+                tool_use_id=call, prompt_id=prompt_id, error=error)
+    capture("s-sam", "Stop", last_assistant_message=FINAL, stop_hook_active=False,
+            prompt_id=prompt_id)
+    scripted = learner({"learnings": []})
+    el.extract(["s-sam"])
+    user = scripted.calls[0][1]["content"]
+    assert revise not in user and "Input should be" not in user
+    assert f"[t1] failed tool call to {guest}:" in user
+    assert f"Tools called in the window:\n{guest}" + STORED_SECTIONS in user
 
 
 def simple_turn(session_id: str, prompt: str, final: str, start: bool = False) -> None:
@@ -137,7 +170,7 @@ def test_a_turn_yields_learnings_linked_to_their_evidence(graph, learner):
     assert f"[t1] failed tool call to {READ_CYPHER}:" in user
     assert "error: Cannot parse 'PO-4471/B'" in user and "paired retry that succeeded:" in user
     assert f"[m3] agent (final):\n{FINAL}" in user
-    assert user.endswith(f"Tools called in the window:\n{READ_CYPHER}")
+    assert user.endswith(f"Tools called in the window:\n{READ_CYPHER}" + STORED_SECTIONS)
     assert "3 notes" not in user  # results of successful calls stay unread
     judge_system, judged = (m["content"] for m in scripted.calls[1])
     assert judge_system == lg.JUDGE_INSTRUCTIONS
@@ -732,7 +765,7 @@ def test_the_window_holds_only_the_main_agents_events(graph, learner):
     # The subagent's own failed call and final message are on its branch.
     assert "failed tool call" not in user and "[t1]" not in user
     assert "[m3] subagent report:" in user
-    assert user.endswith("Tools called in the window:\nnone")
+    assert user.endswith("Tools called in the window:\nnone" + STORED_SECTIONS)
     # A subagent's report is not the owner's words, so it cannot back a user learning.
     assert stored(graph) == []
     assert json.loads(graph.value(
@@ -767,7 +800,10 @@ def test_events_after_the_latest_stop_wait_for_their_own_turn(graph, learner):
 
 
 def test_a_window_over_the_budget_is_split_and_ids_continue(graph, learner, monkeypatch):
-    monkeypatch.setattr(el, "INPUT_CHARS", 6_000)
+    # The budget left for the window is what it was before the prompt
+    # gained its chapter 5 rules and sections, so the window splits where
+    # it did.
+    monkeypatch.setattr(el, "INPUT_CHARS", 6_000 + 1_508 + len(STORED_SECTIONS))
     monkeypatch.setattr(el, "MESSAGE_FLOOR", 1_200)
     capture("s-sam", "SessionStart", source="startup")
     for number in range(3):

@@ -1,20 +1,29 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["neo4j>=5.26.0"]
+# dependencies = ["neo4j>=5.26.0", "litellm>=1.0", "fastembed>=0.4"]
 # ///
-"""Recall: push episodes into a session, and record what it received.
+"""Recall: push memory into a session, and record what it received.
 
-One script, two entry points, chosen by the hook event:
+One script, four entry points, chosen by the hook event:
 
 - ``SessionStart`` (every source): a recap of recent project activity, so
-  the agent starts aware of the team's work. Selection is code, by recency;
-  no model call. The block names the project, labels itself as history, and
-  says how to open more, because it lands beside the standing instructions
-  from another hook and must stand alone.
-- ``PostToolUse`` on the memory server's ``search_episodic`` and
-  ``expand_episodic``: records what those tools returned, so the delivery
-  record covers what the agent opened itself, not only what hooks pushed.
+  the agent starts aware of the team's work, then the learnings with no
+  task (the user's own and the project's, newest first), then notices of
+  changes to learnings that reached the user's work. Selection is code;
+  no model call. Each block names what it is and how to open more,
+  because it lands beside the standing instructions from another hook and
+  must stand alone.
+- ``UserPromptSubmit``, for a prompt a person typed: up to three learnings
+  whose statement, or whose task pattern's requests, is close to the
+  prompt, skipping any the main agent already received.
+- ``PostToolUseFailure``: up to two of the project's pitfalls close to the
+  error and the failed input, placed beside the error.
+- ``PostToolUse`` on the memory server's search and expand tools: records
+  what they returned, so the delivery record covers what the agent opened
+  itself, not only what hooks pushed.
+
+A learning in an open conflict is always delivered with the other side.
 
 Every delivery is recorded on the event that carried it: the exact block on
 the event, and ``INJECTED_AT`` from each memory it names. Each
@@ -40,30 +49,49 @@ if str(HOOK_DIR) not in sys.path:
     sys.path.insert(0, str(HOOK_DIR))
 
 import episodes  # noqa: E402
+import learnings  # noqa: E402
+import serving  # noqa: E402
 from common import (  # noqa: E402
     append_event,
     graph_driver,
     in_llm_subprocess,
     load_env,
     neo4j_config,
+    prompt_origin,
     read_payload,
 )
 from log_event import build_event_props  # noqa: E402
 
 # Seconds each entry point may take before it gives up and delivers
 # nothing. The hook timeouts in hooks.json are only a backstop.
-BUDGETS = {"SessionStart": 5.0, "PostToolUse": 5.0}
+BUDGETS = {"SessionStart": 5.0, "PostToolUse": 5.0, "UserPromptSubmit": 5.0,
+           "PostToolUseFailure": 5.0}
 # mcp__plugin_unified-agent-memory_memory__search_episodic as a plugin
 # server; mcp__memory__search_episodic when the same server is configured
 # directly. The delivery channel is the verb: search or expand.
-MEMORY_TOOL = re.compile(r"_memory__(search|expand)_episodic$")
+MEMORY_TOOL = re.compile(r"_memory__(search|expand)_(episodic|learnings|learning)$")
+
+
+def embed(text: str):
+    """The embedding of ``text``, or None when embeddings are off or fail."""
+    from llm import embed_texts, embeddings_ready
+
+    if not text or not embeddings_ready():
+        return None
+    try:
+        return embed_texts([text])[0]
+    except Exception as exc:
+        print(f"[recall] embedding failed: {exc!r}", file=sys.stderr)
+        return None
 
 
 def recap(db, payload: dict) -> str | None:
-    """Recent sessions and activity in the project, as a session-start block.
+    """Recent sessions and activity in the project, the learnings with no
+    task, and changes to learnings that reached the user's work, as one
+    session-start block.
 
     The block is recorded on its ``SessionStart`` event before it is
-    returned for the harness.
+    returned for the harness. A notice is shown to a person once.
     """
     session_id = str(payload.get("session_id") or "")
     event_id = append_event(db, session_id, "SessionStart", build_event_props(payload))
@@ -71,15 +99,100 @@ def recap(db, payload: dict) -> str | None:
     state = episodes.session_state(run, session_id)
     if not state or not state["project"]:
         return None
-    rows = episodes.recap_rows(run, state["project"], session_id, state["user"])
-    block = episodes.render_recap(
-        state["project"], rows["sessions"], rows["observations"], rows["own"]
+    project, user = state["project"], state["user"]
+    rows = episodes.recap_rows(run, project, session_id, user)
+    blocks = []
+    episode_block = episodes.render_recap(
+        project, rows["sessions"], rows["observations"], rows["own"]
     )
-    if not block:
+    if episode_block:
+        blocks.append(episode_block)
+    general = serving.recap_learnings(run, project, user)
+    if general:
+        blocks.append(serving.render_block(
+            f"Stored learnings for all work on {project}:", general))
+    notices = serving.change_notices(run, project, user)
+    if notices:
+        blocks.append(serving.render_notices(notices))
+    if not blocks:
         return None
+    block = "\n\n".join(blocks)
     shown = rows["sessions"] + rows["observations"] + ([rows["own"]] if rows["own"] else [])
     keys = list(dict.fromkeys(row["key"] for row in shown))
-    db.execute_write(episodes.record_delivery, event_id, block, "recap", keys)
+
+    def record(tx) -> None:
+        episodes.record_delivery(tx, event_id, block, "recap", keys)
+        if notices:
+            serving.record_delivery(tx, event_id, None, "notice",
+                                    serving.notice_keys(notices))
+        if general:
+            serving.record_delivery(tx, event_id, None, "recap",
+                                    serving.learning_ids(general))
+
+    db.execute_write(record)
+    return block
+
+
+def prompt_learnings(db, payload: dict) -> str | None:
+    """Learnings beside a prompt a person typed.
+
+    A subagent's report, a message from another session, or a teammate's
+    message gets nothing: the work it describes is done, or no person is
+    there to dispute what is delivered.
+    """
+    prompt = payload.get("prompt")
+    if not isinstance(prompt, str) or not prompt.strip() or prompt_origin(prompt) != "user":
+        return None
+    session_id = str(payload.get("session_id") or "")
+    vector = embed(prompt)
+    if vector is None:
+        return None
+    event_id = append_event(db, session_id, "UserPromptSubmit", build_event_props(payload))
+    run = episodes.reader(db)
+    state = episodes.session_state(run, session_id)
+    if not state or not state["project"]:
+        return None
+    rows, vias = serving.prompt_learnings(run, vector, state["project"], state["user"],
+                                          session_id)
+    if not rows:
+        return None
+    block = serving.render_block(
+        f"Stored learnings that match this prompt, from {state['project']}:", rows, vias)
+    db.execute_write(serving.record_delivery, event_id, block, "prompt",
+                     serving.learning_ids(rows))
+    return block
+
+
+def failure_pitfalls(db, payload: dict) -> str | None:
+    """The project's pitfalls beside a failed tool call.
+
+    Skips the failures the learning job leaves out (timeouts, rate limits,
+    aborted calls), which no stored pitfall should describe.
+    """
+    error = str(payload.get("tool_error") or payload.get("error") or "")
+    if learnings.transient({"tool_error": error, "is_interrupt": payload.get("is_interrupt")}):
+        return None
+    name = str(payload.get("tool_name") or "")
+    tool_input = learnings._input_text({"tool_input": payload.get("tool_input")})
+    vector = embed(f"{error}\n{tool_input}"[:4000])
+    if vector is None:
+        return None
+    session_id = str(payload.get("session_id") or "")
+    event_id = append_event(db, session_id, "PostToolUseFailure", build_event_props(payload))
+    run = episodes.reader(db)
+    state = episodes.session_state(run, session_id)
+    if not state or not state["project"]:
+        return None
+    tool = learnings.parse_tool(name)
+    rows = serving.failure_pitfalls(run, vector, state["project"], session_id,
+                                    tool["server"], tool["name"])
+    if not rows:
+        return None
+    block = serving.render_block(
+        f"The call to {name} failed. Stored pitfalls that match the error, "
+        f"from {state['project']}:", rows)
+    db.execute_write(serving.record_delivery, event_id, block, "failure",
+                     serving.learning_ids(rows))
     return block
 
 
@@ -107,7 +220,8 @@ def response_text(response) -> str:
 
 
 def tool_delivery(db, payload: dict) -> None:
-    """Record what ``search_episodic`` or ``expand_episodic`` returned.
+    """Record what a memory tool returned: ``search_episodic``,
+    ``expand_episodic``, ``search_learnings``, or ``expand_learning``.
 
     Every memory the response names is linked to its ``PostToolUse`` event.
     A subagent's call is recorded the same way; its event carries the
@@ -122,16 +236,24 @@ def tool_delivery(db, payload: dict) -> None:
         return None
     session_id = str(payload.get("session_id") or "")
     event_id = append_event(db, session_id, "PostToolUse", build_event_props(payload))
-    refs = episodes.resolve_display_ids(episodes.reader(db), episodes.display_ids(text))
-    db.execute_write(
-        episodes.record_delivery, event_id, text, channel, list(refs.values())
-    )
+    run = episodes.reader(db)
+    refs = episodes.resolve_display_ids(run, episodes.display_ids(text))
+    learned = serving.resolve_display_ids(run, serving.display_ids(text))
+
+    def record(tx) -> None:
+        episodes.record_delivery(tx, event_id, text, channel, list(refs.values()))
+        if learned:
+            serving.record_delivery(tx, event_id, None, channel, learned)
+
+    db.execute_write(record)
     return None
 
 
 HANDLERS = {
     "SessionStart": recap,
     "PostToolUse": tool_delivery,
+    "UserPromptSubmit": prompt_learnings,
+    "PostToolUseFailure": failure_pitfalls,
 }
 
 
