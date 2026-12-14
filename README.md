@@ -76,6 +76,8 @@ docs/
   episodic-memory.md     # episodic memory design (chapter 3)
 examples/
   sales-data/            # the invented sales data the book's agents query
+plugins/
+  renewal-analysis/      # a second plugin: the work expected on one project
 tests/                   # consolidation, recall, and learnings against a scratch database
 ```
 
@@ -91,6 +93,14 @@ From GitHub:
 ```
 claude plugin marketplace add tomasonjo/unified-agent-memory
 claude plugin install unified-agent-memory@uam
+```
+
+The marketplace lists a second plugin, `renewal-analysis`, described
+[below](#a-plugin-for-one-project). Install it the same way when you want
+the book's renewal brief:
+
+```
+claude plugin install renewal-analysis@uam
 ```
 
 For development, load a checkout for a single session instead of
@@ -437,6 +447,20 @@ reaches consolidation labeled as the subagent's.
 The skill format and the pairing of memory hooks with skills follow
 [claude-mem](https://github.com/thedotmack/claude-mem), whose `do` and
 `mem-search` skills are worth reading.
+
+## A plugin for one project
+
+This plugin holds no knowledge of any one job. The work a team expects on a
+project ships as a plugin of its own, and
+[plugins/renewal-analysis/](plugins/renewal-analysis/README.md) is the
+example the book follows. It connects the sales data read-only and ships
+the `renewal-brief` skill, which searches the stored learnings for its task
+before it queries. Its `update-skill` skill moves learnings that have
+settled into a skill's text, with a person's approval.
+
+The split keeps two kinds of text apart. A skill's steps change when the
+plugin is released. What the team learns while doing the work is stored in
+the graph and changes with every session.
 
 ## The memory server (MCP)
 

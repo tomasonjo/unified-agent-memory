@@ -1,0 +1,47 @@
+{
+  "name": "renewal-analysis",
+  "version": "0.1.0",
+  "description": "The work expected on the renewal-analysis project: a read-only connection to the sales data and the weekly renewal brief, which reads the team's learnings from Unified Agent Memory.",
+  "author": {
+    "name": "Tomaz Bratanic"
+  },
+  "repository": "https://github.com/tomasonjo/unified-agent-memory",
+  "keywords": [
+    "claude-code",
+    "skills",
+    "sales",
+    "neo4j",
+    "scheduled-tasks"
+  ],
+  "dependencies": [
+    "unified-agent-memory"
+  ],
+  "userConfig": {
+    "sales_uri": {
+      "type": "string",
+      "title": "Sales database URI",
+      "description": "Bolt URI of the Neo4j server that holds the sales data",
+      "default": "bolt://localhost:7687"
+    },
+    "sales_database": {
+      "type": "string",
+      "title": "Sales database name",
+      "description": "The database that holds the sales data, separate from the memory database",
+      "default": "sales"
+    },
+    "sales_username": {
+      "type": "string",
+      "title": "Sales database user",
+      "description": "A user that can read the sales database; a reader role is enough",
+      "default": "neo4j"
+    },
+    "sales_password": {
+      "type": "string",
+      "title": "Sales database password",
+      "description": "Password of the sales database user",
+      "sensitive": true,
+      "required": true
+    }
+  },
+  "mcpServers": "./mcp.json"
+}
