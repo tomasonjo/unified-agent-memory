@@ -113,3 +113,62 @@ def test_the_reason_names_what_to_fix():
     assert isp.describe_graph_error(Missing("gone"), "uam") == (
         "there is no database named 'uam'"
     )
+
+
+FAILED = [
+    {"job": "episode", "count": 3, "at": "2026-12-14T12:05:45Z",
+     "error": "model call failed: claude -p exited 1: Failed to authenticate.\nsecond line"},
+    {"job": "learning", "count": 2, "at": "2026-12-14T12:05:44Z", "error": "older error"},
+]
+
+
+@pytest.fixture
+def working_graph(unreachable, monkeypatch):
+    """A graph the hook can read and write, stubbed."""
+    monkeypatch.setattr(isp, "fetch_prompt_from_neo4j", lambda name: "Team instructions.")
+    monkeypatch.setattr(isp, "append_session_event", lambda *args, **kwargs: "e1")
+    monkeypatch.setattr(isp, "set_event_props", lambda *args, **kwargs: None)
+    monkeypatch.setattr(isp, "link_event_to_prompt", lambda *args, **kwargs: None)
+
+
+def test_failing_background_jobs_are_reported(working_graph, monkeypatch, capsys):
+    monkeypatch.setattr(isp, "failed_jobs", lambda user: FAILED)
+    output, _ = run_main(monkeypatch, capsys)
+
+    warning = output["systemMessage"]
+    assert "background jobs are failing" in warning
+    assert "episode: 3, learning: 2" in warning
+    assert "Newest error: model call failed: claude -p exited 1: Failed to authenticate. " in warning
+    assert "second line" not in warning and "older error" not in warning
+    assert "no episodes or learnings are extracted" in warning
+    assert output["hookSpecificOutput"]["additionalContext"] == (
+        f"Team instructions.\n\n{isp.context_notice(warning)}"
+    )
+
+
+def test_jobs_that_work_add_nothing(working_graph, monkeypatch, capsys):
+    monkeypatch.setattr(isp, "failed_jobs", lambda user: [])
+    output, _ = run_main(monkeypatch, capsys)
+    assert "systemMessage" not in output
+    assert output["hookSpecificOutput"]["additionalContext"] == "Team instructions."
+    assert isp.jobs_warning([]) is None
+
+
+def test_a_job_check_that_fails_stays_quiet(working_graph, monkeypatch, capsys):
+    def broken(user):
+        raise RuntimeError("no such index")
+
+    monkeypatch.setattr(isp, "failed_jobs", broken)
+    output, err = run_main(monkeypatch, capsys)
+    assert "systemMessage" not in output
+    assert output["hookSpecificOutput"]["additionalContext"] == "Team instructions."
+    assert "job check failed" in err
+
+
+def test_an_unreachable_graph_is_not_asked_about_its_jobs(unreachable, monkeypatch, capsys):
+    def asked(user):
+        raise AssertionError("the hook queried a graph it could not read")
+
+    monkeypatch.setattr(isp, "failed_jobs", asked)
+    output, _ = run_main(monkeypatch, capsys)
+    assert "could not use Neo4j" in output["systemMessage"]

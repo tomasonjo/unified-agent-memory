@@ -38,6 +38,14 @@ transcript. The hook therefore appends the same warning to the additional
 context, with a request that the agent pass it on, so the user hears about
 it in either client. The other hooks stay quiet, so a broken connection
 produces one warning per session instead of one per event.
+
+The same warning reports background jobs that are failing. The episode
+and learning jobs run after a turn, in processes nobody watches, and each
+records a failed run in the graph with its error. When the newest run of
+a job failed, counting this user's sessions of the last seven days, the
+hook says how many runs failed since the last completed one and quotes
+the newest error. An expired login for the background model is the usual
+cause. The warning returns at every session start until a run completes.
 """
 
 from __future__ import annotations
@@ -61,6 +69,7 @@ from common import (  # noqa: E402
     neo4j_config,
     read_payload,
     set_event_props,
+    user_id,
 )
 from log_event import build_event_props  # noqa: E402
 
@@ -171,6 +180,58 @@ def graph_warning(exc: Exception, *, writing: bool) -> str:
     )
 
 
+# How far back the hook looks for failed background jobs: the span the
+# learning job's startup sweep covers.
+FAILED_RUN_DAYS = 7
+
+# Per job, the failed runs newer than its last completed run. A failed run
+# has no edges, so it reaches its user through the session it names.
+FAILED_RUNS_QUERY = """\
+MATCH (r:ExtractionRun)
+WHERE r.created_at >= datetime() - duration({days: $days})
+MATCH (s:Session {session_id: r.session_id})
+WHERE s.user_id = $user
+WITH coalesce(r.job, 'episode') AS job, r ORDER BY r.created_at DESC
+WITH job, collect(r {.status, .error, at: toString(r.created_at)}) AS runs
+WITH job, runs,
+     coalesce([i IN range(0, size(runs) - 1) WHERE runs[i].status = 'completed'][0],
+              size(runs)) AS cut
+WITH job, runs, [run IN runs[0..cut] WHERE run.status = 'failed'] AS failed
+WHERE runs[0].status = 'failed'
+RETURN job, size(failed) AS count, failed[0].error AS error, failed[0].at AS at
+ORDER BY job
+"""
+
+
+def failed_jobs(user: str) -> list[dict]:
+    """This user's background jobs whose newest run failed: per job, how
+    many runs failed since the last completed one, and the newest error."""
+    if not user:
+        return []
+    database = neo4j_config()[3]
+    with graph_driver() as driver:
+        records, _, _ = driver.execute_query(
+            FAILED_RUNS_QUERY, user=user, days=FAILED_RUN_DAYS, database_=database)
+    return [record.data() for record in records]
+
+
+def jobs_warning(rows: list[dict]) -> str | None:
+    """The systemMessage for background jobs that are failing, or None."""
+    if not rows:
+        return None
+    counts = ", ".join(f"{row['job']}: {row['count']}" for row in rows)
+    newest = max(rows, key=lambda row: row.get("at") or "")
+    lines = str(newest.get("error") or "").strip().splitlines()
+    error = (lines[0][:300] if lines else "no error was recorded").rstrip(".")
+    return (
+        "unified-agent-memory's background jobs are failing. Runs that failed "
+        f"in the last {FAILED_RUN_DAYS} days with none completed since: {counts}. "
+        f"Newest error: {error}. Until that is fixed, sessions are still "
+        "captured, but no episodes or learnings are extracted from them. See "
+        "\"Background-agent LLM\" in the plugin's README."
+    )
+
+
 def context_notice(warning: str) -> str:
     """The warning as the model reads it, for clients that hide systemMessage."""
     return (
@@ -269,6 +330,13 @@ def main() -> int:
             except Exception as exc:
                 print(f"[inject_system_prompt] record failed: {exc}", file=sys.stderr)
                 warning = graph_warning(exc, writing=True)
+
+        # The graph works, so say whether the jobs that read it do.
+        if failure is None and warning is None:
+            try:
+                warning = jobs_warning(failed_jobs(user_id()))
+            except Exception as exc:
+                print(f"[inject_system_prompt] job check failed: {exc}", file=sys.stderr)
 
         context = prompt
         if warning:

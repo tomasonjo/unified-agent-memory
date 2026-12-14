@@ -95,3 +95,52 @@ def test_capture_and_injection_share_one_session_start(graph, agent, monkeypatch
         id=SESSION,
     ) == 1
     assert session_start(graph)["prompt_name"] == "default"
+
+
+RUNS = """
+UNWIND $runs AS run
+CREATE (r:ExtractionRun {id: run.id, session_id: run.session, job: run.job,
+                         status: run.status, error: run.error,
+                         created_at: datetime() - duration({hours: run.hours_ago})})
+"""
+
+
+def run(n: int, session: str, job: str, status: str, hours_ago: int) -> dict:
+    return {"id": f"run-{n}", "session": session, "job": job, "status": status,
+            "hours_ago": hours_ago, "error": f"error {n}" if status == "failed" else None}
+
+
+def test_failed_background_jobs_reach_the_session_start(graph, agent, monkeypatch, capsys):
+    from conftest import ANALYST, MARIA
+
+    graph.rows("CREATE (:Session {session_id: 's-jobs', user_id: $maria}), "
+               "(:Session {session_id: 's-other', user_id: $other})",
+               maria=MARIA, other=ANALYST)
+    graph.rows(RUNS, runs=[
+        # The episode job failed twice since its last completed run.
+        run(1, "s-jobs", "episode", "failed", 5),
+        run(2, "s-jobs", "episode", "completed", 3),
+        run(3, "s-jobs", "episode", "failed", 2),
+        run(4, "s-jobs", "episode", "failed", 1),
+        # The learning job failed, then completed.
+        run(5, "s-jobs", "learning", "failed", 4),
+        run(6, "s-jobs", "learning", "completed", 1),
+        # Another person's failure, and one older than the window.
+        run(7, "s-other", "learning", "failed", 1),
+        run(8, "s-jobs", "learning", "failed", 24 * 8),
+    ])
+    assert [(row["job"], row["count"], row["error"]) for row in isp.failed_jobs(MARIA)] == [
+        ("episode", 2, "error 4")]
+    assert [(row["job"], row["count"]) for row in isp.failed_jobs(ANALYST)] == [("learning", 1)]
+
+    out = run_hook(isp.main, start(), monkeypatch, capsys)
+    output = json.loads(out.out)
+    assert "episode: 2. Newest error: error 4." in output["systemMessage"]
+    assert output["hookSpecificOutput"]["additionalContext"].endswith(
+        isp.context_notice(output["systemMessage"]))
+
+    # A completed run ends the warning.
+    graph.rows(RUNS, runs=[run(9, "s-jobs", "episode", "completed", 0)])
+    assert isp.failed_jobs(MARIA) == []
+    out = run_hook(isp.main, start("s-inject-2"), monkeypatch, capsys)
+    assert "systemMessage" not in json.loads(out.out)

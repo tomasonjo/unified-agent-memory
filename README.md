@@ -571,6 +571,17 @@ UAM_LLM_BACKEND=claude-cli   # the default; no need to set it
 UAM_CLAUDE_CLI_MODEL=haiku   # raise to sonnet/opus when a task needs more
 ```
 
+A login can expire while nobody is watching the jobs, and a failed job
+changes nothing in the session that triggered it. Each failure is recorded
+in the graph as a failed `ExtractionRun` with its error. When the newest
+run of a job failed, the session-start hook warns at the next session
+start: how many runs failed since the last one that completed, counting
+your sessions of the last seven days, and the newest error. The warning
+returns at each session start until a run completes. For runs that nobody
+attends, such as scheduled tasks, a long-lived token (`claude setup-token`,
+then `CLAUDE_CODE_OAUTH_TOKEN`) or the `litellm` backend with a provider key
+avoids a login that needs a person to renew it.
+
 **Fallback: `litellm`, for any other provider.** Switch the backend to
 `litellm` when completions should come from OpenAI, Google, a local
 server, or anything else LiteLLM reaches. `UAM_LLM_MODEL` takes a
