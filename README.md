@@ -192,8 +192,12 @@ submits it to the session as a new prompt, as it does a teammate's,
 another session's, or a channel's message. Nothing in the payload marks
 these, so each prompt records its `prompt_origin`: `user`, or the wrapper
 tag that opens it (`agent-message`, `task-notification`,
-`teammate-message`, `cross-session-message`, `channel`). A scheduled
-prompt (`/loop`, a cron) arrives bare and still reads as `user`. The main
+`teammate-message`, `cross-session-message`, `channel`,
+`scheduled-task`). The desktop app wraps a scheduled task's stored
+prompt in `<scheduled-task>` (seen in Claude Code 2.1.345), so a
+scheduled run's first prompt is not read as its owner's words and gets
+no learnings beside it. A prompt that `/loop` or a session cron submits
+arrives bare and still reads as `user`. The main
 agent's `Stop` records what was still in flight when the turn ended,
 `background_tasks` and `session_crons`, one line each (at most 20), so a
 session waiting on its agents is not mistaken for a finished one.
@@ -210,7 +214,12 @@ hook on either replaces the harness's own worktree handling.
 
 A background session (`claude --bg`, `/background`, or a dispatch from
 agent view) is stamped with its `job_id`, the short id `claude agents`
-shows, read from the `CLAUDE_JOB_DIR` the harness sets. A session forked
+shows, read from the `CLAUDE_JOB_DIR` the harness sets. A session that a
+scheduled task of the desktop app started is marked `scheduled: true`,
+with the task's name as `scheduled_task`. The mark comes from the
+`<scheduled-task>` tag on its prompt and from
+`CLAUDE_CODE_HOST_SCHEDULED_RUN=1`, an undocumented variable the app set
+in scheduled sessions under Claude Code 2.1.345. A session forked
 with `/fork` or `--fork-session` starts with `SessionStart` source `fork`
 and a new session id, and nothing in the payload names the session it
 was copied from, so the graph cannot link the two. A headless run (`-p`,

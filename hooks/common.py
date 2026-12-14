@@ -196,6 +196,7 @@ HARNESS_PROMPT_TAGS = (
     "teammate-message",  # an agent-team teammate
     "cross-session-message",  # another session
     "channel",  # an MCP channel, such as a chat bridge
+    "scheduled-task",  # a scheduled task's stored prompt (desktop app)
 )
 _PROMPT_TAG = re.compile(r"<([a-z][a-z-]*)[\s>]")
 
@@ -204,11 +205,36 @@ def prompt_origin(prompt) -> str:
     """Who a submitted prompt came from: the harness wrapper's tag that
     opens it, else ``user``.
 
-    A scheduled prompt (``/loop``, a cron) arrives bare and still reads as
+    The desktop app wraps a scheduled task's stored prompt in
+    ``<scheduled-task>`` (seen in Claude Code 2.1.345). A prompt that
+    ``/loop`` or a session cron submits arrives bare and still reads as
     ``user``; nothing in the prompt or payload marks it.
     """
     match = _PROMPT_TAG.match(prompt.lstrip()) if isinstance(prompt, str) else None
     return match.group(1) if match and match.group(1) in HARNESS_PROMPT_TAGS else "user"
+
+
+_SCHEDULED_TASK_NAME = re.compile(r'<scheduled-task\b[^>]*?\bname="([^"]+)"')
+
+
+def scheduled_task_name(prompt) -> str | None:
+    """Name of the scheduled task whose stored prompt this is, or None."""
+    if prompt_origin(prompt) != "scheduled-task":
+        return None
+    match = _SCHEDULED_TASK_NAME.match(prompt.lstrip())
+    return match.group(1) if match else None
+
+
+def scheduled_run() -> bool:
+    """True when the hook runs in a session that a schedule started.
+
+    The desktop app sets ``CLAUDE_CODE_HOST_SCHEDULED_RUN=1`` in a
+    scheduled task's session (seen in Claude Code 2.1.345; the variable is
+    not documented). Capture also marks the session when its prompt
+    arrives in ``<scheduled-task>``, so the mark does not depend on the
+    variable alone.
+    """
+    return (os.getenv("CLAUDE_CODE_HOST_SCHEDULED_RUN") or "").strip() == "1"
 
 
 # The sender of each report a submitted prompt carries: the agent named by an
@@ -456,7 +482,9 @@ SET s.user_id = coalesce(s.user_id, $user_id),
     s.project_id = coalesce(s.project_id, $project_id),
     s.harness = $harness,
     s.model = coalesce($model, s.model),
-    s.job_id = coalesce($job_id, s.job_id)
+    s.job_id = coalesce($job_id, s.job_id),
+    s.scheduled = coalesce($scheduled, s.scheduled),
+    s.scheduled_task = coalesce($scheduled_task, s.scheduled_task)
 WITH s
 FOREACH (_ IN CASE WHEN NOT EXISTS { (:User)-[:HAS_SESSION]->(s) }
                    THEN [1] ELSE [] END |
@@ -545,6 +573,7 @@ MERGE (stop)-[:RETURNED_TO]->(delivery)
 def _append_event(tx, event_props: dict, project: str, model: str | None) -> None:
     session_id = event_props["session_id"]
     agent_id = event_props.get("agent_id")
+    tagged = event_props.get("prompt_origin") == "scheduled-task"
     state = tx.run(
         APPEND_PREFIX,
         session_id=session_id,
@@ -553,6 +582,8 @@ def _append_event(tx, event_props: dict, project: str, model: str | None) -> Non
         harness=harness(),
         model=model,
         job_id=job_id(),
+        scheduled=True if tagged or scheduled_run() else None,
+        scheduled_task=scheduled_task_name(event_props.get("prompt")) if tagged else None,
         timestamp=event_props.get("timestamp"),
         event_id=event_props.get("event_id"),
         agent_id=agent_id,

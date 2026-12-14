@@ -292,6 +292,34 @@ def test_a_background_session_keeps_its_job_and_each_restart(graph, monkeypatch)
     assert graph.value("MATCH (s:Session {session_id: 's-maria'}) RETURN s.job_id") is None
 
 
+def test_a_scheduled_session_is_marked_with_its_task(graph, monkeypatch):
+    monkeypatch.delenv("CLAUDE_CODE_HOST_SCHEDULED_RUN", raising=False)
+    stored = ('<scheduled-task name="renewal-brief" file="/x/SKILL.md">\n'
+              "Run the renewal-brief skill.\n</scheduled-task>")
+    # The tag alone marks the session, from the prompt on.
+    capture("s-sched", "SessionStart", source="startup")
+    assert graph.value("MATCH (s:Session {session_id: 's-sched'}) RETURN s.scheduled") is None
+    capture("s-sched", "UserPromptSubmit", prompt=stored)
+    capture("s-sched", "Stop", last_assistant_message="Brief written.")
+    assert graph.rows(
+        "MATCH (s:Session {session_id: 's-sched'}) "
+        "RETURN s.scheduled AS scheduled, s.scheduled_task AS task"
+    ) == [{"scheduled": True, "task": "renewal-brief"}]
+
+    # The variable marks it from the first event, before any prompt.
+    monkeypatch.setenv("CLAUDE_CODE_HOST_SCHEDULED_RUN", "1")
+    capture("s-sched-env", "SessionStart", source="startup")
+    assert graph.rows(
+        "MATCH (s:Session {session_id: 's-sched-env'}) "
+        "RETURN s.scheduled AS scheduled, s.scheduled_task AS task"
+    ) == [{"scheduled": True, "task": None}]
+
+    # A prompt a person types marks nothing.
+    monkeypatch.delenv("CLAUDE_CODE_HOST_SCHEDULED_RUN")
+    capture("s-typed", "UserPromptSubmit", prompt="Run the renewal-brief skill.")
+    assert graph.value("MATCH (s:Session {session_id: 's-typed'}) RETURN s.scheduled") is None
+
+
 def test_a_failed_call_leaves_the_window_eligible(graph, model):
     maria_first_turn()
     model(RuntimeError("provider down"))

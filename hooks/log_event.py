@@ -56,7 +56,8 @@ Storage decisions:
   error ended (StopFailure) keeps the error type and details.
 - Subagents run in the background by default, so their reports reach the
   session as prompts the harness submits, as do teammate, cross-session,
-  and channel messages. Each submitted prompt records its
+  and channel messages and a scheduled task's stored prompt. Each
+  submitted prompt records its
   ``prompt_origin``: ``user``, or the wrapper tag that marks it as the
   harness's. Subagent and workflow-agent events are captured on the
   parent session's chain, told apart by ``agent_id`` and ``agent_type``.
@@ -72,7 +73,9 @@ Storage decisions:
   harness's own transcript. A background session also gets its
   ``job_id`` (see common.job_id), and every event the ``harness_pid``
   of the process that fired it, so each restart of a session is its
-  own event.
+  own event. A session that a schedule started is marked ``scheduled``
+  and, once its prompt arrives, with the ``scheduled_task`` it ran (see
+  common.scheduled_run).
 
 Graph properties are flat, so ``tool_input`` is serialized to a JSON
 string before storage. Connection details come from the NEO4J_* settings

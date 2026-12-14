@@ -136,9 +136,10 @@ def recap(db, payload: dict) -> str | None:
 def prompt_learnings(db, payload: dict) -> str | None:
     """Learnings beside a prompt a person typed.
 
-    A subagent's report, a message from another session, or a teammate's
-    message gets nothing: the work it describes is done, or no person is
-    there to dispute what is delivered.
+    A subagent's report, a message from another session, a teammate's
+    message, or a scheduled task's stored prompt gets nothing: the work
+    it describes is done, or no person is there to dispute what is
+    delivered.
     """
     prompt = payload.get("prompt")
     if not isinstance(prompt, str) or not prompt.strip() or prompt_origin(prompt) != "user":

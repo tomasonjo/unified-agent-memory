@@ -105,6 +105,7 @@ PROMPT_LABELS = {
     "teammate-message": "Teammate message",
     "cross-session-message": "Message from another session",
     "channel": "Channel message",
+    "scheduled-task": "Scheduled task instructions",
 }
 # Which job a run belongs to. Runs from before the property count as this one.
 JOB = "episode"

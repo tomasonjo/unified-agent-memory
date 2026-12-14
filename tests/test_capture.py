@@ -12,6 +12,15 @@ REPORT = (
 )
 
 
+# The shape the desktop app submits for a scheduled task (Claude Code 2.1.345).
+SCHEDULED = (
+    '<scheduled-task name="renewal-brief" '
+    'file="/Users/you/.claude/scheduled-tasks/renewal-brief/SKILL.md">\n'
+    "This is an automated run of a scheduled task. The user is not present "
+    "to answer questions.\n\nRun the renewal-brief skill.\n</scheduled-task>"
+)
+
+
 def test_prompts_the_harness_submits_are_told_from_typed_ones():
     assert prompt_origin("Why did renewals drop?") == "user"
     assert prompt_origin(REPORT) == "agent-message"
@@ -19,12 +28,15 @@ def test_prompts_the_harness_submits_are_told_from_typed_ones():
     assert prompt_origin('<cross-session-message from="local_1">hi') == "cross-session-message"
     assert prompt_origin("<teammate-message>done</teammate-message>") == "teammate-message"
     assert prompt_origin('<channel source="slack">ship it</channel>') == "channel"
+    assert prompt_origin(SCHEDULED) == "scheduled-task"
     # Pasted markup is still the user's.
     assert prompt_origin('\n\n<pasted_content id="8cd2">\nEcho cycle') == "user"
     assert prompt_origin("<b>bold</b> request") == "user"
 
     props = build_event_props({"hook_event_name": "UserPromptSubmit", "prompt": REPORT})
     assert props["prompt_origin"] == "agent-message"
+    scheduled = build_event_props({"hook_event_name": "UserPromptSubmit", "prompt": SCHEDULED})
+    assert scheduled["prompt_origin"] == "scheduled-task"
     typed = build_event_props({"hook_event_name": "UserPromptSubmit", "prompt": "Fix it"})
     assert typed["prompt_origin"] == "user"
     # UserPromptExpansion repeats the typed line; it is not a prompt the model reads.
@@ -163,3 +175,26 @@ def test_a_background_session_is_known_by_its_job(monkeypatch):
     assert common.job_id() is None
     monkeypatch.delenv("CLAUDE_JOB_DIR")
     assert common.job_id() is None
+
+
+def test_a_scheduled_run_is_known_by_its_tag_and_its_environment(monkeypatch):
+    import common
+
+    assert common.scheduled_task_name(SCHEDULED) == "renewal-brief"
+    assert common.scheduled_task_name("Run the renewal-brief skill.") is None
+    assert common.scheduled_task_name(REPORT) is None
+
+    monkeypatch.delenv("CLAUDE_CODE_HOST_SCHEDULED_RUN", raising=False)
+    assert not common.scheduled_run()
+    monkeypatch.setenv("CLAUDE_CODE_HOST_SCHEDULED_RUN", "1")
+    assert common.scheduled_run()
+    monkeypatch.setenv("CLAUDE_CODE_HOST_SCHEDULED_RUN", "")
+    assert not common.scheduled_run()
+
+
+def test_a_scheduled_prompt_gets_no_learnings_beside_it():
+    import recall
+
+    payload = {"hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": SCHEDULED}
+    # Returns before it touches the store or the embedding model.
+    assert recall.prompt_learnings(None, payload) is None

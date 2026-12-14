@@ -111,12 +111,16 @@ def test_harness_prompts_are_not_the_owners_words():
                      "</agent-message>"),
         event(2, "UserPromptSubmit", prompt_origin="cross-session-message",
               prompt="<cross-session-message>ping</cross-session-message>"),
-        event(3, "Stop", last_assistant_message="Noted."),
+        event(3, "UserPromptSubmit", prompt_origin="scheduled-task",
+              prompt='<scheduled-task name="renewal-brief">Run the renewal-brief skill.'
+                     "</scheduled-task>"),
+        event(4, "Stop", last_assistant_message="Noted."),
     ]
     window = lg.prepare_window(events, SAM)
     assert [(i.role, i.author) for i in window.items] == [
         ("subagent", "subagent report"),
         ("other", "message from another session"),
+        ("other", "scheduled task instructions"),
         ("agent", "agent (final)"),
     ]
 
