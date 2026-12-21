@@ -69,6 +69,10 @@ hooks/
 skills/
   orchestrate/
     SKILL.md             # on-demand skill: subagent orchestration
+  setup/
+    SKILL.md             # checks the machine and walks through configuration
+  seed-prompt/
+    SKILL.md             # publishes a new version of the standing instructions
 mcp/
   server.py              # the "memory" server: episodic and read-only graph tools
 mcp.json                 # mounts the server above under the name "memory"
@@ -103,6 +107,18 @@ the book's renewal brief:
 claude plugin install renewal-analysis@uam
 ```
 
+After installing, run the setup skill in a new session:
+
+```
+/unified-agent-memory:setup
+```
+
+It checks that `uv`, Neo4j, and the settings file are in place, tells you
+which settings to fill in, and confirms that the session's events reach
+the graph. `renewal-analysis` has a setup skill of its own,
+`/renewal-analysis:setup`, which loads the sample sales data and reads it
+back through the plugin's tools.
+
 For development, load a checkout for a single session instead of
 installing:
 
@@ -136,6 +152,9 @@ deterministically and loads it into Neo4j:
 uv run --script examples/sales-data/seed_sales_data.py --dry-run
 uv run --script examples/sales-data/seed_sales_data.py
 ```
+
+With the `renewal-analysis` plugin installed, `/renewal-analysis:setup`
+runs the same script for you and checks the result.
 
 ## What each hook does
 
@@ -443,6 +462,19 @@ needs no help from the skill either. The final reply is captured with the
 `Stop` event, `SubagentStart` and `SubagentStop` are among the events
 `log_event.py` already writes down, and a background subagent's report
 reaches consolidation labeled as the subagent's.
+
+**`setup`** takes a machine from installed to working. Its script,
+`skills/setup/scripts/check_setup.py`, prints one line per check: whether
+each connection setting is set, whether Neo4j and the database answer,
+whether APOC is installed, whether the standing instructions are in the
+graph, and whether the current session has captured events. It reports a
+setting as set or not set and never prints a value. The skill tells the
+agent not to read the settings file, so you fill in the password in your
+own editor. Run it with `/unified-agent-memory:setup`.
+
+**`seed-prompt`** publishes a new version of the standing instructions to
+the graph. It shows a diff first and keeps the replaced text as a
+`SystemPromptVersion` node.
 
 The skill format and the pairing of memory hooks with skills follow
 [claude-mem](https://github.com/thedotmack/claude-mem), whose `do` and

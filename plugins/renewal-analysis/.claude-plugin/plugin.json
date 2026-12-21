@@ -1,6 +1,6 @@
 {
   "name": "renewal-analysis",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The work expected on the renewal-analysis project: a read-only connection to the sales data and the weekly renewal brief, which reads the team's learnings from Unified Agent Memory.",
   "author": {
     "name": "Tomaz Bratanic"

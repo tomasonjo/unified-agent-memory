@@ -7,13 +7,13 @@
   "plugins": [
     {
       "name": "unified-agent-memory",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "source": "./",
       "description": "Agent memory that works without being asked: capture every session event, and start each session from standing instructions, bundled or versioned in Neo4j."
     },
     {
       "name": "renewal-analysis",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "source": "./plugins/renewal-analysis",
       "description": "The work expected on the renewal-analysis project: a read-only connection to the sales data and the weekly renewal brief, which reads the team's learnings from Unified Agent Memory."
     }

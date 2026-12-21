@@ -4,7 +4,7 @@ A plugin for one project. It holds the work that is expected of the people
 on `renewal-analysis`, the project that the examples in *Unified Agent
 Memory* follow, and leaves what the team learns to the memory graph.
 
-It ships three things:
+It ships four things:
 
 - `mcp.json` connects the sales data as a server named `sales`. The server
   is the Neo4j MCP server in read-only mode, so no session can write to the
@@ -14,6 +14,8 @@ It ships three things:
   learnings it used, and reports an open conflict instead of settling it.
 - `update-skill` revises one of the plugin's skills from the learnings
   stored for its task. A person starts it by name and approves the change.
+- `setup` loads the sample sales data and checks that the `sales` tools
+  can read it.
 
 ## Install
 
@@ -33,6 +35,26 @@ store. Use a database user that can only read. The sample data comes from
 
 The sales server starts with `uv`, which fetches `neo4j-mcp-server` on
 first use.
+
+## Setup
+
+In a session, after the memory plugin's own setup:
+
+```
+/renewal-analysis:setup
+```
+
+The skill runs a dry run, asks which database to load, and waits for you
+to agree before it writes. Loading needs a user that can write, so the
+script takes its connection from the memory plugin's settings file and
+leaves the plugin's own read-only user for reading. Export `NEO4J_URI`,
+`NEO4J_USERNAME`, and `NEO4J_PASSWORD` to load into another server. The
+last step counts the customers through the `sales` tools, which shows that
+the plugin's settings point at the database that was loaded.
+
+The load script looks for the generator in the `unified-agent-memory`
+plugin beside this one. Set `UAM_PLUGIN_ROOT` to that plugin's folder when
+it is somewhere else.
 
 ## Running the brief
 
