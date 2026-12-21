@@ -11,13 +11,14 @@ It ships five things:
   sales data through it.
 - `renewal-brief` names the task of preparing an account executive's
   weekly renewal brief. It holds no steps. It tells the agent to follow the
-  playbook that the memory plugin delivers, and to search the stored
-  learnings for the task before it queries.
-- `playbooks/renewal-brief.md` is the first version of the brief's steps.
+  task instructions that the memory plugin delivers, and to search the
+  stored learnings for the task before it queries.
+- `tasks/renewal-brief.md` is the first version of the brief's
+  instructions.
   Setup publishes it to the memory graph, and from then on the graph holds
   the current text.
-- `update-playbook` revises a playbook in the graph from the learnings
-  stored for its task. A person starts it by name and approves the change.
+- `update-task` revises a task's instructions in the graph from the
+  learnings stored for it. A person starts it by name and approves the change.
 - `setup` loads the sample sales data and checks that the `sales` tools
   can read it.
 
@@ -49,7 +50,7 @@ In a session, after the memory plugin's own setup:
 ```
 
 The skill runs a dry run, asks which database to load, and waits for you
-to agree before it writes. Its last step publishes the bundled playbooks
+to agree before it writes. Its last step publishes the bundled tasks
 to the memory graph, leaving alone any that the project already has. Loading needs a user that can write, so the
 script takes its connection from the memory plugin's settings file and
 leaves the plugin's own read-only user for reading. Export `NEO4J_URI`,
@@ -69,17 +70,20 @@ In a session in the project folder:
 /renewal-analysis:renewal-brief for Ethan Brooks as of August 21, 2026
 ```
 
-A scheduled task needs no skill. Its prompt names the task, and the
-memory plugin's prompt hook places the current playbook beside it:
+A scheduled task needs no skill. Name it `renewal-brief` and start it in
+the project folder, and the memory plugin's prompt hook places the current
+task instructions beside its prompt:
 
 ```
 Prepare the weekly renewal brief for Ethan Brooks (ethan@company.com) as
 of August 21, 2026.
 ```
 
-The hook matches a prompt that contains the playbook's name or its task as
+A scheduled task with another name still receives them when its prompt
+names the task. The hook matches a prompt that contains the task's name or
+its title as
 whole words, here `renewal-brief` or `weekly renewal brief`. A line such as
-`Task: weekly renewal brief` in the prompt names the playbook outright.
+`Task: weekly renewal brief` in the prompt names the task outright.
 
 A plugin cannot ship the schedule. Each person creates their own task in
 the Claude desktop app. A run in the default permission mode stops at the
@@ -93,25 +97,25 @@ permission mode that covers them.
 
 | Kind of text | Where it lives | When it changes |
 | --- | --- | --- |
-| The steps every brief follows | The `renewal-brief` playbook in the memory graph | When a maintainer publishes a version |
-| The first version of those steps | `playbooks/renewal-brief.md` | With a release of this plugin |
+| The steps every brief follows | The instructions of the `renewal-brief` task in the memory graph | When a maintainer publishes a version |
+| The first version of those steps | `tasks/renewal-brief.md` | With a release of this plugin |
 | What the team found out, such as who signs a customer's renewals | Learnings in the memory graph | In any session |
-| Steps that learnings have settled | The playbook, revised by `update-playbook` | When a maintainer runs it |
+| Steps that learnings have settled | The task's instructions, revised by `update-task` | When a maintainer runs it |
 
 The steps live in the graph because people change harnesses and machines.
 A skill file reaches one harness on one machine, and the graph reaches
 every session wired to it. The skill and the bundled file remain as the
 fallback for a session that cannot reach the graph.
 
-`update-playbook` keeps facts about one customer in memory. It moves
+`update-task` keeps facts about one customer in memory. It moves
 procedures, pitfalls, and project preferences that a person stated or
 that more than one session backs, and it leaves out anything in an open
 conflict.
 
 ## Changing the expected work
 
-Add a file under `playbooks/` for another task the project expects, with
-`name` and `task` in its front matter, and run setup again to publish it.
+Add a file under `tasks/` for another task the project expects, with
+`name` and `title` in its front matter, and run setup again to publish it.
 Add a skill folder under `skills/` when people should be able to start the
 task with a command. A project that wants its own variant of a
 skill keeps it in the project's `.claude/skills/` under another name,

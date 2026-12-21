@@ -1,6 +1,6 @@
 ---
 name: renewal-brief
-task: weekly renewal brief
+title: weekly renewal brief
 ---
 
 Prepare the renewal brief for the account executive and the date in the
@@ -25,7 +25,7 @@ date, use today's.
 
 ## What the brief says about memory
 
-- Name the playbook version you followed.
+- Name the version of the task instructions you followed.
 - For each line that a stored learning shaped, quote the start of the
   learning's statement and give its id.
 - When two learnings you received are in an open conflict, show both and

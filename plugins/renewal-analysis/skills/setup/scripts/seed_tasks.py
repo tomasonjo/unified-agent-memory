@@ -3,16 +3,16 @@
 # requires-python = ">=3.10"
 # dependencies = ["neo4j>=5.26.0"]
 # ///
-"""Publish this plugin's playbooks to the memory graph.
+"""Publish this plugin's tasks to the memory graph.
 
-With no option, each file in the plugin's ``playbooks/`` folder is stored
-only when the project has no playbook of that name yet, so a text the team
-has revised is left alone.
+With no option, each file in the plugin's ``tasks/`` folder is stored only
+when the project has no task of that name yet, so instructions the team
+has revised are left alone.
 
-``--show NAME`` prints the text the graph holds for a playbook. ``--diff
-NAME`` and ``--publish NAME`` compare and store the working file
-``playbooks/NAME.md`` in the current folder. The publishing script ships
-with the unified-agent-memory plugin.
+``--show NAME`` prints the instructions the graph holds for a task.
+``--diff NAME`` and ``--publish NAME`` compare and store the working file
+``tasks/NAME.md`` in the current folder. The publishing script ships with
+the unified-agent-memory plugin.
 """
 
 from __future__ import annotations
@@ -35,24 +35,24 @@ def main() -> None:
     action.add_argument("--diff", metavar="NAME")
     action.add_argument("--publish", metavar="NAME")
     args = parser.parse_args()
-    script = memory_plugin_root() / "skills" / "seed-playbook" / "scripts" / "seed_playbook.py"
+    script = memory_plugin_root() / "skills" / "seed-task" / "scripts" / "seed_task.py"
     if not script.is_file():
-        sys.exit("The installed unified-agent-memory plugin cannot publish playbooks. Update it.")
+        sys.exit("The installed unified-agent-memory plugin cannot publish tasks. Update it.")
     project = ["--project", args.project] if args.project else []
 
     def run(path: Path, flag: str) -> int:
         if not path.is_file():
-            sys.exit(f"No playbook file at {path}.")
+            sys.exit(f"No task file at {path}.")
         return subprocess.run(["uv", "run", "--script", str(script), str(path), flag, *project]).returncode
 
     if args.show:
-        sys.exit(run(PLUGIN / "playbooks" / f"{args.show}.md", "--show"))
+        sys.exit(run(PLUGIN / "tasks" / f"{args.show}.md", "--show"))
     for flag in ("diff", "publish"):
         name = getattr(args, flag)
         if name:
-            sys.exit(run(Path.cwd() / "playbooks" / f"{name}.md", f"--{flag}"))
+            sys.exit(run(Path.cwd() / "tasks" / f"{name}.md", f"--{flag}"))
     status = 0
-    for path in sorted((PLUGIN / "playbooks").glob("*.md")):
+    for path in sorted((PLUGIN / "tasks").glob("*.md")):
         status = run(path, "--if-absent") or status
     sys.exit(status)
 

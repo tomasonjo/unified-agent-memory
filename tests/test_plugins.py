@@ -60,5 +60,5 @@ def test_the_role_plugin_depends_on_memory_and_reads_it():
         assert "search_learnings" in skill.read_text()
     brief = (ROLE / "skills" / "renewal-brief" / "SKILL.md").read_text()
     assert re.search(r"^Task: \S", brief, re.M)
-    updater = frontmatter(ROLE / "skills" / "update-playbook" / "SKILL.md")
+    updater = frontmatter(ROLE / "skills" / "update-task" / "SKILL.md")
     assert updater["disable-model-invocation"] == "true"

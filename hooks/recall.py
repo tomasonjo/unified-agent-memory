@@ -15,7 +15,7 @@ One script, five entry points, chosen by the hook event:
   because it lands beside the standing instructions from another hook and
   must stand alone.
 - ``UserPromptSubmit``, for a typed prompt or a scheduled task's stored
-  prompt: the playbook the prompt names, when the project has one.
+  prompt: the instructions of the task the prompt names, when the project has one.
 - ``UserPromptSubmit``, for a prompt a person typed: up to three learnings
   whose statement, or whose task pattern's requests, is close to the
   prompt, skipping any the main agent already received.
@@ -52,7 +52,7 @@ if str(HOOK_DIR) not in sys.path:
 
 import episodes  # noqa: E402
 import learnings  # noqa: E402
-import playbooks  # noqa: E402
+import tasks  # noqa: E402
 import serving  # noqa: E402
 from common import (  # noqa: E402
     append_event,
@@ -62,6 +62,7 @@ from common import (  # noqa: E402
     neo4j_config,
     prompt_origin,
     read_payload,
+    scheduled_task_name,
 )
 from log_event import build_event_props  # noqa: E402
 
@@ -167,19 +168,19 @@ def prompt_learnings(db, payload: dict) -> str | None:
     return block
 
 
-PLAYBOOK_ORIGINS = ("user", "scheduled-task")
+TASK_ORIGINS = ("user", "scheduled-task")
 
 
-def prompt_playbook(db, payload: dict) -> str | None:
-    """The playbook a prompt names, beside that prompt.
+def prompt_task(db, payload: dict) -> str | None:
+    """The instructions of the task a prompt names, beside that prompt.
 
-    A typed prompt and a scheduled task's stored prompt both get it: the
-    playbook is the method for work that is about to start, and a
-    scheduled run needs it most, with no person there to supply it.
+    A typed prompt and a scheduled task's stored prompt both get them:
+    the instructions are the method for work that is about to start, and
+    a scheduled run needs them most, with no person there to supply them.
     Matching is by name, so it needs no embedding.
     """
     prompt = payload.get("prompt")
-    if not isinstance(prompt, str) or prompt_origin(prompt) not in PLAYBOOK_ORIGINS:
+    if not isinstance(prompt, str) or prompt_origin(prompt) not in TASK_ORIGINS:
         return None
     session_id = str(payload.get("session_id") or "")
     event_id = append_event(db, session_id, "UserPromptSubmit", build_event_props(payload))
@@ -187,17 +188,17 @@ def prompt_playbook(db, payload: dict) -> str | None:
     state = episodes.session_state(run, session_id)
     if not state or not state["project"]:
         return None
-    row = playbooks.for_prompt(run, state["project"], prompt)
+    row = tasks.for_prompt(run, state["project"], prompt, scheduled_task_name(prompt))
     if not row:
         return None
-    db.execute_write(playbooks.record_delivery, event_id, row["key"])
-    return playbooks.render(row, state["project"])
+    db.execute_write(tasks.record_delivery, event_id, row["key"])
+    return tasks.render(row, state["project"])
 
 
 def prompt_context(db, payload: dict) -> str | None:
-    """Everything recall places beside a submitted prompt: the playbook
-    the prompt names, then the learnings that match it."""
-    blocks = [prompt_playbook(db, payload), prompt_learnings(db, payload)]
+    """Everything recall places beside a submitted prompt: the
+    instructions of the task it names, then the learnings that match it."""
+    blocks = [prompt_task(db, payload), prompt_learnings(db, payload)]
     return "\n\n".join(block for block in blocks if block) or None
 
 

@@ -1,0 +1,36 @@
+---
+name: seed-task
+description: Publish a new version of a task's instructions to the memory graph. Use when the person who maintains a task asks to publish, update, revise, or reseed its instructions.
+disable-model-invocation: true
+argument-hint: "[task-file]"
+---
+
+# Publish a task's instructions
+
+A task is work that a project repeats, such as a weekly brief. The graph
+holds its current instructions. The prompt hook places them beside any
+prompt that names the task, in every harness wired to the same graph, so
+publishing here changes what the next run everywhere follows.
+
+1. Find the file. Use the path in `$ARGUMENTS`. A task file is Markdown
+   with `name` and `title` in its front matter and the instructions as its
+   body. Ask for the path when none is given.
+2. Show the person how the file differs from the instructions in the graph:
+
+   ```bash
+   uv run --script "${CLAUDE_PLUGIN_ROOT}/skills/seed-task/scripts/seed_task.py" PATH --diff
+   ```
+
+3. Publish only after the person agrees:
+
+   ```bash
+   uv run --script "${CLAUDE_PLUGIN_ROOT}/skills/seed-task/scripts/seed_task.py" PATH --publish
+   ```
+
+   The task belongs to the project of the current folder. Add
+   `--project ID` for another one.
+
+The script keeps the instructions it replaces as a `(:TaskVersion)` node,
+linked from the current `Task` with `REPLACES`. A session that already
+received the earlier version keeps it. The next prompt that names the task
+receives the new one, and the prompt's event records which version it got.
