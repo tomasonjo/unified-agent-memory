@@ -73,6 +73,8 @@ skills/
     SKILL.md             # checks the machine and walks through configuration
   seed-prompt/
     SKILL.md             # publishes a new version of the standing instructions
+  seed-playbook/
+    SKILL.md             # publishes a new version of a task's playbook
 mcp/
   server.py              # the "memory" server: episodic and read-only graph tools
 mcp.json                 # mounts the server above under the name "memory"
@@ -476,23 +478,57 @@ own editor. Run it with `/unified-agent-memory:setup`.
 the graph. It shows a diff first and keeps the replaced text as a
 `SystemPromptVersion` node.
 
+**`seed-playbook`** publishes a new version of a playbook, described
+[below](#playbooks). It shows a diff first and keeps the replaced text.
+
 The skill format and the pairing of memory hooks with skills follow
 [claude-mem](https://github.com/thedotmack/claude-mem), whose `do` and
 `mem-search` skills are worth reading.
+
+## Playbooks
+
+A playbook is the team's method for a recurring task, such as the steps of
+a weekly brief. It is one ordered text in the graph, with a version:
+
+```
+(:Project)-[:HAS_PLAYBOOK]->(:Playbook {key, name, task, content, version})
+(:Playbook)-[:REPLACES]->(:PlaybookVersion)-[:REPLACES]->...
+(:Playbook)-[:INJECTED_AT]->(:SessionEvent)
+```
+
+A plugin bundles the first version as a Markdown file with `name` and
+`task` in its front matter, and its setup publishes the file when the
+project has no playbook of that name. From then on the graph holds the
+current text. A skill file reaches one harness on one machine. A playbook
+reaches every session wired to the graph.
+
+Delivery is a push. On `UserPromptSubmit`, `recall.py` looks for a playbook
+of the session's project that the prompt names, and places its text beside
+the prompt. A prompt names a playbook when it contains the playbook's name
+or task as whole words, or carries a `Task:` line with either. Matching is
+done in code, with no model and no embedding, so a scheduled run gets the
+same playbook each time. A typed prompt and a scheduled task's stored
+prompt both receive it. The prompt's event records `playbook_name` and
+`playbook_version`.
+
+A playbook is not a learning. A learning is one statement that the
+learning job drew from finished work. A playbook is the whole expected
+method, which a person publishes and replaces.
 
 ## A plugin for one project
 
 This plugin holds no knowledge of any one job. The work a team expects on a
 project ships as a plugin of its own, and
 [plugins/renewal-analysis/](plugins/renewal-analysis/README.md) is the
-example the book follows. It connects the sales data read-only and ships
-the `renewal-brief` skill, which searches the stored learnings for its task
-before it queries. Its `update-skill` skill moves learnings that have
-settled into a skill's text, with a person's approval.
+example the book follows. It connects the sales data read-only, bundles
+the `renewal-brief` playbook, and ships a `renewal-brief` skill that names
+the task and holds no steps. Its `update-playbook` skill moves learnings
+that have settled into the playbook's text, with a person's approval.
 
-The split keeps two kinds of text apart. A skill's steps change when the
-plugin is released. What the team learns while doing the work is stored in
-the graph and changes with every session.
+The split keeps three kinds of text apart. The wiring changes when the
+plugin is released. The method for a task is a playbook, which changes
+when a maintainer publishes a version. What the team learns while doing
+the work is stored as learnings and changes with every session.
 
 ## The memory server (MCP)
 

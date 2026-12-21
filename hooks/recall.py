@@ -5,7 +5,7 @@
 # ///
 """Recall: push memory into a session, and record what it received.
 
-One script, four entry points, chosen by the hook event:
+One script, five entry points, chosen by the hook event:
 
 - ``SessionStart`` (every source): a recap of recent project activity, so
   the agent starts aware of the team's work, then the learnings with no
@@ -14,6 +14,8 @@ One script, four entry points, chosen by the hook event:
   no model call. Each block names what it is and how to open more,
   because it lands beside the standing instructions from another hook and
   must stand alone.
+- ``UserPromptSubmit``, for a typed prompt or a scheduled task's stored
+  prompt: the playbook the prompt names, when the project has one.
 - ``UserPromptSubmit``, for a prompt a person typed: up to three learnings
   whose statement, or whose task pattern's requests, is close to the
   prompt, skipping any the main agent already received.
@@ -50,6 +52,7 @@ if str(HOOK_DIR) not in sys.path:
 
 import episodes  # noqa: E402
 import learnings  # noqa: E402
+import playbooks  # noqa: E402
 import serving  # noqa: E402
 from common import (  # noqa: E402
     append_event,
@@ -164,6 +167,40 @@ def prompt_learnings(db, payload: dict) -> str | None:
     return block
 
 
+PLAYBOOK_ORIGINS = ("user", "scheduled-task")
+
+
+def prompt_playbook(db, payload: dict) -> str | None:
+    """The playbook a prompt names, beside that prompt.
+
+    A typed prompt and a scheduled task's stored prompt both get it: the
+    playbook is the method for work that is about to start, and a
+    scheduled run needs it most, with no person there to supply it.
+    Matching is by name, so it needs no embedding.
+    """
+    prompt = payload.get("prompt")
+    if not isinstance(prompt, str) or prompt_origin(prompt) not in PLAYBOOK_ORIGINS:
+        return None
+    session_id = str(payload.get("session_id") or "")
+    event_id = append_event(db, session_id, "UserPromptSubmit", build_event_props(payload))
+    run = episodes.reader(db)
+    state = episodes.session_state(run, session_id)
+    if not state or not state["project"]:
+        return None
+    row = playbooks.for_prompt(run, state["project"], prompt)
+    if not row:
+        return None
+    db.execute_write(playbooks.record_delivery, event_id, row["key"])
+    return playbooks.render(row, state["project"])
+
+
+def prompt_context(db, payload: dict) -> str | None:
+    """Everything recall places beside a submitted prompt: the playbook
+    the prompt names, then the learnings that match it."""
+    blocks = [prompt_playbook(db, payload), prompt_learnings(db, payload)]
+    return "\n\n".join(block for block in blocks if block) or None
+
+
 def failure_pitfalls(db, payload: dict) -> str | None:
     """The project's pitfalls beside a failed tool call.
 
@@ -253,7 +290,7 @@ def tool_delivery(db, payload: dict) -> None:
 HANDLERS = {
     "SessionStart": recap,
     "PostToolUse": tool_delivery,
-    "UserPromptSubmit": prompt_learnings,
+    "UserPromptSubmit": prompt_context,
     "PostToolUseFailure": failure_pitfalls,
 }
 

@@ -49,7 +49,18 @@ load script takes its connection from the memory plugin's settings.
    When the call fails or returns zero, the plugin's settings point at a
    different database from the one just loaded. Ask the person to correct
    them in the plugin's settings in Claude Code.
-6. Report the server, the database, and the customer count in two or three
+6. Publish the plugin's playbooks to the memory graph. Run this in the
+   project folder, because a playbook belongs to the project of the
+   folder it is published from:
+
+   ```bash
+   uv run --script "${CLAUDE_PLUGIN_ROOT}/skills/setup/scripts/seed_playbooks.py"
+   ```
+
+   It stores each bundled playbook only when the project has none of that
+   name, so a text the team has revised is left alone. Repeat the line it
+   prints.
+7. Report the server, the database, and the customer count in two or three
    lines. Mention that the data stops on August 21, 2026, so questions
    about "this quarter" need that date, and that the brief starts with
    `/renewal-analysis:renewal-brief`.

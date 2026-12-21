@@ -5,48 +5,26 @@ description: Prepare an account executive's weekly renewal brief from the sales 
 
 # Renewal brief
 
-Prepare the renewal brief for the account executive and the date in the
-request, using the sales tools (the read-only `sales` server this plugin
-connects). When the request names no date, use today's.
-
 Task: weekly renewal brief
+
+This skill holds no steps. The team's method for the brief is a playbook
+in the memory graph, so that every harness and every person follows the
+same current version.
+
+## Find the playbook
+
+The memory plugin's prompt hook places the current version beside the
+request, in a block that starts with "Playbook for this task". Follow that
+block.
+
+When the conversation holds no such block, the graph was unreachable or the
+playbook was never published. Read
+`${CLAUDE_PLUGIN_ROOT}/playbooks/renewal-brief.md`, follow it, and say in
+the brief that the bundled version was used.
 
 ## Before you query
 
 When the memory tools are available, call `search_learnings` with the query
 `weekly renewal brief`. Apply the learnings that hold for this account
-executive's customers. Without the memory tools, go on with the steps and
-say in the brief that no stored learnings were read.
-
-## Steps
-
-1. Due soon. List their customers whose terms end by the close of next
-   month. Flag failed payments in the last 90 days and open tickets that put
-   the renewal at risk.
-2. Outreach to start. List their customers whose terms end next quarter.
-   Say whom to contact first and when.
-3. Paying companies. Among the customers in both lists, find those whose
-   bills another customer pays. Call `search_learnings` once for each paying
-   company, by its name, and apply what comes back to that company's
-   customers.
-4. Write the brief to `briefs/<date>.md` in the project folder, where the
-   date is the Monday the brief is for: the date in the request when it is a
-   Monday, otherwise the Monday after it. Reply with a summary of at most
-   ten lines.
-
-## What the brief says about memory
-
-- For each line that a stored learning shaped, quote the start of the
-  learning's statement and give its id.
-- When two learnings you received are in an open conflict, show both and
-  say which one the brief follows. When one query can give the result under
-  the other, give that too.
-- End with a section named "Needs your decision" that lists each open
-  conflict and each learning the data contradicts. Leave the section out
-  when it would be empty.
-
-## When nobody is present
-
-A scheduled run has no person to answer. Ask no questions and do not call
-`revise_learning`. Put what you would have asked under "Needs your
-decision".
+executive's customers. Without the memory tools, go on with the playbook
+and say in the brief that no stored learnings were read.
