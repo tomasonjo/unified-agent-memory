@@ -10,6 +10,7 @@ work runs on.
     (:Project)-[:HAS_TASK]->(:Task {key, name, title, instructions, version})
     (:Task)-[:REPLACES]->(:TaskVersion)-[:REPLACES]->...
     (:Task)-[:INJECTED_AT]->(:SessionEvent)
+    (:Session {scheduled: true})-[:RUN_OF]->(:Task)
 
 A task is not a task pattern. The learning job creates ``TaskPattern``
 nodes from finished work, to group learnings by the kind of work they
@@ -182,6 +183,10 @@ MATCH (p:Task {key: $key})
 SET e.task_name = p.name, e.task_version = p.version
 MERGE (p)-[x:INJECTED_AT]->(e)
 ON CREATE SET x.channel = 'prompt', x.version = p.version
+WITH p, e
+MATCH (s:Session {session_id: e.session_id}) WHERE s.scheduled
+MERGE (s)-[r:RUN_OF]->(p)
+ON CREATE SET r.version = p.version
 """
 
 
@@ -192,5 +197,6 @@ def for_prompt(run, project: str, prompt: str,
 
 def record_delivery(tx, event_id: str, task_key: str) -> None:
     """Mark the prompt's event with the task and the version of its
-    instructions that it received."""
+    instructions that it received, and link a scheduled session to the
+    task as one of its runs."""
     tx.run(RECORD_DELIVERY, event_id=event_id, key=task_key).consume()

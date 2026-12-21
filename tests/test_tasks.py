@@ -110,6 +110,10 @@ def test_the_prompt_hook_delivers_the_current_version(graph, prompt):
         "RETURN e.event_name AS event, e.task_name AS name, "
         "e.task_version AS version, x.version AS linked"
     ) == [{"event": "UserPromptSubmit", "name": "renewal-brief", "version": 2, "linked": 2}]
+    runs = graph.rows(
+        "MATCH (s:Session {session_id: 's-brief'})-[r:RUN_OF]->(t:Task) "
+        "RETURN t.name AS task, r.version AS version")
+    assert runs == ([{"task": "renewal-brief", "version": 2}] if prompt == SCHEDULED else [])
 
 
 @pytest.mark.graph

@@ -495,6 +495,7 @@ holds the task's instructions as one ordered text, with a version:
 (:Project)-[:HAS_TASK]->(:Task {key, name, title, instructions, version})
 (:Task)-[:REPLACES]->(:TaskVersion)-[:REPLACES]->...
 (:Task)-[:INJECTED_AT]->(:SessionEvent)
+(:Session {scheduled: true})-[:RUN_OF]->(:Task)
 ```
 
 A plugin bundles the first version as a Markdown file with `name` and
@@ -511,7 +512,11 @@ scheduled task with the same name as a task in the graph receives that
 task's instructions whatever its stored prompt says, so the stored prompt
 can hold only the run's parameters. Matching is done in code, with no
 model and no embedding, so a scheduled run gets the same instructions each
-time. The prompt's event records `task_name` and `task_version`.
+time. The prompt's event records `task_name` and `task_version`. A
+scheduled session that receives a task's instructions is also linked to the
+task with `RUN_OF`, which carries the version it received, so a task's
+scheduled runs can be read from its node. A session that a person starts
+gets no such link.
 
 A `Task` is not a `TaskPattern`. The learning job creates task patterns
 from finished work, to group learnings by the kind of work they help with.
