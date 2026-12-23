@@ -462,7 +462,9 @@ def store_draft(tx, task_key: str, base_version: int, props: dict, source_ids: l
 
 
 def change_lines(changes: list[dict]) -> list[str]:
-    """Each change on a line of its own, numbered as ``decide`` takes them."""
+    """Each change on a line of its own, numbered as ``decide`` takes them.
+    A changed line shows the sentences that differ, and an address is
+    pointed out, because a run may send something there."""
     out = []
     for number, c in enumerate(changes, start=1):
         if c["op"] == "add":
@@ -470,8 +472,11 @@ def change_lines(changes: list[dict]) -> list[str]:
         elif c["op"] == "remove":
             out.append(f"{number}. Remove {c['place']}: “{c['was']}”")
         else:
-            out.append(f"{number}. Change {c['place']} to: “{c['now']}” "
-                       f"It says now: “{c['was']}”")
+            was, now = text_of.differing(c["was"], c["now"])
+            out.append(f"{number}. Change {c['place']} from “{was}” to “{now}”")
+        new = set(text_of.addresses(c["now"] or "")) - set(text_of.addresses(c["was"] or ""))
+        if new:
+            out[-1] += f" Check the address: {', '.join(sorted(new))}."
     return out
 
 

@@ -63,6 +63,9 @@ from instructions import Edit, Edited, Rejected  # noqa: E402
 
 JOB = "distill"
 ATTEMPTS = 2
+# Runs whose answers were rejected, before the same learnings wait for
+# something about them or the text to change. By hand, they are tried again.
+MAX_REJECTED_RUNS = 3
 OUTPUT_TOKENS = 4_000
 LEASE_SECONDS = 900
 # One draft stays short enough to read. The oldest learnings go first, and
@@ -257,7 +260,11 @@ Then write the edits. Make the smallest change that carries the learning.
   text around it.
 - Do not refer to a step by its number, and do not write citations. Name
   the learnings in "sources"; code adds the citations.
-- Two learnings that say the same go into one edit with both as sources.
+- Put the text into the step whose work it governs, not into one that only
+  comes earlier. A limit on one list goes to the step that makes that list.
+- One edit carries one rule, so that a person can take one and turn another
+  down. Only learnings that say the same share an edit, with all of them as
+  sources.
 
 Every learning you get, and every citation listed as no longer holding,
 appears either in the sources of an edit or in "left_out", and never in
@@ -346,6 +353,8 @@ def check_answer(raw: dict, found: Plan) -> Checked:
             problems.append(Rejected(exc.code, f"change {position}: {exc}"))
             named = item.get("sources") if isinstance(item, dict) else None
             used |= {text_of.ref(s) for s in named} if isinstance(named, list) else set()
+            at = lines.get(_number(item.get("line")) or 0) if isinstance(item, dict) else None
+            used |= set(text_of.citations(at.raw)) & set(broken) if at else set()
     kept = {}
     for item in left or []:
         name = text_of.ref(item.get("id")) if isinstance(item, dict) else ""
@@ -363,7 +372,7 @@ def check_answer(raw: dict, found: Plan) -> Checked:
     if problems:
         raise Rejected("+".join(dict.fromkeys(p.code for p in problems)),
                        "; ".join(map(str, problems)))
-    edited = text_of.apply(before, edits)
+    edited = text_of.apply(before, sorted(edits, key=lambda e: e.line))
     text_of.check(edited.text, before)
     return Checked(edited, [{"id": name, "reason": reason} for name, reason in kept.items()])
 
@@ -411,7 +420,10 @@ def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
     extra = text_of.unsupported(text, [*basis, line.text if op == "replace" else before])
     if extra:
         raise Rejected("invented", "its sources do not mention " + ", ".join(extra[:5]))
-    same = text_of.repeats(text, before)
+    if op == "replace" and not any(n in broken for n in here) and (
+            text_of.flat(text) == text_of.flat(text_of.without_citations(text_of.body(line.text)[1]))):
+        raise Rejected("no_change", f"line {number} reads like this already")
+    same = text_of.repeats(text, before, number if op == "replace" else None)
     if same:
         raise Rejected("repeats", f"line {same.number} says this already, so the learning is "
                                   "left out")
@@ -464,14 +476,22 @@ def propose(found: Plan) -> tuple[Checked | None, list[dict]]:
     return None, rejections
 
 
-def record(db, project: str, outcome: Outcome) -> None:
+REJECTED_RUNS = """
+MATCH (r:ExtractionRun {job: $job, project_id: $project, task_name: $name})
+WHERE r.status = 'failed' AND r.base_version = $version AND r.offered = $offered
+  AND size(r.rejected) > 0
+RETURN count(r) AS runs
+"""
+
+
+def record(db, project: str, outcome: Outcome, version: int | None = None) -> None:
     """The run's diagnostics. The rule that rejected an answer is named, and
     never its text, which may hold what caused the rejection."""
     props = {
         "id": f"drun:{uuid.uuid4().hex}", "job": JOB,
         "status": "failed" if outcome.kind == "failed" else "completed",
         "project_id": project, "task_name": outcome.task, "outcome": outcome.kind,
-        "draft": outcome.draft, "llm_model": em._completion_model(),
+        "draft": outcome.draft, "base_version": version, "llm_model": em._completion_model(),
         "offered": outcome.offered, "rejected": [r["code"] for r in outcome.rejections],
         "error": outcome.detail[:2000] if outcome.kind == "failed" else None,
     }
@@ -481,7 +501,8 @@ def record(db, project: str, outcome: Outcome) -> None:
         log(f"task={outcome.task} could not record the run: {exc}")
 
 
-def draft_task(db, project: str, task: dict, dry_run: bool = False) -> Outcome:
+def draft_task(db, project: str, task: dict, dry_run: bool = False,
+               by_hand: bool = False) -> Outcome:
     """Draft one task's next version, when one is due."""
     run = episodes.reader(db)
     name, owner = task["name"], f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
@@ -494,13 +515,18 @@ def draft_task(db, project: str, task: dict, dry_run: bool = False) -> Outcome:
         if not found.due:
             return Outcome(name, "skipped", found.reason)
         offered = [l["display_id"] for l in found.offered] + [s.ref for s in found.broken]
+        if offered and not by_hand and run(
+                REJECTED_RUNS, job=JOB, project=project, name=name, version=task["version"],
+                offered=offered)[0]["runs"] >= MAX_REJECTED_RUNS:
+            return Outcome(name, "skipped", f"{MAX_REJECTED_RUNS} runs over {', '.join(offered)} "
+                                            "were rejected; run distill.py by hand", offered=offered)
         if offered:
             try:
                 checked, rejections = propose(found)
             except Exception as exc:
                 outcome = Outcome(name, "failed", f"model call failed: {exc}", offered=offered)
                 if not dry_run:
-                    record(db, project, outcome)
+                    record(db, project, outcome, task["version"])
                 return outcome
         else:  # the open draft lost its sources, and nothing takes their place
             checked, rejections = Checked(Edited(task["instructions"], []), []), []
@@ -517,7 +543,7 @@ def draft_task(db, project: str, task: dict, dry_run: bool = False) -> Outcome:
                 except tasks.Changed as exc:
                     return Outcome(name, "skipped", str(exc), rejections=rejections)
         if not dry_run:
-            record(db, project, outcome)
+            record(db, project, outcome, task["version"])
         return outcome
     finally:
         if not dry_run:
@@ -542,7 +568,8 @@ def _store(db, project: str, found: Plan, checked: Checked) -> str:
                             list(ids.values()), old["id"] if old else None)
 
 
-def run_tasks(db, project: str, name: str | None = None, dry_run: bool = False) -> list[Outcome]:
+def run_tasks(db, project: str, name: str | None = None, dry_run: bool = False,
+              by_hand: bool = False) -> list[Outcome]:
     rows = episodes.reader(db)(tasks.FOR_PROJECT, project=project)
     if name:
         row = tasks.match_name(name, rows)
@@ -555,7 +582,7 @@ def run_tasks(db, project: str, name: str | None = None, dry_run: bool = False) 
     out = []
     for row in rows:
         try:
-            outcome = draft_task(db, project, row, dry_run)
+            outcome = draft_task(db, project, row, dry_run, by_hand)
         except Exception as exc:  # one task's failure leaves the others theirs
             outcome = Outcome(row["name"], "failed", repr(exc))
         log(f"project={project} task={outcome.task} outcome={outcome.kind} "
@@ -591,7 +618,7 @@ def main() -> int:
     project = args.project or project_id()
     with graph_driver(connection_timeout=5.0, max_retry_time=15.0) as driver:
         with driver.session(database=neo4j_config()[3]) as db:
-            outcomes = run_tasks(db, project, args.task, args.dry_run)
+            outcomes = run_tasks(db, project, args.task, args.dry_run, by_hand=True)
             for o in outcomes:
                 what = o.draft or ("would draft" if args.dry_run and o.checked else o.kind)
                 print(f"{o.task}: {what}" + (f" ({o.detail})" if o.detail else ""))

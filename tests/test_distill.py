@@ -166,6 +166,22 @@ def test_a_line_whose_source_was_retracted_can_go():
     assert caught.value.code == "no_source"
 
 
+def test_a_replacement_may_resemble_the_line_it_replaces_and_no_other():
+    short = {"op": "replace", "line": 2, "sources": ["l12"], "why": "y",
+             "text": "Due soon. List the customers whose terms end by the close of this month."}
+    said = settled("l12", "The list covers terms that end by the close of this month.")
+    assert "close of this month.\n   [l12, l1]" in distill.check_answer(
+        answer(short), planned(said)).edited.text
+    same = {**short, "text": "Due soon. List the customers whose terms end by the close of next month."}
+    for change, code in ((same, "no_change"), ({**same, "line": 3}, "repeats")):
+        with pytest.raises(Rejected) as caught:
+            distill.check_answer(answer(change), planned(L12))
+        assert caught.value.code == code
+    # The same words with a citation that holds mend a broken one.
+    mended = distill.check_answer(answer(same), planned(L12, broken=[source("l1", "replaced", "l12")]))
+    assert "close of next month.\n   [l12]" in mended.edited.text
+
+
 def test_an_eleventh_step_is_rejected():
     ten = "".join(f"{n}. Do thing {n}.\n" for n in range(1, 11))
     with pytest.raises(Rejected) as caught:
@@ -369,6 +385,21 @@ def test_a_run_that_fails_stores_no_draft_and_the_next_one_tries_again(
 
 
 @graph_test
+def test_learnings_whose_answers_keep_failing_wait_for_a_person(brief, drafter):
+    learned(brief, "l12", session="s-run")
+    for _ in range(distill.MAX_REJECTED_RUNS):
+        drafter(RuntimeError("down"))  # an outage does not count
+        assert job(brief).kind == "failed"
+    for _ in range(distill.MAX_REJECTED_RUNS):
+        drafter("no", "no")
+        assert job(brief).kind == "failed"
+    drafter()
+    assert "run distill.py by hand" in job(brief).detail
+    drafter(answer(ADD))
+    assert job(brief, by_hand=True).kind == "drafted"
+
+
+@graph_test
 def test_learnings_that_were_all_left_out_are_not_offered_again(brief, drafter):
     learned(brief, "l20", FACT, session="s-run")
     drafter(answer(left_out=["l20"]))
@@ -531,10 +562,10 @@ def test_the_pass_counts_outcomes_and_one_failure_leaves_the_others(brief, monke
     learned(brief, "l12", session="s-run")
     real = distill.draft_task
 
-    def flaky(db, project, task, dry_run=False):
+    def flaky(db, project, task, *more):
         if task["name"] == "forecast":
             raise RuntimeError("broken")
-        return real(db, project, task, dry_run)
+        return real(db, project, task, *more)
 
     monkeypatch.setattr(distill, "draft_task", flaky)
     monkeypatch.setattr(distill, "_complete", ScriptedModel(answer(ADD)))

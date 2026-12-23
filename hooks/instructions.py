@@ -465,13 +465,16 @@ def check(text: str, before: str = "") -> None:
                                          f"limit is {MAX_STEPS}")
 
 
-def repeats(text: str, instructions: str) -> Line | None:
-    """The line of ``instructions`` that ``text`` says again, if one does."""
+def repeats(text: str, instructions: str, replaces: int | None = None) -> Line | None:
+    """The line of ``instructions`` that ``text`` says again, if one does.
+    ``replaces`` is the line it takes the place of, which it may resemble."""
     def words(value: str) -> str:
         return " ".join(re.findall(r"[a-z0-9]+", without_citations(value).lower()))
 
     wanted = words(text)
     for line in parse(instructions)[0]:
+        if line.number == replaces:
+            continue
         held = words(_marker(line.text)[1])
         if held and (wanted == held or f" {wanted} " in f" {held} "
                      or SequenceMatcher(None, wanted, held).ratio() >= REPEATS):
@@ -483,6 +486,31 @@ _NUMBER = re.compile(r"\d+(?:[.,:/-]\d+)*")
 _CODE = re.compile(r"`([^`]+)`")
 _ADDRESS = re.compile(r"https?://\S+|\b[\w.+-]+@[\w-]+\.[\w.]+")
 _WORD = re.compile(r"[^\W\d_][\w’'&-]*")
+
+
+def addresses(text: str) -> list[str]:
+    return [found.rstrip(".,;:)") for found in _ADDRESS.findall(text)]
+
+
+def differing(was: str, now: str) -> tuple[str, str]:
+    """The sentences of two versions of a line that differ, with "…" for the
+    ones before and after them that are the same."""
+    marks = cite(citations(now))
+    a, b = (re.split(r"(?<=[.!?:])\s+", without_citations(flat(t))) for t in (was, now))
+    if a == b:
+        return was, now
+    start = 0
+    while start < min(len(a), len(b)) and a[start] == b[start]:
+        start += 1
+    end = 0
+    while end < min(len(a), len(b)) - start and a[-1 - end] == b[-1 - end]:
+        end += 1
+
+    def shown(parts: list[str]) -> str:
+        middle = " ".join(parts[start:len(parts) - end])
+        return " ".join(filter(None, ("…" if start else "", middle, "…" if end else "")))
+
+    return shown(a), " ".join(filter(None, (shown(b), marks)))
 
 
 def unsupported(text: str, basis: list[str]) -> list[str]:

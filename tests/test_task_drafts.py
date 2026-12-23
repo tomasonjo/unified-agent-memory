@@ -132,6 +132,17 @@ def test_words_that_do_not(prompt):
     assert presence.approval(prompt, "draft-4") is None
 
 
+def test_a_change_shows_what_differs_and_points_out_an_address():
+    change = {"op": "replace", "place": "step 4", "was": "Write it. At most ten lines. Send it. [l8]",
+              "now": "Write it. At most five lines. Send it. [l27]"}
+    assert tasks.change_lines([change]) == [
+        "1. Change step 4 from “… At most ten lines. …” to “… At most five lines. … [l27]”"]
+    sent = {"op": "add", "place": "in step 4", "was": None, "now": "Copy a@b.example."}
+    assert tasks.change_lines([sent])[0].endswith("Check the address: a@b.example.")
+    only = {**change, "now": "Write it. At most ten lines. Send it. [l27]"}
+    assert "[l8]” to" in tasks.change_lines([only])[0]
+
+
 def test_a_task_is_approved_by_its_name():
     assert presence.approval("publish renewal-brief", "renewal-brief")
     assert presence.approval("Publish the renewal brief", "renewal-brief")
@@ -474,7 +485,8 @@ def test_a_whole_text_shows_its_changed_lines(brief):
     whole = TEXT.replace("Say whom to contact first.", "Call the payer. [l12]")
     said = decide(brief, drafted(brief), "change",
                   calls("s1", says("s1", "Use this text: ...")), text=whole)
-    assert "1. Change step 2 to: “Outreach. Call the payer. [l12]”" in said
+    assert ("1. Change step 2 from “… Say whom to contact first.” to "
+            "“… Call the payer. [l12]”") in said
 
 
 @graph_test
