@@ -363,6 +363,25 @@ def test_nobody_else_on_the_project_sees_it(sam, monkeypatch):
 
 
 @pytest.mark.graph
+def test_its_person_can_ask_for_it_and_nobody_else_can(sam, monkeypatch):
+    # The block is in Sam's context, and says that Sam may ask for it. The
+    # tools answer for what did not fit, and for its person only.
+    assert "The person can ask to see these" in recap(sam, monkeypatch, SAM, "s-next")
+    run = episodes.reader(sam.session)
+
+    def own(user):
+        found = serving.search(run, None, None, PROJECT, user, scope="user")
+        return sorted(row["l"]["display_id"] for row in found.rows)
+
+    assert own(SAM) == ["l1", "l2", "l3"]
+    assert own(ALEX) == []
+    for ref_ in ("l1", "#l2", f"profile:{SAM}:1", f"learning:{SAM}"):
+        assert serving.resolve(run, ref_, PROJECT, ALEX) is None
+    assert serving.resolve(run, "l1", PROJECT, SAM)
+    assert profiles.deliver(run, ALEX).block == ""
+
+
+@pytest.mark.graph
 def test_a_session_resumed_by_someone_else_does_not_get_its_owners_profile(
         sam, monkeypatch):
     # A shared machine: the session keeps its first owner in the store.

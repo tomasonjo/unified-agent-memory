@@ -445,8 +445,9 @@ Working preferences of sam@company.com, whose session this is, in their own word
 - Give rates to one decimal place. [l2]
 - End an answer with the query that produced it. [l3]
 These describe how this person likes work done and presented. They
-are not positions to agree with, and a request in this session comes
-first. The person can change any of them by saying so in a session.
+are not positions to agree with: say so when the person is wrong. A
+request in this session comes first. The person can ask to see these
+lines, and changes one by saying so in a session.
 ```
 
 The learning job redrafts it at its end when the person's own learnings
@@ -467,7 +468,9 @@ At delivery, code leaves out each line whose learning was corrected,
 retracted, or contradicted since, so a correction takes effect in the next
 session even when the redraft has not run. The profile reaches every
 project and scheduled runs too, and nobody but its person. To see or change
-it, say so in a session. `UAM_PROFILE=off` brings back the recap's rows of
+it, ask in a session. No memory tool shows it to anyone else, but
+`read-cypher` reads the whole graph, so people who share a database login
+can still query each other's user learnings and profiles. `UAM_PROFILE=off` brings back the recap's rows of
 user learnings, and `UAM_PROFILE_CHARS` changes the size.
 
 After the memory server's `search_episodic` and `expand_episodic` it

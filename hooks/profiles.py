@@ -82,8 +82,9 @@ NO_ROOM, CREDENTIAL = "no_room", "credential"
 
 FRAMING = (
     "These describe how this person likes work done and presented. They\n"
-    "are not positions to agree with, and a request in this session comes\n"
-    "first. The person can change any of them by saying so in a session."
+    "are not positions to agree with: say so when the person is wrong. A\n"
+    "request in this session comes first. The person can ask to see these\n"
+    "lines, and changes one by saying so in a session."
 )
 
 
