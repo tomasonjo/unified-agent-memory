@@ -397,7 +397,7 @@ def ask(tx, *, session_id: str, event_id: str, project: str, user: str, task_key
             f"Question {number} waits, because it resembles an earlier one:\n{known}\n"
             "  When one of these covers it, apply the answer, correct your result, and call "
             f"report_run again without question {number}. When it asks for something else, call "
-            f"report_run again with it and differs_from [{ids}].")
+            f"report_run again with the same text and differs_from [{ids}].")
     if held:
         tx.run(SET_STATUS, ids=sorted(held), status="withdrawn").consume()
     mine = [_row(r) for r in tx.run(ASKED_BY, session_id=session_id).data()]

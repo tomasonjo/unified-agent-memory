@@ -522,6 +522,82 @@ A `Task` is not a `TaskPattern`. The learning job creates task patterns
 from finished work, to group learnings by the kind of work they help with.
 A person publishes a task and replaces its instructions.
 
+## Questions and mail from scheduled runs
+
+A scheduled run has nobody to ask and nobody who sees how it ended.
+`notify.py` is the channel in both directions. The run reports and asks
+through the memory server, code writes one mail from the graph, and the
+person answers in any later session. Nothing reads a mailbox.
+
+```
+(:Session)-[:ASKED]->(:Question)-[:ANSWERED_IN]->(:SessionEvent)
+(:Question)-[:ABOUT]->(:Learning)
+(:Question)-[:INJECTED_AT {channel, fresh}]->(:SessionEvent)
+(:Notice)-[:REPORTS]->(:Session)
+(:Notice)-[:LISTS {full}]->(:Question)
+```
+
+**The run.** Beside the prompt of a scheduled run stand the answers to
+earlier questions of the same task and the way to report. The run calls
+`report_run` once: how it went, one or two sentences, the path of the
+result, and at most three questions. The call returns at once what became of
+each question. One that is already open is not asked again. One that was
+answered comes back as its answer. One that resembles an earlier question is
+held until the run says that it is another one.
+
+**The mail.** A detached worker waits for the run's learning job and then
+writes the notice from the record. It checks that a named result file exists
+and changed during the run. It reads the final reply when the run reported
+nothing. A mail goes out for a result, a question, a proposed change to the
+task, or trouble. What the run learned is not in it, since later sessions get
+that where it applies. Trouble includes a run that:
+
+- ended with an error, or was closed halfway;
+- waits for a permission for two minutes;
+- went silent for three hours;
+- did not start when its rhythm said it should. The plugin does not see the
+  schedule, so this needs at least four earlier starts.
+
+A later session or run on the same machine notices the last two. A question
+is written out in one mail and named with its first words in later ones, for
+`UAM_QUESTION_DAYS` days. The same trouble is mailed once a day.
+
+**Sending.** One notice is one mail, however many workers start. A notice is
+claimed before it is sent and marked after. When a worker dies in between,
+the same text goes out again under the same `Message-ID`. A server that is
+down is tried for about two hours and then at each session start, for a
+week. The next session shows a report that no mail brought, with the error.
+
+**What cannot get in.** The recipient comes from `UAM_MAIL_TO` alone. Text
+from the run is flattened, clipped, scanned for credentials, and stripped of
+links. When the recipient is not the memory user's own address, that user's
+private learnings and questions stay out. Off the machine the connection is
+always encrypted.
+
+**The answer.** A session start lists the open questions, for the agent and
+on the person's screen. `answer_question` takes the id and the person's own
+words. The server checks in the captured record that the main agent called
+it, that the latest prompt came from a person, that the session had shown
+the question before that person wrote, and that the quoted words stand in
+what they wrote. An answer from someone the question was not for is kept as
+a suggestion. "Ask Maria" passes a question on to Maria's next session.
+
+```
+UAM_MAIL_HOST=smtp.example.com
+UAM_MAIL_PORT=587                  # the default; 465 for TLS from the start
+UAM_MAIL_USER=
+UAM_MAIL_PASSWORD=
+UAM_MAIL_FROM=                     # defaults to UAM_MAIL_USER
+UAM_MAIL_TO=
+UAM_QUESTION_DAYS=14
+```
+
+Use an account made for the agent. A scheduled run cannot answer a
+permission prompt, so allow `mcp__plugin_unified-agent-memory_memory` in the
+project's settings. Without a mail account the next session shows the
+reports. A run counts as scheduled when the desktop app started it or when
+`CLAUDE_CODE_HOST_SCHEDULED_RUN=1` is exported, for example in a cron entry.
+
 ## A plugin for one project
 
 Wiring that only one project needs belongs in a plugin of its own, so the

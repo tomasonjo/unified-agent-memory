@@ -37,6 +37,16 @@ date, use today's.
 
 ## When nobody is present
 
-A scheduled run has no person to answer. Ask no questions and do not call
-`revise_learning`. Put what you would have asked under "Needs your
-decision".
+A scheduled run has no person to answer. Do not call `revise_learning`.
+Call `report_run` once when the brief is written, before the reply:
+
+- `summary`: the one or two customers that need action first this week,
+  with the date and the reason. No counts of what the brief lists.
+- `result`: the path of the brief.
+- `questions`: what the person has to decide and no learning, no earlier
+  answer, and no query settles. Ask about whom to contact, which rule
+  holds, or whether a customer leaves. Do not ask for approval of the
+  brief. In `meanwhile`, say what the brief does until they answer.
+- `applied`: the earlier answers that the brief follows.
+
+The same questions go under "Needs your decision" in the brief.

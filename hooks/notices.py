@@ -14,8 +14,9 @@ where the result is, and a summary. Everything else comes from the record,
 and so do these when the run reports nothing. The channel is one way:
 nothing here reads a mailbox, and the person answers in a session.
 
-A notice is sent when there is news: a result, something learned, a
-question, or trouble. Trouble includes a run that waits for an approval,
+A notice is sent when there is news a person can act on: a result, a
+question, a proposed change to the task, or trouble. What the run learned
+is not in it: later sessions get that where it applies. Trouble includes a run that waits for an approval,
 one that stopped halfway, and one that never started, which only a later
 session or run can notice (``sweep``).
 
@@ -61,10 +62,9 @@ import tasks
 
 SUMMARY_CHARS = 280
 RESULT_CHARS = 160
-LEARNED_CHARS = 160
-LEARNED_ROWS = 2
 CHANGE_ROWS = 4
 OPEN_ROWS = 4
+SHORT_CHARS = 70  # an open question that an earlier mail wrote out
 BODY_CHARS = 2400
 SUBJECT_CHARS = 120
 
@@ -552,12 +552,6 @@ def expected_start(starts: list, now: datetime) -> datetime | None:
 
 # --- composing --------------------------------------------------------------------------
 
-LEARNED = """
-MATCH (l:Learning)-[:FROM_SESSION]->(:Session {session_id: $session_id})
-WHERE l.status IN $served AND (l.scope = 'project' OR ($private AND l.user_id = $user))
-RETURN l.display_id AS id, l.statement AS statement ORDER BY l.created_at, id
-"""
-
 ASKED = """
 MATCH (:Session {session_id: $session_id})-[:ASKED]->(q:Question {status: 'open'})
 RETURN q.id AS id, q.display_id AS display_id, q.text AS text, q.meanwhile AS meanwhile,
@@ -613,13 +607,11 @@ def _task_draft(run, key: str | None) -> dict | None:
     return None if not draft or run(DRAFT_LISTED, id=draft["id"])[0]["listed"] else draft
 
 
-def _headline(state: dict, when, said: str) -> tuple[str, str]:
+def _headline(state: dict, when, said: str) -> str:
     title = questions.clean(state.get("title") or state.get("scheduled_task")
                             or "scheduled task", 60)
     title = title[:1].upper() + title[1:]
-    local = episodes._native(when).astimezone()
-    return (f"{title}, {_date(when)}: {said}",
-            f"{title}, {local:%A}, {_date(when, year=True)}")
+    return f"{title}, {_date(when)}: {said}"
 
 
 def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
@@ -667,15 +659,13 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     asked = [q for q in asked if q not in hidden]
     older = [q for q in run(STILL_OPEN, user=user, project=project, session_id=session_id)
              if private or q["scope"] != "user"]
-    learned = run(LEARNED, session_id=session_id, served=serving.SERVED, user=user,
-                  private=private)
     answers = run(FRESH_ANSWERS, session_id=session_id)
     draft = _task_draft(run, state.get("task_key"))
     if asked and outcome == "ok":
         word += f", {len(asked)} question{'s' if len(asked) > 1 else ''} for you"
-    subject, head = _headline(state, went.started or state["created_at"], word)
+    subject = _headline(state, went.started or state["created_at"], word)
 
-    parts = [head]
+    parts = []
     lines = [text for text in (cause, _sentence(summary)) if text]
     if result:
         lines.append(f"Result: {result} (project {project})")
@@ -698,10 +688,6 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     if unused:
         lines.append(f"Your answer to {_list(unused)} reached the run, which did not say that it "
                      "used it.")
-    lines += [f"Learned: {safe(l['statement'], LEARNED_CHARS)} ({l['id']})"
-              for l in learned[:LEARNED_ROWS]]
-    if len(learned) > LEARNED_ROWS:
-        lines.append(f"and {len(learned) - LEARNED_ROWS} more learned")
     status = run(LAST_LEARNING_RUN, session_id=session_id)
     if status and status[0]["status"] == "failed":
         lines.append("What the run learned is not stored yet: the learning job failed.")
@@ -720,17 +706,20 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     old = [q for q in older if (_now() - episodes._native(q["created_at"])).days
            >= question_days()]
     if older:
+        # A number alone says nothing to someone who has slept since, so the
+        # first words come with it. The whole question is in a session.
         def name(q):
-            return f"{q['display_id']} ({_date(q['created_at'])})"
+            return f"{q['display_id']} ({_date(q['created_at'])}). {shorten(q['text'], SHORT_CHARS)}"
         lines = []
         recent = [q for q in older if q not in old]
         if recent:
             more = len(recent) - OPEN_ROWS
-            lines.append("Still open from earlier: " + ", ".join(
-                name(q) for q in recent[-OPEN_ROWS:]) + (f" and {more} more" if more > 0 else ""))
+            lines += ["Still open from earlier"] + [name(q) for q in recent[-OPEN_ROWS:]]
+            if more > 0:
+                lines.append(f"and {more} more")
         if old:
-            lines.append("Named here for the last time, open until you answer: "
-                         + ", ".join(name(q) for q in old))
+            lines += ["Named here for the last time, open until you answer"]
+            lines += [name(q) for q in old]
         parts.append("\n".join(lines))
     parts.append(_how(asked or older, project, state.get("url"), went))
     body = "\n\n".join(p for p in parts if p)
@@ -739,7 +728,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     return Draft(
         subject=subject, body=body + "\n", outcome=outcome, cause=cause or
         (summary if outcome != "ok" else ""), brief=questions.plain(brief),
-        news=bool(outcome != "ok" or result or asked or hidden or learned or draft or missed),
+        news=bool(outcome != "ok" or result or asked or hidden or draft or missed),
         full=tuple(q["id"] for q in asked), short=tuple(q["id"] for q in older),
         last=tuple(q["id"] for q in old), drafts=(draft["id"],) if draft else ())
 
@@ -762,14 +751,16 @@ def _opening(reply: str) -> str:
 def _how(waiting: list, project: str, url: str | None, went: Course) -> str:
     """What to open, in words. The one link there can be is the address of
     the run's own session, and it carries nothing."""
-    where = (f"the run's session or a new one in the project {project}")
-    if waiting:
-        text = (f"To answer, open {where}, and write it there, for example: "
-                f"{waiting[0]['display_id']} yes. Replies to this mail are not read.")
-    elif went.state == "waiting":
-        text = "Open the run's session to answer it. Replies to this mail are not read."
+    where = f"in a Claude session of the project {project}"
+    unread = "Replies to this mail are not read."
+    if went.state == "waiting":
+        text = f"Open the run's session to answer it. {unread}"
+    elif waiting:
+        ids = [q["display_id"] for q in waiting[:3]]
+        text = (f"Answer {where}, a new one or the run's own. Start with the number, "
+                f"{' or '.join(ids[:2])}. {unread}")
     else:
-        text = f"To react, open {where}. Replies to this mail are not read."
+        text = f"To react, write {where}. {unread}"
     return text + (f"\nThe run's session: {url}" if url else "")
 
 
@@ -933,7 +924,8 @@ def deliver(session, key: str) -> str:
             late = now - episodes._native(notice["created_at"])
             body = draft.body
             if late > timedelta(hours=6):
-                body += f"Sent late: {notice.get('error') or 'the mail could not go out before'}.\n"
+                body += (f"Sent late, the run was on {_date(notice['created_at'], year=True)}: "
+                         f"{notice.get('error') or 'the mail could not go out before'}.\n")
             _update(session, key, subject=draft.subject, body=body)
             _list_questions(session, key, draft)
             notice.update(subject=draft.subject, body=body)
@@ -1044,13 +1036,13 @@ def not_started(session, user: str, host: str, row: dict, due: datetime) -> None
         acc, error = account(), None
     except Settings as exc:
         acc, error = None, str(exc)
-    subject, head = _headline(row, due, "did not start")
+    subject = _headline(row, due, "did not start")
     said = (f"The run was expected at about {_clock(due)}, going by the earlier ones. The Mac "
             "may have been off or asleep, or the schedule was changed."
             if os.uname().sysname == "Darwin" else
             f"The run was expected at about {_clock(due)}, going by the earlier ones.")
     last = episodes._native(row["starts"][-1])
-    body = (f"{head}\n\n{said}\nThe last one started on {_date(last)}.\n\n"
+    body = (f"{said}\nThe last one started on {_date(last)}.\n\n"
             f"Start it by hand if you still need it. Nothing more is sent until it runs again.\n")
     key = f"notice:missed:{row['key']}:{last.isoformat()}"
     props = {"kind": "missed", "status": "pending" if acc or error else "waiting",
