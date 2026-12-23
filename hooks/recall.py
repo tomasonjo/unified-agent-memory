@@ -177,7 +177,10 @@ def prompt_task(db, payload: dict) -> str | None:
     A typed prompt and a scheduled task's stored prompt both get them:
     the instructions are the method for work that is about to start, and
     a scheduled run needs them most, with no person there to supply them.
-    Matching is by name, so it needs no embedding.
+    Matching is by name, so it needs no embedding. The block also says
+    which cited learnings changed since the version was published, and
+    which change to it waits for a person. The event records whether the
+    harness says that a person attends the session, which publishing asks.
     """
     prompt = payload.get("prompt")
     if not isinstance(prompt, str) or prompt_origin(prompt) not in TASK_ORIGINS:
@@ -188,11 +191,21 @@ def prompt_task(db, payload: dict) -> str | None:
     state = episodes.session_state(run, session_id)
     if not state or not state["project"]:
         return None
+    present = tasks.attended()
+    if present is not None:
+        db.execute_write(lambda tx: tx.run(tasks.ATTENDED, event_id=event_id,
+                                           attended=present).consume())
     row = tasks.for_prompt(run, state["project"], prompt, scheduled_task_name(prompt))
     if not row:
         return None
-    db.execute_write(tasks.record_delivery, event_id, row["key"])
-    return tasks.render(row, state["project"])
+    try:
+        notices, proposed, learned = tasks.additions(run, state["project"], row)
+    except Exception as exc:  # the instructions go out without what belongs to them
+        print(f"[recall] task sources not checked: {exc!r}", file=sys.stderr)
+        notices, proposed, learned = [], None, []
+    db.execute_write(tasks.record_delivery, event_id, row["key"], learned,
+                     proposed["id"] if proposed else None)
+    return tasks.render(row, state["project"], notices, proposed)
 
 
 def prompt_context(db, payload: dict) -> str | None:

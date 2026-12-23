@@ -13,6 +13,14 @@ graph differs from the file. ``--publish`` stores the file as the current
 version and keeps the text it replaces. ``--if-absent`` stores it only
 when the project has no task of that name, which is what a setup
 step wants: it never overwrites a text the team has since revised.
+
+``--over N`` publishes only while the graph still holds version N, the one
+``--diff`` named, so a version that a colleague published in between is
+not undone unseen.
+
+Every later run follows what is published here, so a command that an agent
+runs publishes only when the person in its session approved it in their own
+message, which begins with ``publish <name>`` (``tasks.shell_refusal``).
 """
 
 from __future__ import annotations
@@ -26,12 +34,14 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "hooks"))
 
 import tasks  # noqa: E402
-from common import graph_driver, load_env, neo4j_config, project_id  # noqa: E402
+from common import graph_driver, load_env, neo4j_config, project_id, user_id  # noqa: E402
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("file", help="the task file")
+    parser.add_argument("--over", type=int, metavar="N",
+                        help="publish only over version N; 0 when the graph holds none")
     parser.add_argument("--project", help="the project it belongs to; default: this folder's")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--show", action="store_true")
@@ -58,6 +68,7 @@ def main() -> int:
                 diff = difflib.unified_diff(old.splitlines(), task["instructions"].splitlines(),
                                             "graph", args.file, lineterm="")
                 print("\n".join(diff) or f"The graph already holds this text for {label}.")
+                print(f"The graph holds version {held['version'] if held else 0} of {label}.")
                 return 0
             if held and args.if_absent:
                 print(f"The graph already holds version {held['version']} of {label}; left as it is.")
@@ -65,8 +76,22 @@ def main() -> int:
             if held and held["instructions"] == task["instructions"] and held["title"] == task["title"]:
                 print(f"The graph already holds this text for {label}; nothing published.")
                 return 0
-            version = tasks.publish(session, project, task)
+            person = user_id()
+            refusal = tasks.shell_refusal(run, person, task["name"], first=args.if_absent)
+            if refusal:
+                print(f"Not published. {refusal}", file=sys.stderr)
+                return 1
+            try:
+                version = tasks.publish(session, project, task, by=person, over=args.over)
+            except (tasks.Changed, tasks.Rejected) as exc:
+                print(f"Not published: {exc}.", file=sys.stderr)
+                return 1
             print(f"Published version {version} of {label}.")
+            cited = tasks.text_of.citations(task["instructions"])
+            lost = sorted(set(cited) - set(tasks.sources(run, project, cited)))
+            if lost:
+                print(f"No learning of the project is called {', '.join(lost)}; "
+                      "those citations link to nothing.")
     return 0
 
 
