@@ -1,0 +1,510 @@
+"""The text of a task's instructions: its lines, its citations, and edits to it.
+
+``hooks/tasks.py`` stores and delivers the instructions, and
+``hooks/distill.py`` asks a model how they should change. This module is
+what both need from the text itself, with no graph and no model:
+
+- Lines. A line here is what a reader takes as one: a step or a bullet
+  with its indented continuation, a heading, or a paragraph. A step that is
+  wrapped over three rows of the file is one line, so an edit never leaves
+  half of it behind.
+- Citations. A line that learnings shaped ends with their display ids in
+  square brackets: ``[l12]`` or ``[l12, l15]``.
+- Edits. ``apply`` adds, replaces, and removes lines and leaves every
+  other one as it was, byte for byte, line endings included. The one
+  exception is the number of a step that follows an added or removed step.
+- The checks an edited text has to pass, whoever wrote it.
+
+The module imports with the standard library alone.
+"""
+
+from __future__ import annotations
+
+import re
+import textwrap
+from dataclasses import dataclass, field
+from difflib import SequenceMatcher
+
+MAX_INSTRUCTION_CHARS = 8000
+MAX_STEPS = 10
+MAX_LINE_CHARS = 900
+# The width new text is wrapped to when the instructions are wrapped.
+WRAP_WIDTH = 72
+REPEATS = 0.9
+
+OPS = ("add", "replace", "remove")
+
+_CITATION = re.compile(r"\[\s*#?[lL]\d+(?:\s*,\s*#?[lL]\d+)*\s*\]")
+_REF = re.compile(r"[lL]\d+")
+_STEP = re.compile(r"(\d{1,3})([.)])([ \t]+)(?=\S)")
+_BULLET = re.compile(r"([-*+])([ \t]+)(?=\S)")
+_HEADING = re.compile(r"#{1,6}\s")
+_FENCE = re.compile(r"\s*(```|~~~)")
+_STEP_REFERENCE = re.compile(r"\bsteps?\s+(\d{1,3}(?:(?:\s*(?:,|and|or|to|-|–)\s*)+\d{1,3})*)", re.I)
+
+
+class Rejected(ValueError):
+    """An edit or an edited text that broke a rule. ``code`` names the rule
+    for the run record; the message goes back to the model or the person."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+# --- citations ------------------------------------------------------------------
+
+
+def ref(value) -> str:
+    """A learning's display id as stored: ``#l12``, ``[L12]`` and ``l12`` are one."""
+    match = _REF.search(str(value or ""))
+    return match.group(0).lower() if match else ""
+
+
+def citations(text: str) -> list[str]:
+    """The display ids cited in ``text``, in order, each once."""
+    found = [r.lower() for cited in _CITATION.findall(text or "") for r in _REF.findall(cited)]
+    return list(dict.fromkeys(found))
+
+
+def without_citations(text: str) -> str:
+    return re.sub(r"[ \t]+([.,;:]?)$", r"\1", _CITATION.sub("", text or "").rstrip(), flags=re.M)
+
+
+def cite(refs) -> str:
+    return f"[{', '.join(refs)}]" if refs else ""
+
+
+def flat(text: str) -> str:
+    return " ".join((text or "").split())
+
+
+# --- lines ------------------------------------------------------------------------
+
+
+@dataclass
+class Line:
+    """One step, bullet, heading, or paragraph, with the blank rows before it."""
+
+    kind: str  # step | bullet | heading | text
+    rows: list[str]  # the file's own rows, endings included
+    before: list[str] = field(default_factory=list)
+    number: int = 0  # its position in the text, from 1; 0 for a new line
+    ordinal: int | None = None  # a step's own number
+
+    @property
+    def raw(self) -> str:
+        return "".join(self.rows)
+
+    @property
+    def text(self) -> str:
+        return flat(self.raw)
+
+    @property
+    def label(self) -> str:
+        return f"step {self.ordinal}" if self.kind == "step" else f"line {self.number}"
+
+    @property
+    def marker(self) -> str:
+        match = (_STEP if self.kind == "step" else _BULLET).match(self.rows[0].lstrip(" "))
+        return match.group(0) if match and self.kind in ("step", "bullet") else ""
+
+    @property
+    def nested(self) -> bool:
+        """Holds rows that one paragraph cannot replace: a nested list, a
+        second paragraph, or a code block."""
+        inner = [row.strip() for row in self.rows[1:]]
+        return any(not row or _STEP.match(row) or _BULLET.match(row) or _FENCE.match(row)
+                   for row in inner)
+
+
+def rows_of(text: str) -> list[str]:
+    """The rows of ``text`` with their endings. Only a newline ends a row:
+    ``str.splitlines`` would also split at characters a step may hold."""
+    return re.findall(r"[^\n]*\n|[^\n]+", text)
+
+
+def parse(text: str) -> tuple[list[Line], list[str]]:
+    """The lines of ``text``, and the blank rows after the last one."""
+    lines: list[Line] = []
+    blank: list[str] = []
+    fence = None
+    for row in rows_of(text):
+        bare = row.strip()
+        current = lines[-1] if lines else None
+        if fence:
+            current.rows.append(row)
+            if bare.startswith(fence):
+                fence = None
+            continue
+        if not bare:
+            blank.append(row)
+            continue
+        opens = _FENCE.match(row)
+        indented = row[0] in " \t"
+        item = current is not None and current.kind in ("step", "bullet")
+        step, bullet = _STEP.match(row), _BULLET.match(row)
+        kind = ("heading" if _HEADING.match(row) else "step" if step
+                else "bullet" if bullet else "text")
+        belongs = (indented and item) or (
+            kind == "text" and not blank and current is not None and current.kind != "heading")
+        if belongs:
+            current.rows += [*blank, row]
+        else:
+            if indented and kind == "text":
+                inner = row.lstrip()
+                step, bullet = _STEP.match(inner), _BULLET.match(inner)
+                kind = "step" if step else "bullet" if bullet else "text"
+            lines.append(Line(kind, [row], blank, len(lines) + 1,
+                              int(step.group(1)) if step else None))
+        blank = []
+        if opens:
+            fence = opens.group(1)
+    return lines, blank
+
+
+def join(lines: list[Line], tail: list[str]) -> str:
+    return "".join("".join(line.before) + line.raw for line in lines) + "".join(tail)
+
+
+def numbered(text: str) -> str:
+    """The instructions as the model reads them: each line after its number."""
+    out = []
+    for line in parse(text)[0]:
+        body = line.raw.rstrip().replace("\r", "") if line.nested else line.text
+        out.append(f"{line.number}| {body}")
+    return "\n".join(out)
+
+
+def steps(text: str) -> int:
+    return sum(line.kind == "step" for line in parse(text)[0])
+
+
+# --- edits ------------------------------------------------------------------------
+
+
+@dataclass
+class Edit:
+    """One change. ``line`` is the line it replaces or removes, or the one
+    it comes after; 0 adds before the first line."""
+
+    op: str
+    line: int
+    text: str = ""
+    sources: list[str] = field(default_factory=list)
+    why: str = ""
+
+
+@dataclass
+class Edited:
+    text: str
+    changes: list[dict]  # op, line, place, was, now, kind, sources, why
+
+
+def _ending(text: str) -> str:
+    return "\r\n" if text.count("\r\n") * 2 > text.count("\n") else "\n"
+
+
+def _marker(text: str) -> tuple[str, str]:
+    """The kind of line ``text`` asks to be, and the text without its marker."""
+    match = _STEP.match(text)
+    if match:
+        return "step", text[match.end():]
+    match = _BULLET.match(text)
+    if match:
+        return "bullet", text[match.end():]
+    return "text", text
+
+
+def body(text: str) -> tuple[str, str]:
+    """New text as (kind, one flat paragraph without marker or citations)."""
+    raw = [row for row in re.split(r"\r?\n", (text or "").strip()) if row.strip()]
+    if not raw:
+        raise Rejected("no_text", "a change needs its text")
+    if any(_STEP.match(r.lstrip()) or _BULLET.match(r.lstrip()) or _HEADING.match(r.lstrip())
+           or _FENCE.match(r) for r in raw[1:]) or _HEADING.match(raw[0]) or _FENCE.match(raw[0]):
+        raise Rejected("several_lines", "one change holds one step, bullet, or paragraph, "
+                                        "and no heading or code block")
+    kind, rest = _marker(raw[0])
+    rest = flat(without_citations(flat(" ".join([rest, *raw[1:]]))))
+    if not rest:
+        raise Rejected("no_text", "a change needs its text")
+    if len(rest) > MAX_LINE_CHARS:
+        raise Rejected("line_too_long", f"one line is at most {MAX_LINE_CHARS} characters")
+    return kind, rest
+
+
+def _rows(text: str, first: str, rest: str, width: int | None, eol: str) -> list[str]:
+    if width is None:
+        return [first + text + eol]
+    # A citation stays on one row, so its spaces do not count as breaks.
+    held = _CITATION.sub(lambda m: m.group(0).replace(" ", "\0"), text)
+    wrapped = textwrap.wrap(held, width, initial_indent=first, subsequent_indent=rest,
+                            break_long_words=False, break_on_hyphens=False)
+    return [row.replace("\0", " ") + eol for row in wrapped]
+
+
+def apply(text: str, edits: list[Edit]) -> Edited:
+    """``text`` with ``edits`` made, and each change as a reader sees it."""
+    lines, tail = parse(text)
+    eol = _ending(text)
+    longest = max((len(row.rstrip("\r\n")) for row in rows_of(text)), default=0)
+    width = None if longest > 100 else max(WRAP_WIDTH, longest)
+    by_number = {line.number: line for line in lines}
+    after: dict[int, list[Line]] = {}
+    gone: set[int] = set()
+    grown: dict[int, list[str]] = {}
+    swapped: dict[int, list[str]] = {}
+    changes = []
+    for edit in edits:
+        at = by_number.get(edit.line)
+        if edit.op not in OPS:
+            raise Rejected("op", f"op must be one of {', '.join(OPS)}")
+        if at is None and not (edit.op == "add" and edit.line == 0):
+            raise Rejected("no_such_line", f"there is no line {edit.line}")
+        if edit.op != "add" and (edit.line in gone or edit.line in swapped):
+            raise Rejected("edited_twice", f"line {edit.line} is changed twice")
+        shown = {"op": edit.op, "line": edit.line,
+                 "place": at.label if at and edit.op != "add" else
+                 f"after {at.label}" if at else "at the start",
+                 "was": _marker(at.text)[1] if at and edit.op != "add" else None, "now": None,
+                 "kind": None, "sources": list(edit.sources), "why": flat(edit.why)}
+        if edit.op == "remove":
+            gone.add(edit.line)
+            changes.append(shown)
+            continue
+        kind, new = body(edit.text)
+        new = f"{new} {cite(edit.sources)}".rstrip()
+        shown["now"], shown["kind"] = new, kind
+        changes.append(shown)
+        if edit.op == "replace":
+            if at.nested:
+                raise Rejected("nested", f"line {edit.line} holds nested lines and cannot be "
+                                         "replaced as one; add to it instead")
+            indent = at.rows[0][: len(at.rows[0]) - len(at.rows[0].lstrip(" "))]
+            mark = indent + at.marker
+            swapped[edit.line] = _rows(new, mark, " " * len(mark), width, eol)
+        elif kind == "text" and at is not None and at.kind in ("step", "bullet"):
+            # Plain text after a step or a bullet belongs to it.
+            indent = " " * len(at.marker)
+            shown["place"] = f"in {at.label}"
+            grown.setdefault(edit.line, []).extend(_rows(new, indent, indent, width, eol))
+        else:
+            if kind == "bullet" and at is not None and at.kind == "step":
+                indent = " " * len(at.marker)
+                shown["place"] = f"in {at.label}"
+                grown.setdefault(edit.line, []).extend(
+                    _rows(new, indent + "- ", indent + "  ", width, eol))
+                continue
+            mark = "- " if kind == "bullet" else "0. " if kind == "step" else ""
+            line = Line(kind, _rows(new, mark, " " * len(mark), width, eol))
+            after.setdefault(edit.line, []).append(line)
+
+    out: list[Line] = []
+
+    def close(row_list: list[str]) -> list[str]:
+        """The rows with a last row that ends, so another can follow."""
+        if row_list and not row_list[-1].endswith("\n"):
+            return [*row_list[:-1], row_list[-1] + eol]
+        return row_list
+
+    def place(new: list[Line], previous: Line | None, following: Line | None) -> None:
+        """Put new lines after ``previous``: an item joins its list with the
+        list's own spacing, and anything else stands between blank rows."""
+        def same(a: Line | None, b: Line | None) -> bool:
+            return a is not None and b is not None and a.kind == b.kind != "text"
+
+        starts = bool(new) and same(new[-1], following) and not same(previous, new[0])
+        for line in new:
+            loose = same(line, following) and following.before and not starts
+            line.before = [eol] if previous is not None and (
+                loose or not same(previous, line)) else []
+            if previous is not None:
+                previous.rows = close(previous.rows)
+            out.append(line)
+            previous = line
+        if starts:
+            following.before = []
+        elif new and following is not None and not following.before and not same(
+                new[-1], following):
+            following.before = [eol]
+
+    place(after.get(0, []), None, lines[0] if lines else None)
+    for index, line in enumerate(lines):
+        following = lines[index + 1] if index + 1 < len(lines) else None
+        ended = line.raw.endswith("\n")
+        if line.number in swapped:
+            line.rows = swapped[line.number]
+            if not ended:
+                line.rows[-1] = line.rows[-1].rstrip("\r\n")
+        if line.number in grown:
+            line.rows = close(line.rows) + grown[line.number]
+            if not ended:
+                line.rows[-1] = line.rows[-1].rstrip("\r\n")
+        out.append(line)
+        place(after.get(line.number, []), line, following)
+    whole_end = text.endswith("\n")
+    for index, line in enumerate(out[:-1]):
+        # The blank rows above a removed line go to the line that moves up.
+        if line.number in gone:
+            out[index + 1].before = line.before or (out[index + 1].before if index else [])
+    kept = _renumber(out, gone)
+    result = join(kept, tail)
+    if not whole_end:
+        result = result.rstrip("\r\n")
+    return Edited(result, changes)
+
+
+def _renumber(lines: list[Line], gone: set[int]) -> list[Line]:
+    """Number new steps, and shift the ones after them. A step's own text
+    is not touched. A text whose steps all carry the same number, as
+    Markdown allows, keeps that style."""
+    originals = [line.ordinal for line in lines if line.kind == "step" and line.number]
+    lazy = len(originals) > 1 and len(set(originals)) == 1
+    kept, moved = [], {}
+    given = last = None  # the number given last, and the original one behind it
+    delimiter = next((line.marker.strip()[-1] for line in lines
+                      if line.kind == "step" and line.number), ".")
+    for index, line in enumerate(lines):
+        if line.kind != "step":
+            if line.kind == "heading":
+                given = last = None
+            if line.number not in gone:
+                kept.append(line)
+            continue
+        if line.number in gone:
+            given, last = (line.ordinal - 1 if given is None else given), line.ordinal
+            continue
+        if lazy:
+            number = originals[0]
+        elif line.number:
+            follows = last is not None and line.ordinal == last + 1
+            number = given + 1 if follows else line.ordinal
+            last = line.ordinal
+        elif given is None:
+            upcoming = next((l for l in lines[index + 1:]
+                             if l.kind == "heading" or (l.kind == "step" and l.number)), None)
+            number = upcoming.ordinal if upcoming and upcoming.kind == "step" else 1
+            last = number - 1
+        else:
+            number = given + 1
+        given = number
+        if line.number and number != line.ordinal:
+            moved[line.ordinal] = number
+            line.rows[0] = re.sub(r"\d+", str(number), line.rows[0], count=1)
+        elif not line.number:
+            mark = f"{number}{delimiter} "
+            rest = " " * len(mark)
+            line.rows = [mark + line.rows[0][3:]] + [rest + row[3:] for row in line.rows[1:]]
+            line.ordinal = number
+        kept.append(line)
+    if moved:
+        for line in kept:
+            for match in _STEP_REFERENCE.finditer(line.text):
+                hit = [n for n in re.findall(r"\d+", match.group(1)) if int(n) in moved]
+                if hit:
+                    raise Rejected(
+                        "step_reference",
+                        f"the text refers to “{match.group(0)}”, whose number would change. Add "
+                        "the line under a step, or as the last step")
+    return kept
+
+
+def marked(text: str) -> bool:
+    return _marker((text or "").lstrip())[0] != "text"
+
+
+def compare(before: str, after: str) -> list[dict]:
+    """The changes between two texts, line by line, for a text that did not
+    come from edits. A step that only got another number did not change."""
+    old, new = parse(before)[0], parse(after)[0]
+    a = [(line.kind, _marker(line.text)[1]) for line in old]
+    b = [(line.kind, _marker(line.text)[1]) for line in new]
+    changes = []
+
+    def shown(op: str, at: Line | None, place: str, was: str | None, now: str | None,
+              kind: str | None = None) -> None:
+        changes.append({"op": op, "line": at.number if at else 0, "place": place, "was": was,
+                        "now": now, "kind": kind, "sources": citations(now or was or ""),
+                        "why": ""})
+
+    for op, i, j, k, l in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        pairs = min(j - i, l - k)
+        for n in range(pairs):
+            shown("replace", old[i + n], old[i + n].label, a[i + n][1], b[k + n][1])
+        for n in range(i + pairs, j):
+            shown("remove", old[n], old[n].label, a[n][1], None)
+        for n in range(k + pairs, l):
+            at = old[j - 1] if j else None
+            shown("add", at, f"after {at.label}" if at else "at the start", None, b[n][1],
+                  new[n].kind)
+    return changes
+
+
+def names_a_step(text: str) -> bool:
+    """Whether ``text`` points at a step by its number, which edits move."""
+    return bool(_STEP_REFERENCE.search(text or ""))
+
+
+# --- checks -----------------------------------------------------------------------
+
+
+def check(text: str, before: str = "") -> None:
+    """The limits every version keeps. A text that was over the step limit
+    already may stay there, but not grow."""
+    if not text.strip():
+        raise Rejected("empty", "the instructions would be empty")
+    if len(text) > MAX_INSTRUCTION_CHARS:
+        raise Rejected("too_long", f"the instructions would have {len(text)} characters; "
+                                   f"the limit is {MAX_INSTRUCTION_CHARS}")
+    count = steps(text)
+    if count > max(MAX_STEPS, steps(before)):
+        raise Rejected("too_many_steps", f"the instructions would have {count} steps; the "
+                                         f"limit is {MAX_STEPS}")
+
+
+def repeats(text: str, instructions: str) -> Line | None:
+    """The line of ``instructions`` that ``text`` says again, if one does."""
+    def words(value: str) -> str:
+        return " ".join(re.findall(r"[a-z0-9]+", without_citations(value).lower()))
+
+    wanted = words(text)
+    for line in parse(instructions)[0]:
+        held = words(_marker(line.text)[1])
+        if held and (wanted == held or f" {wanted} " in f" {held} "
+                     or SequenceMatcher(None, wanted, held).ratio() >= REPEATS):
+            return line
+    return None
+
+
+_NUMBER = re.compile(r"\d+(?:[.,:/-]\d+)*")
+_CODE = re.compile(r"`([^`]+)`")
+_ADDRESS = re.compile(r"https?://\S+|\b[\w.+-]+@[\w-]+\.[\w.]+")
+_WORD = re.compile(r"[^\W\d_][\w’'&-]*")
+
+
+def unsupported(text: str, basis: list[str]) -> list[str]:
+    """What ``text`` states that nothing in ``basis`` does, as far as code
+    can see: numbers, names, code, and addresses. A wrong claim in plain
+    words passes; the person who decides reads those."""
+    source = flat(" ".join(basis))
+    low = source.lower()
+    numbers = set(_NUMBER.findall(source))
+    known = {word.lower().rstrip("’'") for word in _WORD.findall(source)}
+    known |= {word[:-2] for word in known if word.endswith(("'s", "’s"))}
+    clean = without_citations(text)
+    found = [a for a in _ADDRESS.findall(clean) if a.rstrip(".,;)").lower() not in low]
+    found += [c for c in _CODE.findall(clean) if c.lower() not in low]
+    rest = _CODE.sub(" ", _ADDRESS.sub(" ", clean))
+    found += [n for n in _NUMBER.findall(rest) if n not in numbers]
+    for match in _WORD.finditer(rest):
+        word = match.group(0)
+        lead = rest[: match.start()].rstrip(" \"'“‘(")
+        if not word[0].isupper() or not lead or lead[-1] in ".!?:;":
+            continue
+        bare = re.sub(r"[’']s?$", "", word.lower())
+        if bare not in known and bare != "i":
+            found.append(word)
+    return list(dict.fromkeys(found))
