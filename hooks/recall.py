@@ -8,8 +8,9 @@
 One script, five entry points, chosen by the hook event:
 
 - ``SessionStart`` (every source): a recap of recent project activity, so
-  the agent starts aware of the team's work, then the learnings with no
-  task (the user's own and the project's, newest first), then notices of
+  the agent starts aware of the team's work, after the user's profile
+  (``profiles.py``: how they like work done, from their own statements),
+  then the project's learnings with no task, newest first, then notices of
   changes to learnings that reached the user's work. Selection is code;
   no model call. Each block names what it is and how to open more,
   because it lands beside the standing instructions from another hook and
@@ -52,6 +53,7 @@ if str(HOOK_DIR) not in sys.path:
 
 import episodes  # noqa: E402
 import learnings  # noqa: E402
+import profiles  # noqa: E402
 import tasks  # noqa: E402
 import serving  # noqa: E402
 from common import (  # noqa: E402
@@ -63,6 +65,7 @@ from common import (  # noqa: E402
     prompt_origin,
     read_payload,
     scheduled_task_name,
+    user_id,
 )
 from log_event import build_event_props  # noqa: E402
 
@@ -89,10 +92,32 @@ def embed(text: str):
         return None
 
 
+def own_preferences(run, project: str, user: str | None):
+    """The person's profile, and the rows of learnings with no task.
+
+    With profiles off, or when the profile cannot be read, the rows hold
+    the person's own learnings as well. The profile goes only to the person
+    it is about: a session that someone else resumed on a shared machine
+    keeps its first owner in the store, and gets neither.
+    """
+    if not profiles.enabled():
+        return profiles.Delivery(), serving.recap_learnings(run, project, user)
+    if user != user_id():
+        return profiles.Delivery(), serving.recap_learnings(run, project, None)
+    try:
+        delivery = profiles.deliver(run, user)
+    except Exception as exc:
+        print(f"[recall] profile skipped: {exc!r}", file=sys.stderr)
+        return profiles.Delivery(), serving.recap_learnings(run, project, user)
+    shared = serving.recap_learnings(run, project, None)
+    own = {row["l"]["id"] for row in delivery.rows}
+    return delivery, delivery.rows + [r for r in shared if r["l"]["id"] not in own]
+
+
 def recap(db, payload: dict) -> str | None:
-    """Recent sessions and activity in the project, the learnings with no
-    task, and changes to learnings that reached the user's work, as one
-    session-start block.
+    """The user's profile, recent sessions and activity in the project, the
+    learnings with no task, and changes to learnings that reached the user's
+    work, as one session-start block.
 
     The block is recorded on its ``SessionStart`` event before it is
     returned for the harness. A notice is shown to a person once.
@@ -105,13 +130,15 @@ def recap(db, payload: dict) -> str | None:
         return None
     project, user = state["project"], state["user"]
     rows = episodes.recap_rows(run, project, session_id, user)
-    blocks = []
+    profile, general = own_preferences(run, project, user)
+    # First, because it is the part that concerns every task, and a harness
+    # may show only the start of a long block.
+    blocks = [profile.block] if profile.block else []
     episode_block = episodes.render_recap(
         project, rows["sessions"], rows["observations"], rows["own"]
     )
     if episode_block:
         blocks.append(episode_block)
-    general = serving.recap_learnings(run, project, user)
     if general:
         blocks.append(serving.render_block(
             f"Stored learnings for all work on {project}:", general))
@@ -132,6 +159,7 @@ def recap(db, payload: dict) -> str | None:
         if general:
             serving.record_delivery(tx, event_id, None, "recap",
                                     serving.learning_ids(general))
+        profiles.record_delivery(tx, event_id, profile)
 
     db.execute_write(record)
     return block
