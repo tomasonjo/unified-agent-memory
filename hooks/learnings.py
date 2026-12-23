@@ -68,7 +68,8 @@ TOOL_EVENTS = ("PreToolUse", SUCCESS_EVENT, FAILURE_EVENT)
 # the project, so their calls stay out of the window the model reads.
 OWN_TOOL = re.compile(
     r"^mcp__(?:plugin_unified-agent-memory_)?memory__"
-    r"(?:search_episodic|expand_episodic|search_learnings|expand_learning|revise_learning)$")
+    r"(?:search_episodic|expand_episodic|search_learnings|expand_learning|revise_learning"
+    r"|report_run|answer_question|list_questions)$")
 
 
 def own_tool(name) -> bool:

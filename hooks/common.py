@@ -810,6 +810,13 @@ ENV_KEYS = (
     "UAM_CLAUDE_CLI_MODEL",
     "UAM_EMBEDDING_MODEL",
     "UAM_TASK_MATCH_THRESHOLD",
+    "UAM_MAIL_HOST",
+    "UAM_MAIL_PORT",
+    "UAM_MAIL_USER",
+    "UAM_MAIL_PASSWORD",
+    "UAM_MAIL_FROM",
+    "UAM_MAIL_TO",
+    "UAM_QUESTION_DAYS",
     "ANTHROPIC_API_KEY",
     "OPENAI_API_KEY",
     "GEMINI_API_KEY",
@@ -861,6 +868,20 @@ ENV_TEMPLATE = """\
 # UAM_EMBEDDING_MODEL=local
 # UAM_EMBEDDING_MODEL=openai/text-embedding-3-small
 # UAM_EMBEDDING_MODEL=off
+
+# Mail from scheduled runs. A run that nobody attends reports from a mail
+# account of the agent's own to one address, yours. Give it an account
+# made for this, never your personal one. The mail goes one way: nothing
+# reads the account, and you answer in a session. The connection is
+# encrypted. Without these lines the next session shows the reports.
+# UAM_MAIL_HOST=smtp.example.com
+# UAM_MAIL_PORT=587
+# UAM_MAIL_USER=
+# UAM_MAIL_PASSWORD=
+# UAM_MAIL_FROM=
+# UAM_MAIL_TO=
+# Days after which mails stop naming an open question (default 14).
+# UAM_QUESTION_DAYS=14
 """
 
 
