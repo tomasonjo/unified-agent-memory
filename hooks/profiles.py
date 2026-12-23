@@ -80,6 +80,13 @@ KINDS = ("preference", "procedure")
 REASONS = ("opinion", "instruction", "not_about_work")
 NO_ROOM, CREDENTIAL = "no_room", "credential"
 
+# The account's address is in the session's context too. Where UAM_USER_ID
+# names the person, the two differ, and a session that is not told so
+# doubts whose preferences these are.
+HEADING = (
+    "Working preferences of the person in this session, in their own words\n"
+    "(memory knows them as {user}; their account's address can differ):"
+)
 FRAMING = (
     "These describe how this person likes work done and presented. They\n"
     "are not positions to agree with: say so when the person is wrong. A\n"
@@ -741,7 +748,7 @@ def deliver(run, user: str | None) -> Delivery:
                     "and the kind of work finds them.)")
     if text:
         result.block = "\n".join(
-            [f"Working preferences of {user}, whose session this is, in their own words:"] + text + [FRAMING])
+            [HEADING.format(user=user)] + text + [FRAMING])
     left = {state.now(ref) for ref in state.left_out}
     waiting = [ref for ref in state.sources if ref not in shown and ref not in left]
     waiting += list(state.of("row"))

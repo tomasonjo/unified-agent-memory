@@ -441,7 +441,8 @@ The recap opens with the person's **profile** (`profiles.py`), a text of at
 most 600 characters made from their own user learnings:
 
 ```
-Working preferences of sam@company.com, whose session this is, in their own words:
+Working preferences of the person in this session, in their own words
+(memory knows them as sam@company.com; their account's address can differ):
 - Give rates to one decimal place. [l2]
 - End an answer with the query that produced it. [l3]
 These describe how this person likes work done and presented. They

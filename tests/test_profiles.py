@@ -280,8 +280,9 @@ def test_the_learning_job_ends_with_the_owners_profile(sam):
 @pytest.mark.graph
 def test_the_next_session_starts_with_the_profile_and_no_rows_of_it(sam, monkeypatch):
     block = recap(sam, monkeypatch, SAM, "s-next")
-    assert block.splitlines()[:5] == [
-        f"Working preferences of {SAM}, whose session this is, in their own words:",
+    assert block.splitlines()[:6] == [
+        "Working preferences of the person in this session, in their own words",
+        f"(memory knows them as {SAM}; their account's address can differ):",
         f"- {TABLE} [l1]", "- Give rates to one decimal place. [l2]", f"- {QUERY} [l3]",
         "These describe how this person likes work done and presented. They"]
     assert "not positions to agree with" in block
