@@ -16,7 +16,7 @@ import json
 import math
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -412,7 +412,7 @@ def test_a_confirmation_makes_the_origin_user_confirmed_and_counts_a_repeat(
            "words": "UserPromptSubmit"}]
     text = serving.render_search(serving.search(run(graph), "French Spanish August", None,
                                                 PROJECT, ALEX), PROJECT)
-    assert "1 repeat" in text and f"confirmed {date.today().isoformat()}" in text
+    assert "1 repeat" in text and f"confirmed {datetime.now(timezone.utc).date().isoformat()}" in text
 
 
 def test_feedback_on_a_learning_the_session_never_received_is_dropped(
