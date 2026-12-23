@@ -357,6 +357,15 @@ Skip progress reports, steps done once, numbers and lists computed
 for this request, plans, hypotheses, attempts and changes whose
 outcome the window does not report, what the standing instructions
 already say, and what one successful tool call returns.
+Before you return a learning, answer for it: what would a later
+session do wrong, or do again from the start, without it? Leave it
+out when the answer is "nothing", "it would run one query or read
+one file or schema", or "it would check". A correction, a rule, or
+a wish the user stated always passes, and so does a pattern in past
+data that took several steps to find and that later work should
+plan for. Never return a learning about memory itself, such as that
+no rule is stored or that two learnings disagree, or about which day
+it is today. Most windows support none; return an empty list then.
 Never record credentials, secrets, or personal data beyond how a
 person likes to work.
 
@@ -389,6 +398,8 @@ For each learning:
   the window behaves whatever it is called on; then that tool's name
 - evidence: the ids of the one to three messages or failed tool
   calls in the window that support it
+- later: what a later session would do wrong or again without it,
+  in one short sentence
 - reasoning: one or two sentences on how the cited messages or
   failures support the statement
 
