@@ -443,11 +443,13 @@ It works in this order:
   one returns the learning it was merged into.
 - **Conflicts** are linked with `CONFLICTS_WITH` and stay open until a
   person settles them. The pass never supersedes anything.
-- **Stale learnings.** One that rests on an agent's words and that no
-  session received for 90 days turns `stale`, and so does one that a
-  recorded change has overtaken, when a short model call agrees. It is
-  served with its reason, at half its score, until a person confirms it.
-  After 30 more days without a delivery it is archived.
+- **Stale learnings.** One that rests on an agent's words turns `stale`
+  after 90 days in which no person confirmed it and no session found it
+  again on its own, and so does one that a recorded change has overtaken,
+  when a short model call agrees. A delivery restarts no clock. A stale
+  learning is served at half its score, and its row says why and since
+  when. A person's confirmation or an independent finding restores it, and
+  after 30 more days it is archived.
 - **Trusted learnings.** A project learning that was compared with every
   group it is in and has no open conflict turns `trusted`. An agent's
   report cannot supersede it.
@@ -459,6 +461,11 @@ It works in this order:
 (:Learning)-[:COMPARED_IN]->(:Comparison {label, members, answers})
 (:ExtractionRun {job: 'maintenance', scope})-[:MADE]->(:Comparison)
 ```
+
+A session that states a learning after it received it repeats a delivery, so
+`serving.support` counts such evidence apart: it adds nothing to the people
+and sessions behind a learning, to a merge, or to the clock. A scheduled run
+that writes the same sentence every week therefore counts once.
 
 Nothing is deleted. The people whose learning was merged or archived get a
 notice at their next session start. When one of them says that two merged
@@ -474,7 +481,7 @@ UAM_MAINTENANCE=off          # turn the job off
 UAM_MAINTENANCE_NEW=20       # learnings that make a pass due
 UAM_MAINTENANCE_HOURS=24     # or hours since the last one
 UAM_MAINTENANCE_CALLS=40     # model calls per pass; the rest waits
-UAM_STALE_DAYS=90            # days without a delivery
+UAM_STALE_DAYS=90            # days without a confirmation or a new finding
 UAM_ARCHIVE_DAYS=30          # days as stale before the archive
 UAM_RECORD_LOOKUP=/path/team.py:lookup      # names the records behind mentions
 UAM_CHANGE_LOG=/path/changes.jsonl          # or /path/team.py:changes

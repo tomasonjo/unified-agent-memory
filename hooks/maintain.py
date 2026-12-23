@@ -27,7 +27,7 @@ in ``hooks/maintenance.py``. A pass:
    pass asks again.
 3. Asks, for a learning that a recorded change is newer than, whether the
    change could make it stop holding (``UAM_CHANGE_LOG``, off by default).
-4. Marks what nobody received, archives what stayed stale, and sets
+4. Marks what nobody found again, archives what stayed stale, and sets
    ``trusted``.
 5. Records an ``ExtractionRun`` with ``job: 'maintenance'``. A failed model
    call ends the pass and is recorded as a failed run, which the
@@ -302,7 +302,8 @@ class Pass:
             if group.label not in seen:
                 seen.add(group.label)
                 self.counts.groups += 1
-            data = self.ask(mt.GROUP_INSTRUCTIONS, mt.group_input(group), mt.GROUP_TOKENS)
+            data = self.ask(mt.GROUP_INSTRUCTIONS, mt.group_input(group, state),
+                            mt.GROUP_TOKENS)
             try:
                 answer = mt.check_answer(data, group, state)
             except learnings.Unreadable:

@@ -369,8 +369,8 @@ RETURN f.id AS feedback, t.id AS about, t.status AS about_status,
 
 MARK_EXCEPTION = """
 MATCH (f:Feedback {id: $id})
-SET f.requested = f.verdict, f.verdict = 'exception', f.status = 'exception',
-    f.run_id = $run_id
+SET f.requested = f.verdict, f.status = 'exception', f.run_id = $run_id
+SET f.verdict = 'exception'
 """
 
 

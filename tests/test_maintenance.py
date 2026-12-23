@@ -733,19 +733,20 @@ def changes(*entries):
 def test_a_recorded_change_makes_the_workaround_stale_and_then_archives_it(graph, scripted):
     learnings.ensure_learning_schema(graph.session)
     seed(graph, 21, WORKAROUND, MARIA, at=NOW - timedelta(days=60))
-    deliver(graph, 21, NOW - timedelta(days=5))
     model = scripted({"stale": True, "reason": "The load now retries the writes."})
     report = one_pass(graph, changes=changes())
     assert report.counts.stale == 1 and status(graph, 21) == "stale"
     assert "contract_events" in model.calls[0][1]["content"]
     found = serving.search(run(graph), "contract events missing", None, PROJECT, SAM)
     text = serving.render_search(found, PROJECT)
-    assert f"stale: change 2.4.1 of {CHANGED_ON}: The load now retries the writes." in text
+    assert (f"stale since {NOW.date()}: change 2.4.1 of {CHANGED_ON}: The load now retries "
+            "the writes. · Contract events can be missing") in text
     assert "A stale learning may no longer hold" in serving.render_block("Learnings:", found.rows)
     assert "stale learning" not in serving.framing_for([{"l": {"status": "candidate"}}])
-    # A delivery in the last 30 days keeps it in service.
     one_pass(graph, now=NOW + timedelta(days=20), changes=changes())
     assert status(graph, 21) == "stale"
+    # A delivery does not keep it in service.
+    deliver(graph, 21, NOW + timedelta(days=25))
     one_pass(graph, now=NOW + timedelta(days=31), changes=changes())
     assert graph.rows("MATCH (l:Learning) RETURN l.status AS s, toString(l.valid_until) AS u") \
         == [{"s": "archived", "u": CHANGED_ON.isoformat()}]
@@ -774,20 +775,145 @@ def test_which_changes_reach_a_learning(change, touched):
 
 
 @graph_test
-def test_what_no_session_received_for_90_days_turns_stale(graph, scripted):
+def test_what_nobody_found_again_for_90_days_turns_stale(graph, scripted):
     old = NOW - timedelta(days=120)
     seed(graph, 1, "An agent's report nobody received.", at=old)
-    seed(graph, 2, "An agent's report received last week.", at=old)
-    seed(graph, 3, "A person's words nobody received.", at=old, by_person=True)
+    seed(graph, 2, "An agent's report delivered last week.", at=old)
+    seed(graph, 3, "A person's words.", at=old, by_person=True)
     seed(graph, 4, "An agent's report of last month.", at=NOW - timedelta(days=30))
+    seed(graph, 5, "An agent's report that another session found again.", at=old)
     deliver(graph, 2, NOW - timedelta(days=7))
-    assert one_pass(graph).counts.stale == 1
-    assert status(graph, 1, 2, 3, 4) == ["stale", "trusted", "trusted", "trusted"]
-    assert graph.value("MATCH (l:Learning {id: 'learning:1'}) RETURN l.stale_reason"
-                       ).startswith("no session received it from ")
+    found_again(graph, 5, "s-again", NOW - timedelta(days=7))
+    assert one_pass(graph).counts.stale == 2
+    assert status(graph, 1, 2, 3, 4, 5) == ["stale", "stale", "trusted", "trusted", "trusted"]
+    reason = graph.value("MATCH (l:Learning {id: 'learning:1'}) RETURN l.stale_reason")
+    assert reason.startswith("nobody confirmed it or found it again since before ")
     one_pass(graph, now=NOW + timedelta(days=31))
     assert graph.value("MATCH (l:Learning {id: 'learning:1'}) RETURN toString(l.valid_until)"
                        ) == NOW.date().isoformat()
+
+
+# --- evidence that only repeats a delivery --------------------------------------------------------
+
+
+def found_again(graph, number: int, session_id: str, at: datetime, user: str = SAM,
+                received: datetime | None = None) -> None:
+    """A later session states the learning, after a delivery or on its own."""
+    graph.session.run(
+        "MATCH (l:Learning {id: $id}) "
+        "MERGE (s:Session {session_id: $sid}) SET s.user_id = $user "
+        "CREATE (e:SessionEvent {event_id: $sid + ':e', session_id: $sid, "
+        "  event_name: 'Stop', user_id: $user, timestamp: datetime($at)}) "
+        "CREATE (l)-[:EVIDENCED_BY {role: 'agent', ref: 'm1'}]->(e) "
+        "FOREACH (_ IN CASE WHEN $received IS NULL THEN [] ELSE [1] END | "
+        "  CREATE (d:SessionEvent {event_id: $sid + ':d', session_id: $sid, "
+        "    event_name: 'SessionStart', user_id: $user, timestamp: datetime($received)}) "
+        "  CREATE (l)-[:INJECTED_AT {channel: 'recap'}]->(d))",
+        id=f"learning:{number}", sid=session_id, user=user, at=at.isoformat(),
+        received=received.isoformat() if received else None).consume()
+
+
+@graph_test
+def test_a_scheduled_run_that_repeats_its_delivery_supports_nothing(graph, scripted):
+    """Four weekly runs of Ethan's state the learning each was given."""
+    old = NOW - timedelta(days=95)
+    seed(graph, 1, "Regional totals leave out paused accounts.", SAM, at=old)
+    for week in range(4):
+        at = NOW - timedelta(days=7 * week + 1)
+        found_again(graph, 1, f"run-{week}", at, "ethan@company.com", at - timedelta(minutes=5))
+    counted = serving.support(run(graph), ["learning:1"])["learning:1"]
+    assert (counted["people"], counted["sessions"], counted["repeated"]) == (1, 1, 4)
+    row = serving.render_row(run(graph)(serving.ROWS_BY_ID, ids=["learning:1"],
+                                        served=serving.SERVED)[0])
+    assert "1 person · 1 session · repeated in 4 sessions that had received it" in row
+    # One session that found it alone outweighs the four repetitions.
+    seed(graph, 2, "Paused accounts are not in the regional totals.", ALEX,
+         at=NOW - timedelta(days=2))
+    found_again(graph, 2, "s-own", NOW - timedelta(days=1), MARIA)
+    items = {i.display_id: i for i in mt.load(run(graph), SCOPE, embeddings=False).items}
+    assert mt.strongest(list(items.values())).display_id == "l2"
+    # And they do not stop the clock.
+    one_pass(graph)
+    assert status(graph, 1) == "stale"
+    assert serving.support(run(graph), []) == {}
+
+
+@graph_test
+def test_a_statement_repeated_after_a_merged_learning_was_received_is_no_support(
+        graph, scripted):
+    demo_tenant(graph)
+    scripted(SAME_TENANT)
+    one_pass(graph)
+    assert serving.support(run(graph), ["learning:16"])["learning:16"]["sessions"] == 3
+    # The session behind l19 had been given l18 before it wrote l19.
+    graph.session.run(
+        "MATCH (l:Learning {id: 'learning:18'}) MATCH (e:SessionEvent {event_id: 'seed-19:e'}) "
+        "CREATE (d:SessionEvent {event_id: 'd', session_id: e.session_id, "
+        "  timestamp: e.timestamp - duration({minutes: 1})}) CREATE (l)-[:INJECTED_AT]->(d)"
+        ).consume()
+    counted = serving.support(run(graph), ["learning:16"])["learning:16"]
+    assert (counted["people"], counted["sessions"], counted["repeated"]) == (2, 2, 1)
+
+
+@graph_test
+@pytest.mark.parametrize("received, holds", [(True, False), (False, True)])
+def test_only_an_independent_finding_restores_a_stale_learning(
+        graph, learner, monkeypatch, received, holds):
+    """Through the learning job: a session restates a stale learning."""
+    pytest.importorskip("detect_secrets")
+    learnings.ensure_learning_schema(graph.session)
+    old = NOW - timedelta(days=100)
+    seed(graph, 1, "Regional totals leave out paused accounts.", SAM, at=old, status="stale",
+         stale_reason="nobody confirmed it", stale_at=NOW - timedelta(days=5))
+    monkeypatch.setenv("UAM_USER_ID", ALEX)
+    capture("s-alex", "SessionStart", source="startup")
+    if received:
+        event = capture("s-alex", "UserPromptSubmit", prompt="Hello.", prompt_id="p0")
+        graph.session.execute_write(serving.record_delivery, event, None, "prompt",
+                                    ["learning:1"])
+        capture("s-alex", "Stop", last_assistant_message="Hello.", prompt_id="p0",
+                stop_hook_active=False)
+    turn("s-alex", "Why do the regions not add up?", [],
+         "Paused accounts are left out of the regional totals.")
+    cited = "m4" if received else "m2"
+    learner({"learnings": [learning("fact", "project", "Regional totals leave out paused "
+                                    "accounts.", [cited])]},
+            verdict("restates", "l1"))
+    el.extract(["s-alex"])
+    row = graph.rows("MATCH (l:Learning) RETURN l.status AS s, l.observed_at AS at")
+    assert len(row) == 1
+    assert row[0]["s"] == ("candidate" if holds else "stale")
+    assert (episodes._native(row[0]["at"]) > NOW - timedelta(days=1)) is holds
+
+
+@graph_test
+def test_a_doubtful_learning_is_never_served_as_a_bare_statement(graph):
+    seed(graph, 1, "S" * 700, status="stale", stale_at=NOW, stale_reason="change 9: " + "r" * 300)
+    seed(graph, 2, "Stale without a recorded reason.", status="stale")
+    seed(graph, 3, "Rates count by customer.")
+    seed(graph, 4, "Rates count by contract.")
+    graph.session.run("MATCH (a:Learning {id: 'learning:3'}), (b:Learning {id: 'learning:4'}) "
+                      "CREATE (a)-[:CONFLICTS_WITH {reason: 'What the rate counts', "
+                      "recorded_at: datetime($at)}]->(b)", at=NOW.isoformat()).consume()
+    rows = {r["l"]["display_id"]: serving.render_row(r) for r in run(graph)(
+        serving.ROWS_BY_ID, ids=[f"learning:{n}" for n in range(1, 5)], served=serving.SERVED)}
+    assert f"stale since {NOW.date()}: change 9: rrr" in rows["l1"] and "SSSS" in rows["l1"]
+    assert "stale since an unrecorded day: no reason recorded" in rows["l2"]
+    assert f"conflicts with #l4 since {NOW.date()}: What the rate counts" in rows["l3"]
+    assert f"conflicts with #l3 since {NOW.date()}: What the rate counts" in rows["l4"]
+
+
+@graph_test
+def test_a_fact_that_outlives_an_instruction_still_says_what_to_do(graph, scripted):
+    seed(graph, 1, DEMO_ALEX, ALEX, task="t")
+    found_again(graph, 1, "s-2", NOW - timedelta(days=1))
+    seed(graph, 2, "Leave customer 12393 out of every count.", SAM, task="t", kind="preference")
+    scripted(answer(("l1", "restates", "l2")))
+    one_pass(graph)
+    assert status(graph, 1, 2) == ["trusted", "merged"]
+    row = run(graph)(serving.ROWS_BY_ID, ids=["learning:1"], served=serving.SERVED)[0]
+    assert serving.render_row(row).endswith(
+        f"{DEMO_ALEX} Also stated as: Leave customer 12393 out of every count.")
 
 
 @graph_test
