@@ -221,6 +221,23 @@ def test_only_four_changes_go_into_a_draft_and_the_rest_wait():
     assert "thing 23" not in checked.edited.text
 
 
+def test_a_change_leaves_the_sentences_alone_that_no_source_is_about():
+    """Seen with haiku: it moved a date and shortened the flags beside it."""
+    found = planned(L12)
+    found.task["instructions"] = "1. List the customers. Flag failed payments. Sort by date.\n"
+    more = answer({"op": "replace", "line": 1, "sources": ["l12"], "why": "w",
+                   "text": "List the company that pays, with failed payments. Sort by date."})
+    with pytest.raises(Rejected) as caught:
+        distill.check_answer(more, found)
+    assert caught.value.code == "rewrites_more" and "“Flag failed payments.”" in str(caught.value)
+    # The second answer goes to the person, who sees both sentences.
+    shown = tasks.change_lines(distill.check_answer(more, found, last=True).edited.changes)[0]
+    assert "Flag failed payments." in shown and "with failed payments." in shown
+    one = answer({"op": "replace", "line": 1, "sources": ["l12"], "why": "w",
+                  "text": "List the company that pays. Flag failed payments. Sort by date."})
+    assert distill.check_answer(one, found)
+
+
 CHECK = {**ADD, "check": "The outreach list starts with the company that pays."}
 
 

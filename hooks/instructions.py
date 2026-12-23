@@ -604,6 +604,12 @@ def differing(was: str, now: str) -> tuple[str, str]:
     return shown(a), " ".join(filter(None, (shown(b), marks)))
 
 
+def lost(was: str, now: str) -> list[str]:
+    """The sentences of ``was`` that ``now`` does not hold word for word."""
+    a, b = (re.split(r"(?<=[.!?:])\s+", without_citations(flat(t))) for t in (was, now))
+    return [sentence for sentence in a if sentence and sentence not in b]
+
+
 def unsupported(text: str, basis: list[str]) -> list[str]:
     """What ``text`` states that nothing in ``basis`` does, as far as code
     can see: numbers, names, code, and addresses. A wrong claim in plain

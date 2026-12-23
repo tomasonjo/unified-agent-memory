@@ -383,9 +383,11 @@ class Checked:
     waiting: list[str] = field(default_factory=list)  # for the next draft
 
 
-def check_answer(raw: dict, found: Plan) -> Checked:
+def check_answer(raw: dict, found: Plan, last: bool = False) -> Checked:
     """The model's answer through the rules, and applied. Raises
-    ``Rejected`` with every broken rule, so one retry can mend them all."""
+    ``Rejected`` with every broken rule, so one retry can mend them all.
+    ``last``: there is no retry, so what a person can judge in the draft
+    passes."""
     before = found.task["instructions"]
     lines = {line.number: line for line in text_of.parse(before)[0]}
     offered = {l["display_id"]: l for l in found.offered}
@@ -397,7 +399,7 @@ def check_answer(raw: dict, found: Plan) -> Checked:
     edits, used = [], set()
     for position, item in enumerate(changes, start=1):
         try:
-            edit = _check_change(item, lines, offered, broken, found, before)
+            edit = _check_change(item, lines, offered, broken, found, before, last)
             edits.append(edit)
             used |= set(edit.sources)
             if edit.op != "add":  # the line that cited it is gone or reworded
@@ -443,7 +445,7 @@ def check_answer(raw: dict, found: Plan) -> Checked:
 
 
 def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
-                  before: str) -> Edit:
+                  before: str, last: bool) -> Edit:
     if not isinstance(item, dict) or item.get("op") not in text_of.OPS:
         raise Rejected("format", "op must be add, replace, or remove")
     op = item["op"]
@@ -496,6 +498,13 @@ def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
     if same:
         raise Rejected("repeats", f"line {same.number} says this already, so the learning is "
                                   "left out")
+    if op == "replace" and not last:
+        # Rewording a sentence that no source is about can weaken it unseen.
+        gone = text_of.lost(text_of.body(line.text)[1], text)
+        if len(gone) > max(1, sum(n in offered for n in names)):
+            raise Rejected("rewrites_more", "it changes more sentences than it has sources: "
+                           + " / ".join(f"“{s}”" for s in gone) + " Keep each sentence that "
+                           "its source is not about word for word")
     if op == "replace":
         # The citations of the line that still hold stay with it.
         names = [n for n in names if n in offered or n in old] + [
@@ -551,11 +560,11 @@ def propose(found: Plan) -> tuple[Checked | None, list[dict]]:
     A call that fails raises."""
     prompt = task_input(found)
     rejections, ask = [], prompt
-    for _ in range(ATTEMPTS):
+    for attempt in range(1, ATTEMPTS + 1):
         answer = _complete([{"role": "system", "content": INSTRUCTIONS},
                             {"role": "user", "content": ask}], OUTPUT_TOKENS)
         try:
-            return check_answer(em.parse_response(answer), found), rejections
+            return check_answer(em.parse_response(answer), found, attempt == ATTEMPTS), rejections
         except Rejected as exc:
             rejections.append({"code": exc.code, "reason": str(exc), "answer": answer})
         except em.Invalid as exc:
