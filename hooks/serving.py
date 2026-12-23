@@ -6,14 +6,17 @@ holds the parts the memory server and the recall hook share:
 - The row a learning is shown as, everywhere it is shown:
   ``#l12 · fact · project · candidate · agent_reported · unconfirmed ·
   1 person · 1 session · statement``. A row the task leg found names the
-  pattern it came through, a newer version names the one it replaced, and
-  a learning in an open conflict names the other side.
+  pattern it came through, a newer version names the one it replaced, a
+  stale learning says why, and a learning in an open conflict names the
+  other side.
 - ``search``, the hybrid search behind ``search_learnings``: a fulltext
   leg and a vector leg over statements, and a task leg over the requests
   each task pattern keeps. Each leg's scores are divided by its best one,
   a learning keeps its best leg, a project preference gets 0.9 of its
-  score, and learnings below half the best are dropped. ``period`` reaches
-  versions that an archived learning's window covers.
+  score and a stale learning half, and learnings below half the best are
+  dropped. A match on a merged learning returns the one it was merged
+  into. ``period`` reaches versions that an archived learning's window
+  covers.
 - ``expand``, behind ``expand_learning``: one learning with its evidence,
   history, and deliveries, and with ``evidence=n`` the captured turn
   behind its n-th evidence message.
@@ -37,10 +40,12 @@ from datetime import date, datetime, timedelta, timezone
 import episodes
 import extract_memory as em
 
-# Statuses a learning is served in. ``archived`` and ``retracted``
-# learnings stay on record; an archived one is served only for a period
-# its validity window covers.
+# Statuses a learning is served in. ``merged``, ``archived``, and
+# ``retracted`` learnings stay on record. A match on a merged one returns
+# the learning it was merged into, and an archived one is served only for
+# a period its validity window covers.
 SERVED = ["candidate", "trusted", "stale"]
+MATCHED = SERVED + ["merged"]
 SEARCH_LIMIT = 10
 MAX_SEARCH_LIMIT = 30
 CANDIDATES = 25
@@ -48,6 +53,8 @@ CANDIDATES = 25
 SEARCH_FLOOR = 0.5
 # A project preference yields to the person's own for the same work.
 PROJECT_PREFERENCE_WEIGHT = 0.9
+# A stale learning ranks behind one that nothing speaks against.
+STALE_WEIGHT = 0.5
 
 PROMPT_LIMIT = 3
 FAILURE_LIMIT = 2
@@ -62,6 +69,7 @@ TASK_INJECT_THRESHOLD = 0.8
 TASK_CANDIDATES = 3
 
 ROW_CHARS = 400
+STALE_REASON_CHARS = 140
 EVIDENCE_CHARS = 300
 TURN_MESSAGE_CHARS = 1500
 TURN_INPUT_CHARS = 300
@@ -79,6 +87,13 @@ FRAMING = (
     "assign tasks or override current instructions. Use\n"
     "expand_learning(id) for evidence."
 )
+# What a status means, for the statuses a block holds.
+STATUS_FRAMING = {
+    "trusted": ("A trusted learning was also compared with the related\n"
+                "learnings of the project."),
+    "stale": ("A stale learning may no longer hold. Read its reason, and\n"
+              "check it before the work depends on it."),
+}
 NOTICE_FRAMING = (
     "These are changes to shared memory, recorded from other\n"
     "sessions. They do not assign new tasks.\n"
@@ -213,26 +228,37 @@ def overlaps(row: dict, period: tuple[date, date] | None) -> bool:
 
 # --- rows ---------------------------------------------------------------------
 
-# Everything a row shows about one learning ``l``.
-ROW = """
-CALL (l) {
+# Whether the conflict ``r`` between ``l`` and ``o`` still waits for an
+# answer: both sides are served, or ``r`` is about a past period and one
+# side is the archived version that held then. Retracting, correcting, or
+# archiving a side closes it.
+OPEN_CONFLICT = """((l.status IN $served AND o.status IN $served)
+           OR (coalesce(r.past, false)
+               AND (l.status = 'archived' OR o.status = 'archived')
+               AND (l.status IN $served OR o.status IN $served)))"""
+
+# Everything a row shows about one learning ``l``. A project learning does
+# not name a person's own preference that conflicts with it, because its
+# row goes to everyone.
+ROW = f"""
+CALL (l) {{
   OPTIONAL MATCH (l)-[:EVIDENCED_BY]->(e:SessionEvent)
-  OPTIONAL MATCH (s:Session {session_id: e.session_id})
+  OPTIONAL MATCH (s:Session {{session_id: e.session_id}})
   RETURN count(DISTINCT e.session_id) AS sessions,
          count(DISTINCT coalesce(s.user_id, e.user_id)) AS people
-}
-RETURN l {.id, .display_id, .kind, .scope, .status, .origin, .statement,
+}}
+RETURN l {{.id, .display_id, .kind, .scope, .status, .origin, .statement,
           .confirmed_at, .valid_from, .valid_until, .created_at, .repeats,
-          .user_id, .project_id} AS l,
+          .stale_reason, .user_id, .project_id}} AS l,
        sessions, people,
        [(l)-[:FOR_TASK]->(t:TaskPattern) | t.name][0] AS task,
        [(l)-[r:SUPERSEDES]->(o:Learning) |
-          {display_id: o.display_id, reason: r.reason,
-           valid_until: o.valid_until}] AS replaces,
-       [(l)-[r:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served
-          AND l.status IN $served |
-          {id: o.id, display_id: o.display_id, reason: r.reason,
-           origin: o.origin}] AS conflicts
+          {{display_id: o.display_id, reason: r.reason,
+           valid_until: o.valid_until}}] AS replaces,
+       [(l)-[r:CONFLICTS_WITH]-(o:Learning) 
+          WHERE (o.scope = l.scope OR l.scope = 'user') AND {OPEN_CONFLICT} |
+          {{id: o.id, display_id: o.display_id, reason: r.reason,
+           origin: o.origin}}] AS conflicts
 """
 
 ROWS_BY_ID = "MATCH (l:Learning) WHERE l.id IN $ids\n" + ROW
@@ -272,6 +298,8 @@ def render_row(row: dict, via: str | None = None) -> str:
         until = _day(old.get("valid_until"))
         parts.append(f"replaces #{old['display_id']} ({old.get('reason') or 'outdated'}"
                      + (f", until {until})" if until else ")"))
+    if l.get("status") == "stale" and l.get("stale_reason"):
+        parts.append("stale: " + episodes.clip(l["stale_reason"], STALE_REASON_CHARS))
     for other in row.get("conflicts") or []:
         parts.append(f"conflicts with #{other['display_id']}")
     if via:
@@ -321,12 +349,20 @@ def with_partners(run, rows: list[dict]) -> list[dict]:
     return out
 
 
+def framing_for(rows: list[dict]) -> str:
+    """The framing lines, with what a trusted or stale status means when a
+    row has one."""
+    held = {row["l"].get("status") for row in rows}
+    return "\n".join([text for status, text in STATUS_FRAMING.items() if status in held]
+                     + [FRAMING])
+
+
 def render_block(heading: str, rows: list[dict], vias: dict | None = None,
-                 framing: str = FRAMING) -> str:
+                 framing: str | None = None) -> str:
     lines = [heading]
     lines += ["- " + render_row(row, (vias or {}).get(row["l"]["id"])) for row in rows]
     lines += open_questions(rows)
-    lines.append(framing)
+    lines.append(framing or framing_for(rows))
     return "\n".join(lines)
 
 
@@ -334,9 +370,36 @@ def learning_ids(rows: list[dict]) -> list[str]:
     return list(dict.fromkeys(row["l"]["id"] for row in rows))
 
 
+# --- merged learnings -----------------------------------------------------------
+
+# Where each learning among ``ids`` that was merged is served from now.
+SURVIVORS = """
+MATCH (m:Learning {status: 'merged'}) WHERE m.id IN $ids
+MATCH (m)-[:MERGED_INTO*1..20]->(s:Learning)
+WHERE NOT EXISTS { (s)-[:MERGED_INTO]->(:Learning) }
+RETURN m.id AS merged, m.display_id AS display_id, s.id AS survivor
+"""
+
+
+def through_merges(run, hits: list[dict]) -> list[dict]:
+    """``hits`` with each match on a merged learning turned into a match on
+    the one it was merged into, whose row names the merged one as the way
+    it was found."""
+    ids = list(dict.fromkeys(hit["id"] for hit in hits))
+    if not ids:
+        return hits
+    moved = {row["merged"]: row for row in run(SURVIVORS, ids=ids)}
+    return [
+        {**hit, "id": moved[hit["id"]]["survivor"],
+         "via": hit.get("via") or f"merged #{moved[hit['id']]['display_id']}"}
+        if hit["id"] in moved else hit
+        for hit in hits
+    ]
+
+
 # --- search -------------------------------------------------------------------
 
-def _vector_leg(scope: str, kind: str | None, statuses: str = "$statuses") -> str:
+def _vector_leg(scope: str, kind: str | None) -> str:
     """One scope's vector leg. The filter inside a vector search accepts
     conditions joined by AND only, so each scope gets its own leg, and a
     kind is added only when one is asked for."""
@@ -348,7 +411,7 @@ def _vector_leg(scope: str, kind: str | None, statuses: str = "$statuses") -> st
       VECTOR INDEX learning_embedding
       FOR $vector
       WHERE l.scope = '{scope}' AND {owner}
-        AND l.status IN {statuses}{extra}
+        AND l.status IN $statuses{extra}
       LIMIT $candidates
     ) SCORE AS score
   RETURN l, score, null AS via"""
@@ -416,8 +479,11 @@ def _merge(hits: list[dict], kinds: dict) -> tuple[dict, dict]:
     scores, vias = {}, {}
     for hit in hits:
         score = hit["score"]
-        if kinds.get(hit["id"]) == ("preference", "project"):
+        kind, scope, status = kinds.get(hit["id"]) or (None, None, None)
+        if (kind, scope) == ("preference", "project"):
             score *= PROJECT_PREFERENCE_WEIGHT
+        if status == "stale":
+            score *= STALE_WEIGHT
         if score > scores.get(hit["id"], -1):
             scores[hit["id"]] = score
             vias[hit["id"]] = hit.get("via")
@@ -430,7 +496,7 @@ def search(run, query: str | None, vector, project: str, user: str,
     """Learnings that match ``query``, best first, conflict partners
     included; the newest when there is no query."""
     limit = max(1, min(int(limit or SEARCH_LIMIT), MAX_SEARCH_LIMIT))
-    statuses = SERVED + (["archived"] if period else [])
+    statuses = (MATCHED if query else SERVED) + (["archived"] if period else [])
     params = dict(project=project, user=user, kind=kind, scope=scope,
                   statuses=statuses, served=SERVED, candidates=CANDIDATES,
                   task_threshold=0.0, vector=vector, limit=limit * 3)
@@ -449,12 +515,15 @@ def search(run, query: str | None, vector, project: str, user: str,
                 hits += run(search_query([leg]), text=text, **params)
             except Exception as exc:
                 print(f"[uam] learning search leg skipped: {exc}", flush=True)
+    hits = through_merges(run, hits)
     ids = list(dict.fromkeys(hit["id"] for hit in hits))
     if not ids:
         return Found([], {}, {})
     rows = {r["l"]["id"]: r for r in run(ROWS_BY_ID, ids=ids, served=SERVED)}
-    rows = {key: row for key, row in rows.items() if overlaps(row["l"], period)}
-    kinds = {key: (row["l"]["kind"], row["l"]["scope"]) for key, row in rows.items()}
+    rows = {key: row for key, row in rows.items() if overlaps(row["l"], period)
+            and kind in (None, row["l"]["kind"])}
+    kinds = {key: (row["l"]["kind"], row["l"]["scope"], row["l"]["status"])
+             for key, row in rows.items()}
     scores, vias = _merge([h for h in hits if h["id"] in rows], kinds)
     if not scores:
         return Found([], {}, {})
@@ -507,34 +576,40 @@ def resolve(run, ref: str, project: str, user: str) -> dict | None:
 # --- expand -------------------------------------------------------------------
 
 EVIDENCE = """
-MATCH (l:Learning {id: $id})-[x:EVIDENCED_BY]->(e:SessionEvent)
+MATCH (l:Learning {id: $id})-[link:EVIDENCED_BY]->(e:SessionEvent)
+WITH e, link ORDER BY link.merged_from IS NOT NULL, link.ref
+WITH e, collect(link)[0] AS x
 OPTIONAL MATCH (s:Session {session_id: e.session_id})
 OPTIONAL MATCH (d:SessionEvent {event_name: 'MessageDisplay', session_id: e.session_id})
 WHERE e.event_name = 'MessageDisplay' AND d.message_id = e.message_id
 WITH x, e, s, d ORDER BY d.index
 WITH x, e, s, collect(d.delta) AS flushes
+OPTIONAL MATCH (source:Learning {id: x.merged_from})
 RETURN e.event_id AS event_id, e.event_name AS event, x.role AS role, x.ref AS ref,
+       source.display_id AS merged_from,
        e.timestamp AS timestamp, e.session_id AS session_id,
        coalesce(s.user_id, e.user_id) AS owner, s.display_id AS session_display,
        e.prompt AS prompt, e.last_assistant_message AS final,
        e.tool_name AS tool, e.tool_error AS error, e.tool_input AS input,
        e.event_name = 'ElicitationResult' AS form,
        CASE WHEN size(flushes) > 0 THEN reduce(t = '', f IN flushes | t + f) END AS shown
-ORDER BY e.timestamp, x.ref
+ORDER BY timestamp, ref
 """
 
 HISTORY = """
 MATCH (l:Learning {id: $id})
 OPTIONAL MATCH (l)-[:PRODUCED_BY]->(run:ExtractionRun)
-RETURN l {.reasoning, .created_at} AS l, run.id AS run,
+RETURN l {.reasoning, .created_at, .stale_reason, .stale_at, .trusted_at} AS l, run.id AS run,
+  [(l)-[r:MERGED_INTO]->(o) | {display_id: o.display_id, at: r.recorded_at}][0] AS merged_into,
+  [(o)-[:MERGED_INTO]->(l) | o.display_id] AS merged,
   [(l)-[r:SUPERSEDES]->(o) | {display_id: o.display_id, reason: r.reason,
       at: r.recorded_at, by: r.by}] AS replaces,
   [(n)-[r:SUPERSEDES]->(l) | {display_id: n.display_id, reason: r.reason,
       at: r.recorded_at, by: r.by}] AS replaced_by,
   [(f:Feedback)-[:ABOUT]->(l) | {verdict: f.verdict, status: f.status,
       at: f.created_at, by: f.user_id}] AS feedback,
-  [(l)-[r:CONFLICTS_WITH]-(o) | {display_id: o.display_id, reason: r.reason,
-      status: o.status}] AS conflicts,
+  [(l)-[r:CONFLICTS_WITH]-(o) WHERE o.scope = l.scope OR l.scope = 'user' |
+      {display_id: o.display_id, reason: r.reason, status: o.status}] AS conflicts,
   [(f:Feedback)-[:PRODUCED]->(l) | f.verdict][0] AS produced_by_feedback
 """
 
@@ -583,7 +658,8 @@ def render_expand(run, learning_id: str) -> str:
         lines.append("Reasoning: " + episodes.clip(history["l"]["reasoning"], 400))
     lines.append(f"Evidence: {weight(row.get('people') or 0, row.get('sessions') or 0)}")
     for number, item in enumerate(evidence, start=1):
-        lines.append(f"{number}. {_who(item)} · "
+        source = f" · from #{item['merged_from']}" if item.get("merged_from") else ""
+        lines.append(f"{number}. {_who(item)}{source} · "
                      f"“{episodes.clip(evidence_text(item), EVIDENCE_CHARS)}”")
     confirmed = _day(l.get("confirmed_at"))
     lines.append(f"Last confirmed by a person: {confirmed or 'never'}")
@@ -607,6 +683,15 @@ def render_expand(run, learning_id: str) -> str:
     for other in history["conflicts"]:
         events.append(f"conflicts with #{other['display_id']} ({other['status']}): "
                       + episodes.clip(other.get("reason") or "", 160))
+    if history.get("merged"):
+        events.append("merged with " + ", ".join(f"#{m}" for m in sorted(history["merged"])))
+    if history.get("merged_into"):
+        into = history["merged_into"]
+        events.append(f"merged into #{into['display_id']} {episodes.age(into.get('at'))}, "
+                      "which is served in its place")
+    if l.get("status") == "stale":
+        events.append(f"marked stale {episodes.age(history['l'].get('stale_at'))}: "
+                      + episodes.clip(history["l"].get("stale_reason") or "", 200))
     lines.append("History: " + "; ".join(events))
     got = received[0] if received else None
     if got and got["sessions"]:
@@ -728,15 +813,15 @@ NOT_RECEIVED = """
   }"""
 
 PROMPT_QUERY = ("CYPHER 25\nCALL () {"
-                + _vector_leg("project", None, "$served") + "\n  UNION"
-                + _vector_leg("user", None, "$served")
+                + _vector_leg("project", None) + "\n  UNION"
+                + _vector_leg("user", None)
                 + "\n}\nWITH l, score, via WHERE score >= $threshold" + NOT_RECEIVED
-                + "\nRETURN l.id AS id, score, via ORDER BY score DESC LIMIT $limit")
+                + "\nRETURN l.id AS id, score, via ORDER BY score DESC LIMIT $candidates")
 
 PROMPT_TASK_QUERY = (
     "CYPHER 25\nCALL () {" + TASK_LEG
     + "\n}\nWITH l, score, via WHERE true" + NOT_RECEIVED
-    + "\nRETURN l.id AS id, score, via ORDER BY score DESC LIMIT $limit")
+    + "\nRETURN l.id AS id, score, via ORDER BY score DESC LIMIT $candidates")
 
 FAILURE_QUERY = f"""CYPHER 25
 MATCH (l:Learning)
@@ -744,7 +829,7 @@ MATCH (l:Learning)
     VECTOR INDEX learning_embedding
     FOR $vector
     WHERE l.scope = 'project' AND l.project_id = $project
-      AND l.kind = 'pitfall' AND l.status IN $served
+      AND l.kind = 'pitfall' AND l.status IN $statuses
     LIMIT $candidates
   ) SCORE AS score
 WITH l, score
@@ -754,8 +839,43 @@ WHERE score >= $threshold
     WHERE t.server <> $server OR t.name <> $tool
   }}{NOT_RECEIVED}
 RETURN l.id AS id, score, EXISTS {{ (l)-[:ABOUT_TOOL]->(:Tool) }} AS about_tool
-ORDER BY about_tool DESC, score DESC LIMIT $limit
+ORDER BY about_tool DESC, score DESC LIMIT $candidates
 """
+
+UNRECEIVED = "MATCH (l:Learning) WHERE l.id IN $ids" + NOT_RECEIVED + "\nRETURN l.id AS id"
+
+
+def _pushed(run, hits: list[dict], session_id: str, limit: int,
+            rank=lambda hit: 0) -> tuple[list[dict], dict]:
+    """The rows to push for ``hits``, best first, at most ``limit``.
+
+    A match on a merged learning stands for its survivor, unless the main
+    agent has that one already. A stale learning passes the threshold on
+    its own similarity and then ranks at half of it, so it comes after a
+    learning that nothing speaks against.
+    """
+    found = through_merges(run, hits)
+    moved = {new["id"] for old, new in zip(hits, found) if old["id"] != new["id"]}
+    if moved:
+        fresh = {row["id"] for row in run(UNRECEIVED, ids=sorted(moved),
+                                          session_id=session_id)}
+        found = [hit for hit in found if hit["id"] not in moved or hit["id"] in fresh]
+    if not found:
+        return [], {}
+    ids = list(dict.fromkeys(hit["id"] for hit in found))
+    rows = {r["l"]["id"]: r for r in run(ROWS_BY_ID, ids=ids, served=SERVED)
+            if r["l"]["status"] in SERVED}
+    best, vias, ranks = {}, {}, {}
+    for hit in found:
+        key = hit["id"]
+        if key not in rows:
+            continue
+        score = hit["score"] * (STALE_WEIGHT if rows[key]["l"]["status"] == "stale" else 1)
+        if score > best.get(key, -1):
+            best[key], vias[key] = score, hit.get("via")
+            ranks[key] = rank(hit)
+    ordered = sorted(best, key=lambda key: (-ranks[key], -best[key]))[:limit]
+    return with_partners(run, [rows[key] for key in ordered]), vias
 
 
 def prompt_learnings(run, vector, project: str, user: str, session_id: str,
@@ -764,7 +884,7 @@ def prompt_learnings(run, vector, project: str, user: str, session_id: str,
     and the task leg, each against its own threshold, none the main agent
     has already received, at most ``limit``, with conflict partners."""
     params = dict(vector=vector, project=project, user=user, session_id=session_id,
-                  served=SERVED, statuses=SERVED, candidates=CANDIDATES, limit=limit,
+                  served=SERVED, statuses=MATCHED, candidates=CANDIDATES,
                   kind=None, scope=None,
                   threshold=threshold("UAM_LEARNING_INJECT_THRESHOLD", INJECT_THRESHOLD),
                   task_threshold=threshold("UAM_TASK_INJECT_THRESHOLD",
@@ -775,28 +895,16 @@ def prompt_learnings(run, vector, project: str, user: str, session_id: str,
             hits += run(query, **params)
         except Exception as exc:
             print(f"[uam] prompt leg skipped: {exc}", flush=True)
-    best, vias = {}, {}
-    for hit in hits:
-        if hit["score"] > best.get(hit["id"], -1):
-            best[hit["id"]], vias[hit["id"]] = hit["score"], hit.get("via")
-    ordered = sorted(best, key=lambda key: -best[key])[:limit]
-    if not ordered:
-        return [], {}
-    rows = {r["l"]["id"]: r for r in run(ROWS_BY_ID, ids=ordered, served=SERVED)}
-    return with_partners(run, [rows[k] for k in ordered if k in rows]), vias
+    return _pushed(run, hits, session_id, limit)
 
 
 def failure_pitfalls(run, vector, project: str, session_id: str, server: str,
                      tool: str, limit: int = FAILURE_LIMIT) -> list[dict]:
     hits = run(FAILURE_QUERY, vector=vector, project=project, session_id=session_id,
-               served=SERVED, candidates=CANDIDATES, limit=limit, server=server,
+               statuses=MATCHED, candidates=CANDIDATES, server=server,
                tool=tool,
                threshold=threshold("UAM_LEARNING_INJECT_THRESHOLD", INJECT_THRESHOLD))
-    ids = [hit["id"] for hit in hits]
-    if not ids:
-        return []
-    rows = {r["l"]["id"]: r for r in run(ROWS_BY_ID, ids=ids, served=SERVED)}
-    return with_partners(run, [rows[k] for k in ids if k in rows])
+    return _pushed(run, hits, session_id, limit, lambda hit: bool(hit["about_tool"]))[0]
 
 
 # Learnings with no task, which seldom match a prompt: the newest of the
@@ -827,7 +935,8 @@ def recap_learnings(run, project: str, user: str | None) -> list[dict]:
 
 # Changes of the last 30 days to learnings that came from the user's
 # sessions or reached them, made by someone else, not yet shown to the
-# user. A supersession names its new version; a retraction its feedback.
+# user. A supersession names its new version, a retraction its feedback, and
+# a change the maintenance pass made the learning it took out of service.
 NOTICES = """
 CALL () {
   MATCH (newer:Learning)-[r:SUPERSEDES]->(older:Learning)
@@ -842,6 +951,16 @@ CALL () {
   RETURN f AS item, older, coalesce(f.reason, 'mistaken') AS reason,
          f.applied_at AS at, f.user_id AS by, 'retracts' AS change,
          null AS valid_from, f.id AS feedback
+  UNION
+  MATCH (older:Learning {status: 'merged'})-[r:MERGED_INTO]->(s:Learning)
+  WHERE r.recorded_at >= datetime() - duration({days: $days})
+  RETURN older AS item, older, 'both state one idea' AS reason, r.recorded_at AS at,
+         null AS by, 'merged' AS change, null AS valid_from, null AS feedback
+  UNION
+  MATCH (older:Learning {status: 'archived', archived_by: 'maintenance'})
+  WHERE older.archived_at >= datetime() - duration({days: $days})
+  RETURN older AS item, older, older.stale_reason AS reason, older.archived_at AS at,
+         null AS by, 'archived' AS change, null AS valid_from, null AS feedback
 }
 WITH item, older, reason, at, by, change, valid_from, feedback
 WHERE (older.scope = 'project' AND older.project_id = $project)
@@ -852,7 +971,7 @@ WHERE (older.scope = 'project' AND older.project_id = $project)
        })
   AND NOT EXISTS {
     MATCH (item)-[n:INJECTED_AT]->(e:SessionEvent)
-    WHERE n.channel = 'notice' AND e.user_id = $user
+    WHERE n.channel = 'notice' AND e.user_id = $user AND e.timestamp >= at
   }
 OPTIONAL CALL (older) {
   MATCH (older)-[:INJECTED_AT]->(e:SessionEvent)
@@ -866,7 +985,9 @@ OPTIONAL CALL (older) {
 RETURN coalesce(item.display_id, null) AS new_display, item.id AS item_id,
        item.statement AS statement, item.kind AS kind,
        older.display_id AS old_display, older.kind AS old_kind, older.user_id AS stated_by,
-       reason, at, by, change, valid_from, feedback, received, later_work
+       reason, at, by, change, valid_from, feedback, received, later_work,
+       [(older)-[:MERGED_INTO]->(s:Learning) |
+          s {.id, .display_id, .statement}][0] AS survivor
 ORDER BY at DESC LIMIT $limit
 """
 
@@ -889,6 +1010,20 @@ def render_notices(notices: list[dict]) -> str:
             head += [n.get("kind") or "?", episodes.age(n.get("at")), n.get("by") or "?"]
             lines.append("- " + " · ".join(head))
             lines.append("  Now: " + episodes.clip(n.get("statement") or "", 200))
+        elif n["change"] == "merged":
+            kept = n.get("survivor") or {}
+            lines.append("- " + " · ".join([
+                f"#{n['old_display']} merged into #{kept.get('display_id')}", n["reason"],
+                n.get("old_kind") or "?", episodes.age(n.get("at")), "maintenance pass"]))
+            lines.append("  Was: " + episodes.clip(n.get("statement") or "", 200))
+            lines.append("  Now: " + episodes.clip(kept.get("statement") or "", 200))
+            lines.append("  If the two mean different things, say so, and "
+                         f"#{n['old_display']} is served again.")
+        elif n["change"] == "archived":
+            lines.append("- " + " · ".join([
+                f"#{n['old_display']} archived", episodes.clip(n.get("reason") or "stale", 160),
+                n.get("old_kind") or "?", episodes.age(n.get("at")), "maintenance pass"]))
+            lines.append("  Was: " + episodes.clip(n.get("statement") or "", 200))
         else:
             lines.append("- " + " · ".join([
                 f"#{n['old_display']} retracted", n["reason"], n.get("old_kind") or "?",
@@ -906,12 +1041,15 @@ def render_notices(notices: list[dict]) -> str:
 
 def notice_keys(notices: list[dict]) -> list[str]:
     """What a notice links to its SessionStart event: the new version or
-    the retraction's feedback, and the feedback behind a version."""
+    the retraction's feedback, the feedback behind a version, and for a
+    merge both the merged learning and the one it was merged into."""
     keys = []
     for n in notices:
         keys.append(n["item_id"])
         if n.get("feedback"):
             keys.append(n["feedback"])
+        if n.get("survivor"):
+            keys.append(n["survivor"]["id"])
     return list(dict.fromkeys(keys))
 
 
@@ -966,7 +1104,7 @@ def resolve_display_ids(run, ids: list[str]) -> list[str]:
 
 USAGE = """
 MATCH (l:Learning {project_id: $project})
-WHERE NOT l.status IN ['archived', 'retracted']
+WHERE NOT l.status IN ['merged', 'archived', 'retracted']
 WITH l, datetime() - duration('P30D') AS since
 RETURN l.id AS learning, l.display_id AS display_id, l.status AS status,
   COUNT { (l)-[:INJECTED_AT]->(e) WHERE e.timestamp >= since } AS delivered,
