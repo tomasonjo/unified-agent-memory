@@ -7,6 +7,7 @@ about publications that must not happen.
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
 import uuid
 
@@ -65,9 +66,12 @@ def drafted(graph, *edits, left_out=(), replaces=None, **props) -> str:
          **props}, ["id-l12"], replaces)
 
 
-def says(session_id: str, prompt: str) -> str:
+def says(session_id: str, prompt: str, attended: bool | None = True) -> str:
     prompt_id = uuid.uuid4().hex
-    capture(session_id, "UserPromptSubmit", prompt=prompt, prompt_id=prompt_id)
+    event = capture(session_id, "UserPromptSubmit", prompt=prompt, prompt_id=prompt_id)
+    with common.graph_driver(connection_timeout=5.0) as driver, driver.session(
+            database=TEST_DATABASE) as session:
+        session.run(presence.ATTENDED, event_id=event, attended=attended).consume()
     return prompt_id
 
 
@@ -282,6 +286,44 @@ def test_a_headless_session_cannot_approve_by_prompt(brief, monkeypatch):
     refused(brief, name, calls("s1", "p9"), "runs without a person")
     # The harness answers a form there by itself, with cancel.
     refused(brief, name, calls("s1", "p9"), elicit=form("cancel"))
+
+
+@pytest.mark.parametrize("flag,command,above,seen", [
+    ("1", "claude", ["zsh", "login", "Terminal"], True),
+    (None, "/x/claude --args-from-env", ["disclaimer", "Claude", "launchd"], True),
+    ("0", "claude", ["zsh"], False),
+    ("1", "claude -p publish draft-1", ["zsh"], False),
+    ("1", "claude --resume s1 --print", ["cron"], False),
+    ("1", "claude --permission-mode plan", ["zsh"], True),
+    ("1", "claude", ["zsh", "claude", "disclaimer", "Claude"], False),
+])
+def test_a_process_tells_whether_a_person_can_be_there(monkeypatch, flag, command, above, seen):
+    monkeypatch.setenv("CLAUDE_PID", "123")
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ATTENDED", raising=False)
+    if flag:
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ATTENDED", flag)
+    monkeypatch.setattr(presence, "_process", lambda pid: (command, above))
+    assert presence.attended() is seen
+
+
+def test_a_real_process_is_read_and_a_missing_one_tells_nothing(monkeypatch):
+    command, above = presence._process(str(os.getpid()))
+    assert "python" in command.lower() and above
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ATTENDED", raising=False)
+    monkeypatch.setenv("CLAUDE_PID", "999999999")
+    assert presence.attended() is None
+    monkeypatch.delenv("CLAUDE_PID")
+    assert presence.attended() is None
+
+
+@graph_test
+def test_typed_approval_needs_a_sign_that_a_person_attends(brief):
+    name = drafted(brief)
+    shown(brief, "s1")
+    use = calls("s1", says("s1", "publish draft-1", attended=None))
+    refused(brief, name, use, "Nothing shows that a person attends")
+    said = decide(brief, name, "publish", use, elicit=form("accept", decision="publish"))
+    assert said.startswith("Published")  # the form is a sign of its own
 
 
 @graph_test

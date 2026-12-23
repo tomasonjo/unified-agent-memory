@@ -12,8 +12,8 @@ the agent says:
   schedule or another agent submits is tagged as theirs.
 - A decision that steers later runs also needs the person's own words for
   it (``approval``) and a sign that a person typed them
-  (``typed_refusal``): the harness does not call the session unattended,
-  the words are not the first prompt of a scheduled session, and no tool
+  (``typed_refusal``): the prompt hook saw an attended session, the words
+  are not the first prompt of a scheduled session, and no tool
   call of an agent set them up as a prompt.
 
 ``person_prompt`` is the whole of the first two for a caller that needs
@@ -27,7 +27,10 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 from dataclasses import dataclass
+
+from common import harness_pid
 
 CALL = """
 MATCH (e:SessionEvent {event_name: 'PreToolUse', tool_use_id: $tool_use_id})
@@ -151,6 +154,8 @@ def typed_refusal(run, user: str, who: Caller, sentence: str) -> str | None:
     """Why the sentence that approves may not be a person's own, or None."""
     if who.unattended:
         return "This session runs without a person."
+    if who.prompt.get("attended") is not True:
+        return "Nothing shows that a person attends this session."
     words = re.findall(r"[a-z0-9]+", sentence.lower())
     # After a dash it is the publishing script's own option, and after a
     # backtick a text that tells the person what to answer. The spacing may
@@ -167,10 +172,46 @@ def typed_refusal(run, user: str, who: Caller, sentence: str) -> str | None:
 ATTENDED = "MATCH (e:SessionEvent {event_id: $event_id}) SET e.attended = $attended"
 
 
+def _process(pid: str) -> tuple[str, list[str]] | None:
+    """The command line of process ``pid``, and the names of the programs
+    that started it, nearest first. None when the system does not tell."""
+    def ps(*args: str) -> str:
+        return subprocess.run(["ps", *args], capture_output=True, encoding="utf-8",
+                              errors="replace", timeout=2, check=True).stdout
+
+    try:
+        command = ps("-o", "args=", "-p", pid).strip()
+        parents = {}
+        for line in ps("-axo", "pid=,ppid=,comm=").splitlines():
+            child, parent, name = line.split(None, 2)
+            parents[child] = (parent, os.path.basename(name.strip()))
+    except Exception:
+        return None
+    above, at = [], parents.get(pid, ("0", ""))[0]
+    while at in parents and at != "0" and len(above) < 50:
+        above.append(parents[at][1])
+        at = parents[at][0]
+    return (command, above) if command else None
+
+
+_PRINT_FLAG = re.compile(r"\s(?:--print|-[A-Za-z]*p[A-Za-z]*)(?=\s|$)")
+
+
 def attended() -> bool | None:
-    """Whether the harness says that a person attends this session, from a
-    hook's environment. A headless run has ``CLAUDE_CODE_SESSION_ATTENDED=0``
-    there (seen in Claude Code 2.1.334; not documented). An MCP server
-    inherits the value of whatever started the run, so only a hook knows."""
-    value = (os.getenv("CLAUDE_CODE_SESSION_ATTENDED") or "").strip()
-    return value == "1" if value in ("0", "1") else None
+    """Whether a person can be at this session, read by a hook. None when
+    nothing tells.
+
+    Claude Code sets ``CLAUDE_CODE_SESSION_ATTENDED=0`` for a headless run,
+    but a run that was started from an attended session can carry that
+    session's 1 (both seen in Claude Code 2.1.345; not documented). So the
+    process decides: ``claude -p`` takes no second prompt from a person, and
+    a ``claude`` that another one started is an agent's own.
+    """
+    if (os.getenv("CLAUDE_CODE_SESSION_ATTENDED") or "").strip() == "0":
+        return False
+    pid = harness_pid()
+    found = _process(pid) if pid else None
+    if found is None:
+        return None
+    command, above = found
+    return not (_PRINT_FLAG.search(command) or "claude" in above)
