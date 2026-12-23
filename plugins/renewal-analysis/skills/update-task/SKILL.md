@@ -29,9 +29,9 @@ The maintenance pass drafts a change once learnings have settled.
 
 1. Call `show_task_draft` with the name in `$ARGUMENTS`, or `renewal-brief`
    when none is given. When there is no open draft, go to the next section.
-2. Show the person the changes as the tool returns them, with the learnings
-   behind each and the ones left out. Then wait. One decision covers the
-   whole draft.
+2. Show the person the changes as the tool returns them, with the
+   learnings behind each, its check when it has one, and the ones left
+   out. Then wait. One decision covers the whole draft.
 3. Carry out what they say:
    - They answer `publish draft-N`: call `decide_task_draft` with
      `publish`, and repeat the changed lines it returns.

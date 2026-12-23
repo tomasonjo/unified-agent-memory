@@ -530,26 +530,34 @@ as `[l12]`. Delivery checks them. When one was replaced, retracted, marked
 stale, or disputed since the version was published, a notice above the
 instructions names the step and what to do about it.
 
-**Drafts.** After a maintenance pass, `distill.py` proposes how learnings
-that have settled change a task's text. A learning qualifies when it is
-trusted, belongs to the project, is in no open conflict, and rests on a
-person's words or on the sessions of two people. One model call returns
-edits to single lines. Code checks each edit against its sources and stores
-at most four as a `TaskDraft`. An edit that a person turned down does not
-come back unless a new learning supports it. An open draft goes out below
-the task's instructions, marked as not approved. To run it by hand:
+**Drafts.** After a maintenance pass, `distill.py` proposes how
+learnings that have settled change a task's text. A learning qualifies
+when it is trusted, belongs to the project, is in no open conflict, and
+rests on a person's words or on the sessions of two people. A session
+that had received the learning before it repeated it does not count. One
+model call returns edits to single lines. Code checks each edit against
+its sources and stores at most four as a `TaskDraft`. An edit that a
+person turned down does not come back unless a new learning supports it.
+An edit can bring a check, one sentence that the run verifies in its
+finished work. The checks stand under "Before you finish" at the end of
+the text, five at most, and a check goes when its line goes. An open
+draft goes out below the task's instructions, marked as not approved. To
+run it by hand:
 
 ```bash
 uv run --script hooks/distill.py --project renewal-analysis --dry-run
 ```
 
-**Publishing.** Task instructions steer runs that nobody watches, so only a
-person publishes them. `show_task_draft` shows a draft, and the person
-answers `publish draft-4` or a form of the server's own. `decide_task_draft`
-reads the approval from the captured session: the call must come from the
-main agent, the latest prompt from a person, and the draft must have been
-shown before that prompt. A scheduled run, a headless session, a subagent,
-and a text the agent read cannot publish. A program that holds the
+**Publishing.** Task instructions steer runs that nobody watches, so
+only a person publishes them. `show_task_draft` shows a draft, and the
+person answers `publish draft-4` or a form of the server's own.
+`decide_task_draft` reads the approval from the captured session: the
+call must come from the main agent, the latest prompt from a person, and
+the draft must have been shown before that prompt. A scheduled run, a
+headless session, a subagent, and a text the agent read cannot publish.
+Capture notes with each prompt whether a person can be at the session,
+from the harness's own process: a `claude -p`, or a `claude` that
+another agent started, has nobody there. A program that holds the
 database's password can write to the graph without these checks, so give
 scheduled runs no shell they do not need.
 
