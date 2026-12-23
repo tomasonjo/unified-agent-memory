@@ -378,7 +378,7 @@ class Worker:
         own = run(learnings.OWN_USER_LEARNINGS, owner=context.owner, served=serving.SERVED)
         recorded = run(learnings.RECORDED_FEEDBACK, session_id=self.session_id,
                        event_ids=[e["event_id"] for e in window])
-        return Stored(received, own, recorded)
+        return Stored(feedback.with_people(run, received), own, recorded)
 
     def process(self, window: list[dict], key: str) -> em.Outcome:
         context = self.context()
@@ -435,8 +435,10 @@ class Worker:
             output.get("feedback"), refs, received, stored.by_display(stored.own),
             {row["id"] for row in stored.recorded}, context.owner, self.session_id,
             context.project)
-        said = {row["event"] for row in stored.recorded} | {
-            item.from_event for item in checked.items if item.from_event}
+        said: dict[str, set[str]] = {}
+        for event, learning in [(row["event"], row["id"]) for row in stored.recorded] + [
+                (item.from_event, item.learning) for item in checked.items if item.from_event]:
+            said.setdefault(event, set()).add(learning)
         try:
             gated = self.gate(raw, prepared, context, said)
         except Failed as exc:
@@ -460,27 +462,27 @@ class Worker:
     # the gate ----------------------------------------------------------------
 
     def gate(self, raw: list, prepared: learnings.Window, context: Context,
-             feedback_events: set[str] = frozenset()) -> Gated:
+             feedback_events: dict[str, set[str]] | None = None) -> Gated:
         """Each proposed learning through the rule checks, then the safety
         and consistency check.
 
-        A learning that cites a message which gave feedback on a stored
-        learning is dropped first: that message is handled as feedback.
+        A message that gave feedback on a stored learning may state other
+        things as well. A learning that cites it is compared with that
+        stored learning and dropped only when it restates or contradicts
+        it, because that part is handled as feedback.
         A failed judge call fails the run, since nothing is stored
         unchecked. An answer the code cannot read drops that one learning.
         """
         refs = prepared.refs()
-        proposals, dropped = [], []
+        proposals, dropped, targets = [], [], {}
         for position, item in enumerate(raw, start=1):
-            if learnings.cites_feedback(item, refs, feedback_events):
-                dropped.append({"position": position, "by": "rule", "reason": "feedback_message"})
-                continue
             try:
                 proposal, rule = learnings.rule_checks(item, position, refs, prepared.tools)
             except Exception as exc:
                 raise Failed(f"rule checks failed: {exc!r}") from exc
             if proposal:
                 proposals.append(proposal)
+                targets[position] = learnings.feedback_targets(item, refs, feedback_events or {})
             else:
                 dropped.append({"position": position, "by": "rule", "reason": rule})
         vectors = _embed([p.statement for p in proposals]) if proposals else None
@@ -492,9 +494,11 @@ class Worker:
             proposal.embedding = vectors[index] if vectors else None
             stored = learnings.closest(run, proposal.statement, proposal.embedding,
                                        context.project, context.owner)
+            about = targets[proposal.position]
+            stored = learnings.with_targets(run, stored, about)
             messages = [
                 {"role": "system", "content": learnings.JUDGE_INSTRUCTIONS},
-                {"role": "user", "content": learnings.judge_input(proposal, stored)},
+                {"role": "user", "content": learnings.judge_input(proposal, stored, about)},
             ]
             try:
                 answer = _complete(messages, JUDGE_TOKENS)
@@ -505,6 +509,11 @@ class Worker:
             except ValueError:
                 dropped.append({"position": proposal.position, "by": "judge",
                                 "reason": "unreadable"})
+                continue
+            named = next((r["id"] for r in stored if r["display_id"] == verdict.target), None)
+            if verdict.safe and verdict.relation != "new" and named in about:
+                dropped.append({"position": proposal.position, "by": "judge",
+                                "reason": "feedback_message"})
                 continue
             decision = learnings.decide(proposal, verdict, stored, context.owner)
             if decision.action == "drop":

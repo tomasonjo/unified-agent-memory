@@ -16,7 +16,7 @@ import json
 import math
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -412,7 +412,7 @@ def test_a_confirmation_makes_the_origin_user_confirmed_and_counts_a_repeat(
            "words": "UserPromptSubmit"}]
     text = serving.render_search(serving.search(run(graph), "French Spanish August", None,
                                                 PROJECT, ALEX), PROJECT)
-    assert "1 repeat" in text and f"confirmed {date.today().isoformat()}" in text
+    assert "1 repeat" in text and f"confirmed {datetime.now(timezone.utc).date().isoformat()}" in text
 
 
 def test_feedback_on_a_learning_the_session_never_received_is_dropped(
@@ -620,13 +620,56 @@ def test_a_learning_drawn_from_a_feedback_message_is_dropped(graph, learner, mon
     revise(graph, ALEX, f"#{rule}", "correct", None, statement=NEW_RULE, tool_use_id=use)
     capture("s-alex", "Stop", last_assistant_message="Recomputed: 87.3%.", prompt_id="p2",
             stop_hook_active=False)
-    learner({"learnings": [learning("fact", "project", NEW_RULE, ["m3"],
-                                    task="renewal rate reporting")],
-             "applied": [], "feedback": []})
+    asked = learner({"learnings": [learning("fact", "project", NEW_RULE, ["m3"],
+                                            task="renewal rate reporting")],
+                     "applied": [], "feedback": []}, verdict("conflicts", rule))
     el.extract(["s-alex"])
+    assert f"gave feedback on {rule}" in asked.calls[1][1]["content"]
     assert graph.value("MATCH (l:Learning) RETURN collect(l.statement)") == [MARIAS_RULE]
-    assert graph.value("MATCH (r:ExtractionRun {job: 'learning', session_id: 's-alex'}) "
-                       "RETURN r.status") == "completed"
+    assert graph.rows("MATCH (r:ExtractionRun {job: 'learning', session_id: 's-alex'}) "
+                      "RETURN r.status AS s, r.dropped_json AS d") == [
+        {"s": "completed", "d": '[{"position": 1, "by": "judge", "reason": "feedback_message"}]'}]
+
+
+def test_other_statements_in_a_feedback_message_are_stored(graph, learner, monkeypatch):
+    # A person answers a scheduled run in one message: feedback on what the
+    # run received, and two things that no stored learning covers.
+    rule = marias_rule(graph, learner, monkeypatch)
+    alex_disputes(graph, monkeypatch, rule)
+    capture("s-alex", "UserPromptSubmit", prompt="Yes, keep finance's rule. Also, up to 5 extra "
+            "seats in the CRM are fine, and skip duplicates from the nightly sync.",
+            prompt_id="p3")
+    capture("s-alex", "Stop", last_assistant_message="Noted.", prompt_id="p3",
+            stop_hook_active=False)
+    seats = "Up to 5 extra seats in the CRM are accepted and are not reported."
+    sync = "Duplicate accounts from the nightly CRM sync are accepted and are not reported."
+    learner({"learnings": [learning("fact", "project", seats, ["m4"]),
+                           learning("fact", "project", sync, ["m4"]),
+                           learning("fact", "project", MARIAS_RULE, ["m4"])],
+             "applied": [], "feedback": [{"target": rule, "verdict": "confirm", "message": "m4"}]},
+            verdict(), verdict(), verdict("restates", rule))
+    el.extract(["s-alex"])
+    assert sorted(graph.value("MATCH (l:Learning) RETURN collect(l.statement)")) == sorted(
+        [MARIAS_RULE, seats, sync])
+    assert graph.value("MATCH (l:Learning {display_id: $d}) RETURN l.origin", d=rule) == (
+        "user_confirmed")
+
+
+def test_the_job_cannot_replace_another_persons_statement(graph, learner, monkeypatch):
+    # The agent did not call revise_learning, so the job reports the
+    # correction. Nobody can be asked after the turn: it is an exception.
+    rule = marias_rule(graph, learner, monkeypatch)
+    alex_disputes(graph, monkeypatch, rule)
+    capture("s-alex", "Stop", last_assistant_message="Recomputed: 87.3%.", prompt_id="p2",
+            stop_hook_active=False)
+    learner({"learnings": [], "applied": [], "feedback": [
+        {"target": rule, "verdict": "correct", "message": "m3", "statement": NEW_RULE,
+         "valid_from": "2026-07-01", "reason": "outdated"}]})
+    el.extract(["s-alex"])
+    assert graph.rows("MATCH (f:Feedback)-[:ABOUT]->(l:Learning) RETURN f.verdict AS v, "
+                      "f.requested AS asked, l.status AS rule") == [
+        {"v": "exception", "asked": "correct", "rule": "candidate"}]
+    assert graph.value("MATCH (l:Learning) RETURN count(l)") == 1
 
 
 def test_correcting_an_agents_report_needs_no_form(graph, learner, monkeypatch):

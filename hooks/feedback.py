@@ -79,6 +79,24 @@ def policy(learning: dict, user: str) -> str:
     return "ask" if others else "apply"
 
 
+STATED_BY = """
+MATCH (l:Learning) WHERE l.id IN $ids
+OPTIONAL MATCH (l)-[x:EVIDENCED_BY]->(e:SessionEvent) WHERE x.role = 'user'
+WITH l, collect(DISTINCT e.user_id) + collect(DISTINCT l.confirmed_by) AS people
+RETURN l.id AS id, people
+"""
+
+
+def with_people(run, rows: list[dict]) -> list[dict]:
+    """The rows with the people whose words each learning rests on, which
+    ``policy`` needs. A row without them would pass as an agent's report."""
+    if not rows:
+        return rows
+    people = {row["id"]: sorted({p for p in row["people"] if p})
+              for row in run(STATED_BY, ids=[row["id"] for row in rows])}
+    return [{**row, "people": people.get(row["id"], [])} for row in rows]
+
+
 # --- recording ----------------------------------------------------------------
 
 # One statement per relationship type, after the node is created.
@@ -191,8 +209,8 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
     """The learning job's ``feedback`` list through the checks in code.
 
     ``refs`` maps window ids to window items, ``received`` and ``own`` map
-    display ids to the learnings the session received and the owner's own
-    user learnings, and ``recorded`` holds the learnings the memory server
+    display ids to the learnings the session received (from
+    ``with_people``) and the owner's own user learnings, and ``recorded`` holds the learnings the memory server
     already took feedback on in this window. The cited message must be a
     prompt the session's owner typed, and the target must be a learning
     the session received, or one of the owner's own user learnings. A
