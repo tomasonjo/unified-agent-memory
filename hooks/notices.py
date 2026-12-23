@@ -64,7 +64,7 @@ SUMMARY_CHARS = 280
 RESULT_CHARS = 160
 CHANGE_ROWS = 4
 OPEN_ROWS = 4
-SHORT_CHARS = 70  # an open question that an earlier mail wrote out
+SHORT_CHARS = 75  # an open question that an earlier mail wrote out
 BODY_CHARS = 2400
 SUBJECT_CHARS = 120
 
@@ -270,6 +270,15 @@ def shorten(text: str, limit: int) -> str:
     if ends and ends[-1] >= limit // 2:
         return text[:ends[-1]]
     return text[:limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+
+
+def _topic(text: str) -> str:
+    """What a question asks, in one short line. The sentence that asks says
+    more than the one that leads up to it."""
+    asks = [s for s in re.split(r"(?<=[.!?])\s+", text) if s.endswith("?")]
+    text = asks[-1] if asks else text
+    return text if len(text) <= SHORT_CHARS else (
+        text[:SHORT_CHARS - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…")
 
 
 def _sentence(text: str) -> str:
@@ -683,7 +692,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     if hidden:
         lines.append(f"{len(hidden)} more about personal preferences: a session shows it.")
     applied = [a for a in answers if a["id"] in (notice.get("run_applied") or [])]
-    lines += [f"Your answer to {a['id']} was used: {safe(a['answer'], 140)}" for a in applied]
+    lines += [f"Your answer to {a['id']} was used: {safe(a['answer'], 100)}" for a in applied]
     unused = [a["id"] for a in answers if a not in applied]
     if unused:
         lines.append(f"Your answer to {_list(unused)} reached the run, which did not say that it "
@@ -709,7 +718,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
         # A number alone says nothing to someone who has slept since, so the
         # first words come with it. The whole question is in a session.
         def name(q):
-            return f"{q['display_id']} ({_date(q['created_at'])}). {shorten(q['text'], SHORT_CHARS)}"
+            return f"{q['display_id']} ({_date(q['created_at'])}). {_topic(q['text'])}"
         lines = []
         recent = [q for q in older if q not in old]
         if recent:

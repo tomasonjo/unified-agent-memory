@@ -302,6 +302,13 @@ def test_what_the_run_learned_waits_for_the_learning_job(graph, mail, tmp_path, 
     assert "in cents" not in mail.bodies()[0]  # nothing to act on; sessions get it
 
 
+def test_the_short_form_of_a_question_is_what_it_asks():
+    assert notices._topic("No customer is paid by another company. Should the check stay?") == (
+        "Should the check stay?")
+    long = notices._topic("Should " + "the renewal letter " * 9 + "go out?")
+    assert len(long) <= notices.SHORT_CHARS and long.endswith("…")
+
+
 @pytest.mark.graph
 def test_something_learned_alone_is_no_mail(graph, mail, tmp_path):
     run = Brief(graph, tmp_path)

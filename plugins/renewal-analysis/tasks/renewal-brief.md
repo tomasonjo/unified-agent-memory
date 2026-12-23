@@ -14,7 +14,7 @@ date, use today's.
    the renewal at risk.
 2. Outreach to start. List their customers whose terms end next quarter.
    Say whom to contact first and when.
-3. Paying companies. Among the customers in both lists, find those whose
+3. Paying companies. Among the customers of the two lists together, find those whose
    bills another customer pays. Call `search_learnings` once for each paying
    company, by its name, and apply what comes back to that company's
    customers.
@@ -46,7 +46,7 @@ Call `report_run` once when the brief is written, before the reply:
 - `questions`: what the person has to decide and no learning, no earlier
   answer, and no query settles. Ask about whom to contact, which rule
   holds, or whether a customer leaves. Do not ask for approval of the
-  brief. In `meanwhile`, say what the brief does until they answer.
+  brief or how to read these instructions. In `meanwhile`, say what the brief does until they answer.
 - `applied`: the earlier answers that the brief follows.
 
 The same questions go under "Needs your decision" in the brief.

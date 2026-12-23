@@ -293,6 +293,23 @@ def test_an_undecided_reply_leaves_the_question_open(graph, said):
 
 
 @pytest.mark.graph
+def test_a_question_that_was_put_off_is_left_alone(graph):
+    Run(graph).report(SIGNER)
+    words = "I can't settle that. Keep writing to the clinic for now."
+    here = person(graph, words)
+    assert "stays open" in answer(graph, here, "q1", words, outcome="later",
+                                  text="Write to the clinic.")
+    assert status(graph) == "open"
+    assert "Until it is answered: Write to the clinic." in Run(graph, "August 31, 2026").block
+    rows = questions.open_for(episodes.reader(graph.session), MARIA)
+    assert questions.for_screen(rows, PROJECT) == ""
+    assert "They put it off" in questions.render_session(rows, PROJECT, MARIA)
+    later = person(graph, "q1: procurement")
+    answer(graph, later, "q1", "procurement")
+    assert status(graph) == "answered"
+
+
+@pytest.mark.graph
 def test_someone_elses_answer_is_a_suggestion(graph, monkeypatch):
     Run(graph).report(SIGNER)
     monkeypatch.setenv("UAM_USER_ID", ETHAN)
@@ -312,7 +329,9 @@ def test_a_later_answer_replaces_the_first_and_both_stay_on_record(graph):
     answer(graph, here, "q1", "yes, procurement")
     assert "already has this answer" in answer(graph, here, "q1", "yes, procurement")
     person(graph, "sorry, no: finance signs", session_id=here)
-    assert "replaces the earlier answer" in answer(graph, here, "q1", "finance signs")
+    assert "has an answer already" in answer(graph, here, "q1", "finance signs")
+    assert "replaces the earlier answer" in answer(graph, here, "q1", "finance signs",
+                                                   replaces=True)
     assert graph.rows("MATCH (:Question)-[r:ANSWERED_IN]->() RETURN r.status AS s ORDER BY s") == [
         {"s": "current"}, {"s": "replaced"}]
 

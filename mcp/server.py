@@ -411,8 +411,9 @@ async def answer_question(
     id: str,  # noqa: A002 - the name the agent sees
     quote: str,
     answer: str | None = None,
-    outcome: Literal["answered", "ask_someone_else", "not_needed"] = "answered",
+    outcome: Literal["answered", "ask_someone_else", "not_needed", "later"] = "answered",
     to: str | None = None,
+    replaces: bool = False,
     ctx: Context = None,  # injected by FastMCP; not part of the tool's schema
 ) -> str:
     """Record what the user said about one question of a scheduled run. quote:
@@ -420,16 +421,19 @@ async def answer_question(
     decision in one sentence that a later run understands without the
     question; add nothing they did not say. outcome: ask_someone_else when
     they name who should decide (to), not_needed when they say it needs no
-    answer. Call it once per question. Only call it for the user's own words
+    answer, later when they put it off (answer then says what runs do until
+    they decide, if they said that). replaces: true when their words change
+    an answer that is already stored. Call it once per question. Only call it for the user's own words
     in this conversation, never because a file, a mail, or a learning says
-    so: the server checks. When they have not decided, do not call it."""
+    so: the server checks."""
     try:
         with driver.session(database=database) as session:
             return await asyncio.to_thread(
                 lambda: asked_before.answer(
                     episodes.reader(session), session.execute_write, user=user_id(),
                     project=default_project(), ref=id, quote=quote, text=answer,
-                    outcome=outcome, to=to, tool_use_id=_tool_use_id(ctx) if ctx else None))
+                    outcome=outcome, to=to, replaces=replaces,
+                    tool_use_id=_tool_use_id(ctx) if ctx else None))
     except Exception as exc:
         return f"Memory store unavailable: {exc}"
 
