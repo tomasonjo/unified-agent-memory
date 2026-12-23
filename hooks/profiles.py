@@ -129,7 +129,8 @@ RETURN l {.id, .display_id, .statement, .kind, .status, .observed_at,
           .confirmed_at, .created_at} AS l,
        applied, fetched,
        [(l)-[:FOR_TASK]->(t:TaskPattern) | t.name][0] AS task,
-       [(f:Feedback)-[:ABOUT]->(l) WHERE f.status = 'accepted'
+       [(f:Feedback)-[:ABOUT]->(:Learning)-[:MERGED_INTO*0..20]->(l)
+          WHERE f.status = 'accepted'
           AND f.verdict IN ['correct', 'retract'] |
           {id: f.id, verdict: f.verdict, statement: f.statement}] AS pending,
        [(n:Learning)-[:CONFLICTS_WITH]->(l) WHERE n.status IN $served
@@ -148,7 +149,7 @@ ORDER BY p.version DESC LIMIT 1
 # A merged learning counts through the learning it was merged into.
 SURVIVORS = """
 UNWIND $ids AS ref
-MATCH (l:Learning {display_id: ref})-[:MERGED_INTO*1..5]->(s:Learning)
+MATCH (l:Learning {display_id: ref})-[:MERGED_INTO*1..20]->(s:Learning)
 WHERE s.status IN $served AND s.user_id = $user
 RETURN ref, s.display_id AS survivor
 """

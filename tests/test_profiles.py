@@ -526,6 +526,10 @@ def test_a_merged_learning_counts_through_its_survivor(sam, drafter, monkeypatch
                     "SET a.status = 'merged' CREATE (a)-[:MERGED_INTO]->(b)").consume()
     assert profiles.refresh(sam.session, SAM) == "unchanged"
     assert "- Give rates to one decimal place. [l2]" in recap(sam, monkeypatch, SAM, "s-next")
+    # Feedback on the old id is about the survivor.
+    waiting_feedback(sam, "s-sam", "retract", "l2")
+    assert "decimal" not in recap(sam, monkeypatch, SAM, "s-changed")
+    sam.session.run("MATCH (f:Feedback) DETACH DELETE f").consume()
     # What its survivor loses, it loses too.
     sam.session.run("MATCH (l:Learning {display_id: 'l1'}) SET l.status = 'retracted'").consume()
     block = recap(sam, monkeypatch, SAM, "s-later")
