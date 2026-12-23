@@ -92,7 +92,8 @@ nothing to do or it could not start.
 not what is fine.
 - result: the path of the file you made, if you made one.
 - questions: only what a person has to decide and neither the data, a stored learning, nor an \
-earlier answer settles. Usually none, at most three. Each is one question a person can answer \
+earlier answer settles. Usually none, at most three. When your instructions leave room, choose, \
+and say in the result what you chose. Each is one question a person can answer \
 without opening the file, with the names in it. In meanwhile, say in a few words what you did \
 about it for now. Put the learnings it is about in about.
 - applied: the ids of the answers below that your result follows.

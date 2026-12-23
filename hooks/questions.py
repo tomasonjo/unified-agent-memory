@@ -332,9 +332,11 @@ def ask(tx, *, session_id: str, event_id: str, project: str, user: str, task_key
         for q in earlier:
             if q["session_id"] == session_id or q["status"] in ("held", "settled"):
                 continue
-            if q["display_id"] in distinct:
-                continue
             how = compare(text, q["text"])
+            # Another occasion of an answered question can be asked in the
+            # same words. One that still waits cannot, whoever it waits for.
+            if q["display_id"] in distinct and not (how == "same" and q["status"] == "open"):
+                continue
             if how is None and (about & {a["id"] for a in q["about"]} or (
                     vector and q.get("embedding")
                     and learnings.cosine(vector, q["embedding"]) >= SAME_MEANING)):
@@ -346,7 +348,9 @@ def ask(tx, *, session_id: str, event_id: str, project: str, user: str, task_key
         if same and same["status"] == "open":
             shown.append(same)
             lines.append(f"Question {number} already waits for an answer as "
-                         f"{same['display_id']} since {episodes.age(same['created_at'])}. It is "
+                         f"{same['display_id']} since {episodes.age(same['created_at'])}"
+                         + (f", for {same['for_user']}" if same["for_user"] != user else "")
+                         + ". It is "
                          "not asked again. Refer to it by that id.")
             continue
         if same:

@@ -392,6 +392,37 @@ def test_the_learning_job_records_an_answer_the_agent_did_not_pass_on(graph, lea
 
 
 @pytest.mark.graph
+def test_a_reply_that_answers_and_states_more_keeps_both(graph, learner):
+    Run(graph).report(SIGNER)
+    here = person(graph, "Yes, procurement gets it. And payments in the export are in cents.")
+    answer(graph, here, "q1", "Yes, procurement gets it", text="Procurement gets it.")
+    capture(here, "Stop", last_assistant_message="Noted.")
+    learner({"learnings": [
+        learning("procedure", "project", "The renewal letter for Greywell Care goes to procurement "
+                 "at Wadebridge Group.", ["m1"]),
+        learning("fact", "project", "Payments in the sales export are in cents.", ["m1"])],
+        "answers": []}, verdict(), verdict())
+    extract_learnings.extract([here])
+    assert status(graph) == "answered"
+    assert graph.value("MATCH (l:Learning) RETURN count(l)") == 2
+
+
+@pytest.mark.graph
+def test_a_run_cannot_repeat_a_waiting_question_by_calling_it_another(graph):
+    """Seen in a trial: "ask Maria", and the next run asked the same words
+    again with differs_from."""
+    capture("hers", "UserPromptSubmit", prompt="hello")
+    graph.session.run("MATCH (s:Session {session_id: 'hers'}) SET s.user_id = $m", m=ETHAN)
+    Run(graph).report(SIGNER)
+    answer(graph, person(graph, "ask Ethan"), "q1", "ask Ethan", outcome="ask_someone_else",
+           to="Ethan")
+    second = Run(graph, "August 31, 2026")
+    said = second.report({"text": SIGNER, "differs_from": ["q1"]})
+    assert "already waits for an answer as q1" in said and f"for {ETHAN}" in said
+    assert graph.value("MATCH (q:Question) RETURN count(q)") == 1
+
+
+@pytest.mark.graph
 def test_the_learning_job_leaves_a_recorded_answer_alone(graph, learner):
     Run(graph).report(SIGNER)
     here = person(graph, "yes, procurement")
