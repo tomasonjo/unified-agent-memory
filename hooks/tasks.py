@@ -342,7 +342,8 @@ DRAFT_SCHEMA = (
 )
 
 DRAFT_FIELDS = """d {.id, .task_key, .base_version, .instructions, .changes, .left_out,
-    .status, .created_at, .decided_at, .decided_by, .note, .worded_by} AS draft,
+    .status, .created_at, .decided_at, .decided_by, .note, .worded_by,
+    .waiting_refs, .turned_down} AS draft,
   p.name AS name, p.title AS title, p.version AS version, p.project_id AS project,
   p.instructions AS current, [(n:TaskDraft)-[:REPLACES]->(d) | n.id][0] AS replaced_by"""
 
@@ -412,7 +413,7 @@ def _draft(rows: list[dict]) -> dict | None:
         return None
     row = dict(rows[0])
     row.update(row.pop("draft"))
-    for name in ("changes", "left_out"):
+    for name in ("changes", "left_out", "turned_down"):
         row[name] = json.loads(row.get(name) or "[]")
     return row
 
@@ -450,7 +451,7 @@ def store_draft(tx, task_key: str, base_version: int, props: dict, source_ids: l
         raise Changed(f"{is_open or 'no draft'} is open now, not {replaces or 'none'}")
     props = {**props, "left_out_refs": [item["id"] for item in props.get("left_out") or []]}
     name = tx.run(NEXT_DRAFT_ID).single()["id"]
-    kept = {k: json.dumps(v) if k in ("changes", "left_out") else v
+    kept = {k: json.dumps(v) if k in ("changes", "left_out", "turned_down") else v
             for k, v in props.items() if v is not None}
     tx.run(CREATE_DRAFT, key=task_key, sources=source_ids or [],
            props={"status": "open", **kept, "id": name, "task_key": task_key,
@@ -514,14 +515,18 @@ def render_draft(run, row: dict) -> str:
         lines.append("Left out, and they stay learnings:")
         lines += [f"- {quote(item['id'])} Reason: {episodes.clip(item.get('reason'), 200)}"
                   for item in row["left_out"]]
-    lines.append("Every other line of the instructions stays as it is.")
+    if row.get("waiting_refs"):
+        lines.append("Waiting for the next draft: "
+                     + ", ".join(f"#{name}" for name in row["waiting_refs"]) + ".")
+    lines.append("Every other line of the instructions stays as it is. One decision covers "
+                 "the whole draft.")
     return "\n".join(lines)
 
 
 HOW_TO_DECIDE = (
     "Show the person these changes as they are. They decide: to publish, they answer "
-    "`publish {id}`; to turn it down, they say so; for another wording, pass theirs with "
-    "decide_task_draft(\"{id}\", \"change\", item=<number>, text=<their words>)."
+    "`publish {id}`; to turn all of it down, they say so; to drop or reword one change, pass theirs with "
+    "decide_task_draft(\"{id}\", \"change\", item=<number>, text=<their words, or none to drop it>)."
 )
 
 
@@ -529,10 +534,10 @@ HOW_TO_DECIDE = (
 
 # ``presence.py`` establishes that a person is behind the call. Publishing
 # asks for one thing more, because it steers every later run: the person
-# approved this very draft. Either they answer the server's own form, which
-# shows the stored changes; a run without a person cancels it. Or their
-# message begins with "publish draft-4", after the session was shown
-# draft-4. A plain "yes" could be the answer to another question or to an
+# approved this very draft, which the session showed before they wrote.
+# Either they answer the server's own form, which shows the stored changes;
+# a run without a person cancels it. Or their message begins with "publish
+# draft-4". A plain "yes" could be the answer to another question or to an
 # older draft, and a text the person pasted seldom begins so.
 
 SHOWN_BEFORE = """
@@ -582,7 +587,8 @@ def _settle(tx, row: dict, decision: str, by: str, event_id: str, note: str | No
     return version
 
 
-def reword(row: dict, item: int | None, text: str | None, by: str) -> dict:
+def reword(row: dict, item: int | None, text: str | None, by: str,
+           note: str | None = None) -> dict:
     """The properties of the draft that a person's wording makes.
 
     With ``item``, the text takes the place of that change, or drops it when
@@ -624,6 +630,9 @@ def reword(row: dict, item: int | None, text: str | None, by: str) -> dict:
     used = {s for c in edited.changes for s in c["sources"]}
     dropped = {s for c in row["changes"] for s in c["sources"]} - used
     return {"instructions": edited.text, "changes": edited.changes, "worded_by": by,
+            "waiting_refs": row.get("waiting_refs"),
+            "turned_down": row["turned_down"] + [
+                {**c, "note": note} for c in row["changes"] if not set(c["sources"]) & used],
             "left_out": row["left_out"] + [
                 {"id": s, "reason": f"{by} left it out"} for s in sorted(dropped)]}
 
@@ -673,6 +682,11 @@ async def decide(run, write, *, user: str, project: str, name: str, decision: st
     if row["status"] != "open" or row["base_version"] != row["version"]:
         return _closed(row)
     said = who.prompt["event_id"]
+    if not run(SHOWN_BEFORE, id=row["id"], session_id=who.session_id,
+               at=who.prompt["at"])[0]["shown"]:
+        return (f"This session had not been shown {row['id']} when the person wrote their "
+                f"latest message. Nothing changed. Show it with show_task_draft"
+                f"(\"{row['name']}\") and let them decide in their next message.")
     # For publishing, a form that a person answers settles this instead.
     if decision != "publish" and who.unattended:
         return "This session runs without a person, so nobody is here to decide. Nothing changed."
@@ -680,9 +694,10 @@ async def decide(run, write, *, user: str, project: str, name: str, decision: st
         if decision == "reject":
             write(_settle, row, "reject", user, said, note, "prompt")
             return (f"{row['id']} is turned down. {row['name']} stays at version "
-                    f"{row['version']}, and the same learnings are not proposed for it again.")
+                    f"{row['version']}. Its changes are remembered as turned down, and they come "
+                    "back only when a new learning supports them.")
         if decision == "change":
-            props = reword(row, item, text, user)
+            props = reword(row, item, text, user, note)
             refs = {s for c in props["changes"] for s in c["sources"]}
             gone = [f"#{s.ref}" for s in sources(run, project, sorted(refs)).values()
                     if not s.holds]
@@ -713,11 +728,7 @@ async def decide(run, write, *, user: str, project: str, name: str, decision: st
         how, sentence = None, approval(who.prompt["prompt"], row["id"])
         refusal = None
         if sentence:
-            if not run(SHOWN_BEFORE, id=row["id"], session_id=who.session_id,
-                       at=who.prompt["at"])[0]["shown"]:
-                refusal = "This session had not been shown the draft when the person wrote that."
-            else:
-                refusal = typed_refusal(run, user, who, sentence)
+            refusal = typed_refusal(run, user, who, sentence)
             how = None if refusal else "prompt"
         if how is None and elicit is not None:
             try:

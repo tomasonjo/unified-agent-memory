@@ -65,6 +65,14 @@ CRON_DAYS = 14
 _LEAD = r"\s*(?:(?:yes|ok|okay|please|agreed|sure|go ahead)\b[\s,.!:]*(?:and\s+)?)*"
 
 
+# "Publish draft-4, but drop the second change" approves another text, and
+# "publish draft-4 if Sam agrees" another moment.
+_CONDITION = re.compile(r"\b(but|except|without|unless|instead|drop|remove|wait|not|don.?t|"
+                        r"minus|later)\b", re.I)
+_CONDITION_AT_ONCE = re.compile(r"^[^.!?\n]*\b(if|when|once|after|only|until|before|as soon as|"
+                                r"change|changing|with)\b", re.I)
+
+
 class Refused(RuntimeError):
     """The record does not show that a person is behind this."""
 
@@ -89,12 +97,15 @@ def approval(prompt: str, name: str, verbs: str = "publish|approve") -> str | No
 
     They open the message and name what is approved: ``publish draft-4``,
     ``Yes, publish draft 4``, ``publish renewal-brief``. A question about
-    it is no approval.
+    it is no approval, and neither is one with a condition.
     """
     words = r"[\s-]*".join(re.escape(w) for w in re.findall(r"[a-z0-9]+", name.lower()))
     match = re.match(rf"{_LEAD}((?:{verbs})\s+(?:the\s+)?[#`\"“]?{words})"
                      r"(?![\w-])(?!\W*\?)", prompt or "", re.I)
-    return match.group(1) if match else None
+    if not match:
+        return None
+    rest = prompt[match.end():]
+    return None if _CONDITION.search(rest) or _CONDITION_AT_ONCE.search(rest) else match.group(1)
 
 
 def check_prompt(run, call: dict) -> Caller:

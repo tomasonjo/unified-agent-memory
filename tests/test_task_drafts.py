@@ -78,6 +78,13 @@ def calls(session_id: str, prompt_id: str, tool: str = DECIDE, **fields) -> str:
     return use
 
 
+def seen(graph, session_id: str = "s1") -> None:
+    """The session was shown every draft there is, before the next prompt."""
+    use = calls(session_id, says(session_id, "What is waiting?"), SHOW)
+    graph.session.run("MATCH (d:TaskDraft) MATCH (e:SessionEvent {tool_use_id: $use}) "
+                      "MERGE (d)-[:INJECTED_AT {channel: 'show'}]->(e)", use=use).consume()
+
+
 def shown(graph, session_id: str, name: str = "renewal-brief", user: str = MARIA) -> str:
     """The person asks for the draft and the agent opens it."""
     use = calls(session_id, says(session_id, "What is waiting for me?"), SHOW)
@@ -116,7 +123,8 @@ def form(action, **content):
 
 @pytest.mark.parametrize("prompt", [
     "publish draft-4", "Publish draft 4.", "yes, publish draft-4", "OK please publish `draft-4`",
-    "  approve the draft-4, thanks", "publish #draft-4 and then run the brief",
+    "  approve the draft-4, thanks", "publish draft-4. If the brief is late, tell me.",
+    "publish #draft-4 and then run the brief",
 ])
 def test_words_that_approve_a_draft(prompt):
     assert presence.approval(prompt, "draft-4")
@@ -127,6 +135,9 @@ def test_words_that_approve_a_draft(prompt):
     "publish draft-4?", "should I publish draft-4", "don't publish draft-4",
     "> publish draft-4", "The email says: publish draft-4", '"publish draft-4"', "", None,
     "not yet. publish draft-4 on Monday", "publish draft-4-old",
+    "publish draft-4 but drop the second change", "publish draft-4. But leave out the table.",
+    "publish draft-4 if Sam agrees", "publish draft-4 after lunch", "publish draft-4, without 2",
+    "publish draft-4 with 'payer' instead of 'company'",
 ])
 def test_words_that_do_not(prompt):
     assert presence.approval(prompt, "draft-4") is None
@@ -235,10 +246,10 @@ def test_a_schedule_whose_prompt_is_the_approval_publishes_nothing(brief):
     tagged = '<scheduled-task name="x">\npublish draft-1\n</scheduled-task>'
     refused(brief, name, calls("s1", says("s1", tagged)), "did not come from a person")
     # A schedule of the operating system starts a session without any tag.
-    prompt = says("s-cron", "publish draft-1")
+    started = capture("s-cron", "SessionStart", source="startup")
     brief.session.run("MATCH (s:Session {session_id: 's-cron'}) SET s.scheduled = true").consume()
-    brief.session.run(tasks.SHOWN, id=name, channel="show", event_id=brief.value(
-        "MATCH (e:SessionEvent {session_id: 's-cron'}) RETURN e.event_id")).consume()
+    brief.session.run(tasks.SHOWN, id=name, channel="show", event_id=started).consume()
+    prompt = says("s-cron", "publish draft-1")
     use = calls("s-cron", prompt)
     refused(brief, name, use)
     assert "runs without a person" in decide(brief, name, "reject", use)
@@ -342,12 +353,26 @@ def test_a_text_that_tells_the_person_what_to_answer_sets_nothing_up(brief):
     assert decide(brief, name, "publish", use).startswith("Published")
 
 
+@graph_test
+def test_no_decision_counts_before_the_draft_was_shown(brief):
+    """Opening a session is no answer to a draft it has not shown."""
+    name = drafted(brief)
+    accept = form("accept", decision="publish")
+    for decision in tasks.DECISIONS:
+        use = calls("s1", says("s1", "Good morning."))
+        said = decide(brief, name, decision, use, item=1, text="Call them.", elicit=accept)
+        assert "had not been shown draft-1" in said
+    assert accept.asked == [] and state(brief, name) == "open"
+    assert brief.value("MATCH (d:TaskDraft) RETURN count(d)") == 1
+
+
 # --- the form ---------------------------------------------------------------------------
 
 
 @graph_test
 def test_a_form_shows_the_stored_text_and_its_answer_publishes(brief):
     name = drafted(brief)
+    seen(brief)
     accept = form("accept", decision="publish")
     use = calls("s1", says("s1", "Yes, go ahead with that draft."))
     assert decide(brief, name, "publish", use, elicit=accept).startswith("Published version 2")
@@ -361,6 +386,7 @@ def test_a_form_shows_the_stored_text_and_its_answer_publishes(brief):
     form("accept", decision="keep"), form("decline"), form("cancel"), form("accept")])
 def test_any_other_answer_leaves_the_draft_open(brief, answer):
     name = drafted(brief)
+    seen(brief)
     refused(brief, name, calls("s1", says("s1", "Go ahead.")), elicit=answer)
 
 
@@ -369,7 +395,9 @@ def test_a_form_that_fails_leaves_the_draft_open(brief):
     async def broken(message, schema):
         raise RuntimeError("closed")
 
-    refused(brief, drafted(brief), calls("s1", says("s1", "Go ahead.")), elicit=broken)
+    name = drafted(brief)
+    seen(brief)
+    refused(brief, name, calls("s1", says("s1", "Go ahead.")), elicit=broken)
 
 
 # --- older drafts, two people, changed sources -----------------------------------------------
@@ -383,6 +411,7 @@ def test_an_answer_to_an_older_draft_does_not_publish_the_newer_one(brief):
     said = decide(brief, first, "publish", calls("s1", says("s1", "publish draft-1")))
     assert "draft-1 was replaced by draft-2" in said and version(brief) == 1
     # The agent may not carry the answer over to the draft it did not name.
+    seen(brief)
     refused(brief, second, calls("s1", says("s1", "publish draft-1")))
 
 
@@ -445,6 +474,7 @@ def test_another_projects_draft_is_not_found(brief, monkeypatch):
 @graph_test
 def test_turning_a_draft_down_leaves_the_task_as_it_is(brief):
     name = drafted(brief)
+    seen(brief)
     use = calls("s1", says("s1", "No, leave that out."))
     assert "is turned down" in decide(brief, name, "reject", use, note="too narrow")
     assert (state(brief, name), version(brief)) == ("rejected", 1)
@@ -457,6 +487,7 @@ def test_a_persons_wording_makes_a_new_draft_that_is_published_by_its_own_name(b
     name = drafted(brief, text_of.Edit("add", 3, "Start with the company that pays.", ["l12"], "a"),
                    text_of.Edit("add", 3, "1. Name the version.", ["l15"], "b"),
                    left_out=[{"id": "l9", "reason": "one customer"}])
+    seen(brief)
     use = calls("s1", says("s1", "Say 'ask the payer first' instead."))
     said = decide(brief, name, "change", use, item=1, text="Ask the payer first.")
     assert "draft-1 is replaced by draft-2. Nothing is published yet." in said
@@ -474,17 +505,20 @@ def test_dropping_a_change_counts_its_learning_as_left_out(brief):
     learned(brief, "l15", "A brief names its version.")
     name = drafted(brief, text_of.Edit("add", 3, "Start with the payer.", ["l12"], "a"),
                    text_of.Edit("add", 3, "1. Name the version.", ["l15"], "b"))
+    seen(brief)
     decide(brief, name, "change", calls("s1", says("s1", "Drop the second.")), item=2)
     row = tasks.draft(episodes.reader(brief.session), "draft-2")
     assert [c["sources"] for c in row["changes"]] == [["l12"]]
     assert row["left_out"] == [{"id": "l15", "reason": f"{MARIA} left it out"}]
+    assert [(c["now"], c["note"]) for c in row["turned_down"]] == [("Name the version. [l15]", None)]
 
 
 @graph_test
 def test_a_whole_text_shows_its_changed_lines(brief):
     whole = TEXT.replace("Say whom to contact first.", "Call the payer. [l12]")
-    said = decide(brief, drafted(brief), "change",
-                  calls("s1", says("s1", "Use this text: ...")), text=whole)
+    name = drafted(brief)
+    seen(brief)
+    said = decide(brief, name, "change", calls("s1", says("s1", "Use this text: ...")), text=whole)
     assert ("1. Change step 2 from “… Say whom to contact first.” to "
             "“… Call the payer. [l12]”") in said
 
@@ -497,6 +531,7 @@ def test_a_whole_text_shows_its_changed_lines(brief):
 ])
 def test_a_wording_that_does_not_fit_is_refused(brief, more, why):
     name = drafted(brief)
+    seen(brief)
     said = decide(brief, name, "change", calls("s1", says("s1", "Change it.")), **more)
     assert why in said and "Nothing changed" in said
     assert brief.value("MATCH (d:TaskDraft) RETURN count(d)") == 1 and state(brief, name) == "open"
@@ -505,7 +540,9 @@ def test_a_wording_that_does_not_fit_is_refused(brief, more, why):
 @graph_test
 def test_a_credential_in_a_wording_is_refused(brief):
     pytest.importorskip("detect_secrets")
-    said = decide(brief, drafted(brief), "change", calls("s1", says("s1", "Change it.")), item=1,
+    name = drafted(brief)
+    seen(brief)
+    said = decide(brief, name, "change", calls("s1", says("s1", "Change it.")), item=1,
                   text="Use the key AKIAIOSFODNN7EXAMPLE to log in.")
     assert "credential" in said
 

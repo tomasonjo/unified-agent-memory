@@ -182,6 +182,14 @@ def test_a_replacement_may_resemble_the_line_it_replaces_and_no_other():
     assert "close of next month.\n   [l12]" in mended.edited.text
 
 
+def test_a_broken_citation_whose_line_changed_is_settled_even_when_listed():
+    gone = {"op": "replace", "line": 4, "text": "Write the brief. Name the company that pays.",
+            "sources": ["l12"], "why": "y"}
+    checked = distill.check_answer(answer(gone, left_out=["l2"]),
+                                   planned(L12, broken=[source("l2", "retracted")]))
+    assert checked.edited.changes and checked.left_out == []
+
+
 def test_an_eleventh_step_is_rejected():
     ten = "".join(f"{n}. Do thing {n}.\n" for n in range(1, 11))
     with pytest.raises(Rejected) as caught:
@@ -199,6 +207,39 @@ def test_the_model_reads_numbered_lines_and_what_broke():
     assert f"l12 · procedure · stated by a person · {PAYER}" in said
     assert "l15 · procedure · reported by agents · Two lines." in said
     assert "l1, cited in line 2, was replaced by l12" in said
+
+
+def test_only_four_changes_go_into_a_draft_and_the_rest_wait():
+    offered = [settled(f"l{n}", f"A brief names thing {n}.") for n in range(20, 26)]
+    broken = [source("l1", "retracted")]
+    changes = [{**ADD, "after": 4, "text": f"Name thing {n}.", "sources": [f"l{n}"]}
+               for n in (25, 24, 23, 22, 21, 20)]
+    changes.append({"op": "remove", "line": 2, "sources": ["l1"], "why": "y"})
+    checked = distill.check_answer(answer(*changes), planned(*offered, broken=broken))
+    assert [c["sources"] for c in checked.edited.changes] == [["l1"], ["l20"], ["l21"], ["l22"]]
+    assert checked.waiting == ["l23", "l24", "l25"]
+    assert "thing 23" not in checked.edited.text
+
+
+def turned_down(found: distill.Plan) -> distill.Plan:
+    found.turned_down = [{"op": "add", "line": 4, "place": "in step 3", "was": None,
+                          "now": "Show rates as a table. [l14]", "sources": ["l14"],
+                          "note": "A table breaks in the email."}]
+    found.earlier = {"l14": source("l14")}
+    found.earlier["l14"].now["statement"] = "The brief shows rates as a table."
+    return found
+
+
+def test_an_edit_that_a_person_turned_down_needs_a_new_source():
+    found = turned_down(planned(settled("l30", "Sam wants the rates as a table again.")))
+    assert ("- add in step 3: Show rates as a table. [l14] · The person said: A table breaks in "
+            "the email.") in distill.task_input(found)
+    again = {**ADD, "after": 4, "text": "Show the rates as a table.", "sources": ["l14"]}
+    with pytest.raises(Rejected) as caught:
+        distill.check_answer(answer(again, left_out=["l30"]), found)
+    assert caught.value.code == "turned_down"
+    both = {**again, "sources": ["l30", "l14"]}
+    assert "[l30, l14]" in distill.check_answer(answer(both), found).edited.text
 
 
 # --- which learnings qualify -------------------------------------------------------------------
@@ -446,6 +487,52 @@ def test_a_new_learning_replaces_the_open_draft_and_carries_it_over(brief, draft
     assert (old["status"], old["replaced_by"], new["status"]) == ("superseded", "draft-2", "open")
     assert [c["sources"] for c in new["changes"]] == [["l12"], ["l15"]]
     assert [item["id"] for item in new["left_out"]] == ["l20"]
+
+
+@graph_test
+def test_learnings_that_wait_are_drafted_once_the_open_draft_is_decided(brief, drafter):
+    for n in range(20, 26):
+        learned(brief, f"l{n}", f"A brief names thing {n}.", session="s-run")
+    change = [{**ADD, "after": 4, "text": f"Name thing {n}.", "sources": [f"l{n}"]}
+              for n in range(20, 26)]
+    drafter(answer(*change))
+    job(brief)
+    row = tasks.draft(episodes.reader(brief.session), "draft-1")
+    assert len(row["changes"]) == 4 and row["waiting_refs"] == ["l24", "l25"]
+    assert "Waiting for the next draft: #l24, #l25." in tasks.render_draft(
+        episodes.reader(brief.session), row)
+    drafter()
+    assert job(brief).detail == "draft-1 is open"
+    brief.session.execute_write(tasks._settle, row, "publish", MARIA, "e", None, "form")
+    drafter(answer(*change[4:]))
+    assert job(brief).offered == ["l24", "l25"]
+
+
+@graph_test
+@pytest.mark.parametrize("how", ["reject", "drop"])
+def test_a_turned_down_edit_is_told_to_the_model_with_the_persons_note(brief, drafter, how):
+    learned(brief, "l12", session="s-run")
+    learned(brief, "l14", "The brief shows rates as a table.", session="s-run")
+    table = {**ADD, "after": 4, "text": "Show rates as a table.", "sources": ["l14"]}
+    drafter(answer(ADD, table))
+    job(brief)
+    row = tasks.draft(episodes.reader(brief.session), "draft-1")
+    if how == "reject":
+        brief.session.execute_write(tasks._settle, row, "reject", MARIA, "e", "No tables.", "prompt")
+    else:
+        props = tasks.reword(row, 2, None, MARIA, "No tables.")
+        brief.session.execute_write(tasks.store_draft, KEY, 1, props, ["id-l12"], "draft-1")
+        close(brief, "outdated")
+    learned(brief, "l15", "Rates stand at the top of the brief.", session="s-run")
+    top = {**ADD, "after": 4, "text": "Put the rates at the top.", "sources": ["l15"]}
+    if how == "reject":
+        model = drafter(answer(table, left_out=["l15"]), answer(top))
+    else:
+        model = drafter(answer(ADD, top))
+    outcome = job(brief)
+    assert outcome.kind == "drafted"
+    assert "Show rates as a table. [l14] · The person said: No tables." in model.calls[0][1]["content"]
+    assert [r["code"] for r in outcome.rejections] == (["turned_down"] if how == "reject" else [])
 
 
 @graph_test
