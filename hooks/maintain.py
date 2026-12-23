@@ -51,6 +51,7 @@ import socket
 import sys
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -122,10 +123,32 @@ MERGE (r)-[:MADE]->(c)
 """
 
 
+@contextmanager
+def _pass_model():
+    """``UAM_MAINTENANCE_MODEL`` for the pass alone, on either backend. A pass
+    makes few calls a day and has to weigh conditions, so a team may want a
+    stronger model here than for the jobs that run after each turn."""
+    from llm import llm_backend
+
+    chosen = (os.getenv("UAM_MAINTENANCE_MODEL") or "").strip()
+    name = "UAM_CLAUDE_CLI_MODEL" if llm_backend() == "claude-cli" else "UAM_LLM_MODEL"
+    before = os.environ.get(name)
+    if chosen:
+        os.environ[name] = chosen
+    try:
+        yield
+    finally:
+        if chosen and before is None:
+            os.environ.pop(name, None)
+        elif chosen:
+            os.environ[name] = before
+
+
 def _complete(messages, max_tokens: int) -> str:
     from llm import llm_complete
 
-    return llm_complete(messages, max_tokens=max_tokens)
+    with _pass_model():
+        return llm_complete(messages, max_tokens=max_tokens)
 
 
 def _embeddings_on() -> bool:
@@ -171,7 +194,8 @@ class Pass:
         self.changes = changes or []
         self.session_id = session_id
         self.owner = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
-        self.model = em._completion_model()
+        with _pass_model():
+            self.model = em._completion_model()
         self.run_id = f"mrun:{scope.kind}:{scope.id}:{uuid.uuid4().hex[:12]}"
         self.limit = mt.setting("UAM_MAINTENANCE_CALLS", mt.MAX_CALLS)
         self.counts = mt.Counts()

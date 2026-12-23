@@ -11,6 +11,7 @@ with the sessions and messages behind them, and the model is scripted.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 from datetime import date, datetime, timedelta, timezone
@@ -1189,3 +1190,21 @@ def test_the_hook_starts_a_worker_and_the_switch_turns_it_off(monkeypatch):
     assert maintain.main() == 0 and started == ["maintain.log"]
     monkeypatch.setenv("UAM_MAINTENANCE", "off")
     assert maintain.main() == 0 and len(started) == 1
+
+
+@pytest.mark.parametrize("backend, name", [
+    ("claude-cli", "UAM_CLAUDE_CLI_MODEL"), ("litellm", "UAM_LLM_MODEL")])
+def test_the_pass_can_use_a_model_of_its_own(monkeypatch, backend, name):
+    import llm
+
+    seen = []
+    monkeypatch.setattr(llm, "llm_complete",
+                        lambda messages, max_tokens: seen.append(llm.completion_model()) or "{}")
+    monkeypatch.setenv("UAM_LLM_BACKEND", backend)
+    monkeypatch.delenv(name, raising=False)
+    usual = llm.completion_model()
+    maintain._complete([], 10)
+    monkeypatch.setenv("UAM_MAINTENANCE_MODEL", "stronger")
+    maintain._complete([], 10)
+    assert seen[0] == usual and seen[1].endswith("stronger")
+    assert llm.completion_model() == usual and name not in os.environ

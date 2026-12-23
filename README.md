@@ -481,6 +481,7 @@ UAM_MAINTENANCE=off          # turn the job off
 UAM_MAINTENANCE_NEW=20       # learnings that make a pass due
 UAM_MAINTENANCE_HOURS=24     # or hours since the last one
 UAM_MAINTENANCE_CALLS=40     # model calls per pass; the rest waits
+UAM_MAINTENANCE_MODEL=       # a stronger model for the pass alone, such as sonnet
 UAM_STALE_DAYS=90            # days without a confirmation or a new finding
 UAM_ARCHIVE_DAYS=30          # days as stale before the archive
 UAM_RECORD_LOOKUP=/path/team.py:lookup      # names the records behind mentions
