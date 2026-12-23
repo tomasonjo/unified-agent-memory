@@ -314,6 +314,28 @@ def weight(people: int, sessions: int) -> str:
             f"{sessions} {'session' if sessions == 1 else 'sessions'}")
 
 
+def doubts(row: dict) -> list[str]:
+    """What a reader must know before using the statement: that it is stale
+    and what changed, and each open conflict, with the day it began.
+    Everything that shows a statement to an agent shows these with it."""
+    l, parts = row["l"], []
+    if l.get("status") == "stale":
+        parts.append(f"stale since {_day(l.get('stale_at')) or 'an unrecorded day'}: "
+                     + episodes.clip(l.get("stale_reason") or "no reason recorded",
+                                     STALE_REASON_CHARS))
+    for other in row.get("conflicts") or []:
+        parts.append(f"conflicts with #{other['display_id']} "
+                     f"since {_day(other.get('since')) or 'an unrecorded day'}: "
+                     + episodes.clip(other.get("reason") or "they cannot both hold",
+                                     STALE_REASON_CHARS))
+    return parts
+
+
+def _repeated(row: dict) -> str | None:
+    n = row.get("repeated")
+    return f"repeated in {n} session{'s' if n != 1 else ''} that had received it" if n else None
+
+
 def render_row(row: dict, via: str | None = None) -> str:
     """One learning as a row; ``via`` names the task pattern the task leg
     came through. A stale learning or one in an open conflict is never
@@ -328,9 +350,8 @@ def render_row(row: dict, via: str | None = None) -> str:
         f"confirmed {confirmed}" if confirmed else "unconfirmed",
         weight(row.get("people") or 0, row.get("sessions") or 0),
     ]
-    if row.get("repeated"):
-        parts.append(f"repeated in {row['repeated']} session"
-                     f"{'s' if row['repeated'] != 1 else ''} that had received it")
+    if _repeated(row):
+        parts.append(_repeated(row))
     if l.get("repeats"):
         parts.append(f"{l['repeats']} repeat{'s' if l['repeats'] != 1 else ''}")
     if l.get("status") == "archived" or l.get("valid_from") or l.get("valid_until"):
@@ -340,15 +361,7 @@ def render_row(row: dict, via: str | None = None) -> str:
         until = _day(old.get("valid_until"))
         parts.append(f"replaces #{old['display_id']} ({old.get('reason') or 'outdated'}"
                      + (f", until {until})" if until else ")"))
-    if l.get("status") == "stale":
-        parts.append(f"stale since {_day(l.get('stale_at')) or 'an unrecorded day'}: "
-                     + episodes.clip(l.get("stale_reason") or "no reason recorded",
-                                     STALE_REASON_CHARS))
-    for other in row.get("conflicts") or []:
-        parts.append(f"conflicts with #{other['display_id']} "
-                     f"since {_day(other.get('since')) or 'an unrecorded day'}: "
-                     + episodes.clip(other.get("reason") or "they cannot both hold",
-                                     STALE_REASON_CHARS))
+    parts += doubts(row)
     if via:
         parts.append(f"via {via}")
     head = " · ".join(parts)
@@ -698,7 +711,7 @@ def render_expand(run, learning_id: str) -> str:
     received = run(RECEIVED, id=learning_id)
     lines = [" · ".join([name, l.get("kind") or "?", l.get("scope") or "?",
                          l.get("status") or "?", l.get("origin") or "?"]),
-             l.get("statement") or ""]
+             l.get("statement") or "", *(f"Before you use it: {d}" for d in doubts(row))]
     lines.append("")
     start, end = _day(l.get("valid_from")), _day(l.get("valid_until"))
     lines.append("Valid: " + ("no stated dates" if not start and not end
@@ -707,7 +720,9 @@ def render_expand(run, learning_id: str) -> str:
         lines.append(f"Task: {row['task']}")
     if history["l"].get("reasoning"):
         lines.append("Reasoning: " + episodes.clip(history["l"]["reasoning"], 400))
-    lines.append(f"Evidence: {weight(row.get('people') or 0, row.get('sessions') or 0)}")
+    lines.append(" · ".join(filter(None, [
+        f"Evidence: {weight(row.get('people') or 0, row.get('sessions') or 0)}",
+        _repeated(row)])))
     for number, item in enumerate(evidence, start=1):
         source = f" · from #{item['merged_from']}" if item.get("merged_from") else ""
         lines.append(f"{number}. {_who(item)}{source} · "
@@ -1047,7 +1062,16 @@ ORDER BY at DESC LIMIT $limit
 def change_notices(run, project: str, user: str | None) -> list[dict]:
     if not user:
         return []
-    return run(NOTICES, project=project, user=user, days=NOTICE_DAYS, limit=NOTICE_LIMIT)
+    notices = run(NOTICES, project=project, user=user, days=NOTICE_DAYS, limit=NOTICE_LIMIT)
+    # The learning in service now can be in doubt itself.
+    now = {n["old_display"]: (n["survivor"] or {}).get("id") if n["change"] == "merged"
+           else n["item_id"] for n in notices if n["change"] in ("merged", "supersedes")}
+    ids = sorted({i for i in now.values() if i})
+    rows = {r["l"]["id"]: r for r in run(ROWS_BY_ID, ids=ids, served=SERVED)} if ids else {}
+    for n in notices:
+        row = rows.get(now.get(n["old_display"]))
+        n["doubts"] = doubts(row) if row else []
+    return notices
 
 
 def render_notices(notices: list[dict]) -> str:
@@ -1062,6 +1086,7 @@ def render_notices(notices: list[dict]) -> str:
             head += [n.get("kind") or "?", episodes.age(n.get("at")), n.get("by") or "?"]
             lines.append("- " + " · ".join(head))
             lines.append("  Now: " + episodes.clip(n.get("statement") or "", 200))
+            lines += [f"  {d}" for d in n.get("doubts") or []]
         elif n["change"] == "merged":
             kept = n.get("survivor") or {}
             lines.append("- " + " · ".join([
@@ -1069,6 +1094,7 @@ def render_notices(notices: list[dict]) -> str:
                 n.get("old_kind") or "?", episodes.age(n.get("at")), "maintenance pass"]))
             lines.append("  Was: " + episodes.clip(n.get("statement") or "", 200))
             lines.append("  Now: " + episodes.clip(kept.get("statement") or "", 200))
+            lines += [f"  {d}" for d in n.get("doubts") or []]
             lines.append("  If the two mean different things, say so, and "
                          f"#{n['old_display']} is served again.")
         elif n["change"] == "archived":

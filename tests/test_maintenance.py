@@ -901,6 +901,21 @@ def test_a_doubtful_learning_is_never_served_as_a_bare_statement(graph):
     assert "stale since an unrecorded day: no reason recorded" in rows["l2"]
     assert f"conflicts with #l4 since {NOW.date()}: What the rate counts" in rows["l3"]
     assert f"conflicts with #l3 since {NOW.date()}: What the rate counts" in rows["l4"]
+    # The expanded view says it beside the statement, before anything a limit can cut.
+    text = serving.render_expand(run(graph), "learning:1")
+    assert text.splitlines()[2].startswith(
+        f"Before you use it: stale since {NOW.date()}: change 9: rrr")
+    # So does a notice that names the learning in service now.
+    graph.session.run(
+        "MATCH (n:Learning {id: 'learning:3'}) "
+        "CREATE (o:Learning {id: 'learning:0', display_id: 'l0', scope: 'project', "
+        "  project_id: n.project_id, user_id: $alex, status: 'archived', kind: 'fact', "
+        "  statement: 'Old.'}) "
+        "CREATE (n)-[:SUPERSEDES {reason: 'outdated', recorded_at: datetime($at)}]->(o)",
+        alex=ALEX, at=NOW.isoformat()).consume()
+    text = serving.render_notices(serving.change_notices(run(graph), PROJECT, ALEX))
+    assert (f"Now: Rates count by customer.\n  conflicts with #l4 since {NOW.date()}: "
+            "What the rate counts") in text
 
 
 @graph_test
