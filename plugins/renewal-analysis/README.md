@@ -18,7 +18,9 @@ It ships five things:
   Setup publishes it to the memory graph, and from then on the graph holds
   the current text.
 - `update-task` revises a task's instructions in the graph from the
-  learnings stored for it. A person starts it by name and approves the change.
+  learnings stored for it. It starts from the open draft when there is one.
+  A person starts it by name and approves the change by answering
+  `publish draft-N`.
 - `setup` loads the sample sales data and checks that the `sales` tools
   can read it.
 
@@ -109,7 +111,7 @@ fallback for a session that cannot reach the graph.
 
 `update-task` keeps facts about one customer in memory. It moves
 procedures, pitfalls, and project preferences that a person stated or
-that more than one session backs, and it leaves out anything in an open
+that the sessions of two people back, and it leaves out anything in an open
 conflict.
 
 ## Changing the expected work

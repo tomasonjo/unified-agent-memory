@@ -21,13 +21,18 @@ publishing here changes what the next run everywhere follows.
    uv run --script "${CLAUDE_PLUGIN_ROOT}/skills/seed-task/scripts/seed_task.py" PATH --diff
    ```
 
-3. Publish only after the person agrees:
+   Its last line names the version the graph holds.
+3. Ask them to approve it by answering `publish <name>`, with the task's
+   name. The script checks the captured session for that message and
+   refuses without it, because every later run follows what is published.
+4. Publish over the version they saw:
 
    ```bash
-   uv run --script "${CLAUDE_PLUGIN_ROOT}/skills/seed-task/scripts/seed_task.py" PATH --publish
+   uv run --script "${CLAUDE_PLUGIN_ROOT}/skills/seed-task/scripts/seed_task.py" PATH --publish --over N
    ```
 
-   The task belongs to the project of the current folder. Add
+   When the script says that another version is current, show the diff
+   again. The task belongs to the project of the current folder. Add
    `--project ID` for another one.
 
 The script keeps the instructions it replaces as a `(:TaskVersion)` node,
