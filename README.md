@@ -559,14 +559,15 @@ that where it applies. Trouble includes a run that:
   schedule, so this needs at least four earlier starts.
 
 A later session or run on the same machine notices the last two. A question
-is written out in one mail and named with its first words in later ones, for
+is written out in one mail and named by its title in later ones, for
 `UAM_QUESTION_DAYS` days. The same trouble is mailed once a day.
 
 **Sending.** One notice is one mail, however many workers start. A notice is
 claimed before it is sent and marked after. When a worker dies in between,
 the same text goes out again under the same `Message-ID`. A server that is
 down is tried for about two hours and then at each session start, for a
-week. The next session shows a report that no mail brought, with the error.
+week. When the next run of the task is mailed first, that mail names the
+report that never left and writes out its questions. The next session shows a report that no mail brought, with the error.
 
 **What cannot get in.** The recipient comes from `UAM_MAIL_TO` alone. Text
 from the run is flattened, clipped, scanned for credentials, and stripped of
@@ -580,7 +581,11 @@ words. The server checks in the captured record that the main agent called
 it, that the latest prompt came from a person, that the session had shown
 the question before that person wrote, and that the quoted words stand in
 what they wrote. An answer from someone the question was not for is kept as
-a suggestion. "Ask Maria" passes a question on to Maria's next session.
+a suggestion. "Ask Maria" passes a question on to Maria's next session. A
+question the person puts off stays open, runs go by what they said about the
+meantime, and no mail names it again. An answer that is already stored
+changes only when the agent says that it replaces it, and both stay on
+record.
 
 ```
 UAM_MAIL_HOST=smtp.example.com

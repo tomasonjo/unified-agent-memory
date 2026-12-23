@@ -64,6 +64,7 @@ SUMMARY_CHARS = 280
 RESULT_CHARS = 160
 CHANGE_ROWS = 4
 OPEN_ROWS = 4
+TITLE_CHARS = 60
 SHORT_CHARS = 75  # an open question that an earlier mail wrote out
 BODY_CHARS = 2400
 SUBJECT_CHARS = 120
@@ -370,6 +371,7 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
             serving.resolve(run, str(ref), state["project"], user)
             for ref in entry.get("about") or []) if found]
         items.append({"text": text, "about": about,
+                      "title": safe(entry.get("title"), TITLE_CHARS),
                       "meanwhile": safe(entry.get("meanwhile"), questions.MEANWHILE_CHARS),
                       "differs_from": entry.get("differs_from")})
     vectors = None
@@ -400,7 +402,7 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
 FRESH_ANSWERS = """
 MATCH (q:Question)-[x:INJECTED_AT {channel: 'run'}]->(e:SessionEvent)
 WHERE e.session_id = $session_id AND x.fresh AND q.status = 'answered'
-RETURN DISTINCT q.display_id AS id, q.text AS text, q.answer AS answer,
+RETURN DISTINCT q.display_id AS id, q.title AS title, q.answer AS answer,
        q.answered_at AS answered_at
 ORDER BY answered_at
 """
@@ -573,9 +575,25 @@ MATCH (q:Question {for_user: $user, project_id: $project, status: 'open'})
 WHERE q.reminded_at IS NULL
 OPTIONAL MATCH (s:Session)-[:ASKED]->(q)
 WITH q, s WHERE s.session_id <> $session_id
-RETURN q.id AS id, q.display_id AS display_id, q.text AS text, q.scope AS scope,
-       q.created_at AS created_at
+RETURN q.id AS id, q.display_id AS display_id, q.text AS text, q.title AS title,
+       q.meanwhile AS meanwhile, q.scope AS scope, q.created_at AS created_at,
+       EXISTS { MATCH (n:Notice {status: 'sent'})-[:LISTS {full: true}]->(q) } AS mailed
 ORDER BY q.created_at
+"""
+
+# Reports of the same task that the mail server never took. The next mail
+# stands for them, so that nobody reads last week's news as today's.
+EARLIER_UNSENT = """
+MATCH (n:Notice {user_id: $user, task_key: $task, status: 'pending', kind: 'run'})
+WHERE n.id <> $id AND n.created_at < $before
+RETURN n.id AS id, n.created_at AS created_at, n.outcome AS outcome, n.brief AS brief,
+       n.result AS result
+ORDER BY n.created_at
+"""
+
+SUPERSEDE = """
+MATCH (n:Notice) WHERE n.id IN $ids AND n.status = 'pending'
+SET n.status = 'superseded', n.superseded_by = $by
 """
 
 LAST_LEARNING_RUN = """
@@ -602,6 +620,8 @@ class Draft:
     short: tuple = ()  # questions named only
     last: tuple = ()  # of these, the ones named for the last time
     drafts: tuple = ()
+    result: str | None = None
+    replaces: tuple = ()  # earlier notices that never left
 
 
 def _list(items: list[str]) -> str:
@@ -668,6 +688,13 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     asked = [q for q in asked if q not in hidden]
     older = [q for q in run(STILL_OPEN, user=user, project=project, session_id=session_id)
              if private or q["scope"] != "user"]
+    # Written out in the mail that brings a question first, which is this one
+    # when the earlier never left.
+    late = [q for q in older if not q["mailed"]][-OPEN_ROWS:] if to else []
+    older = [q for q in older if q not in late]
+    asked = asked + late
+    unsent = run(EARLIER_UNSENT, user=user, task=task_key(state), id=notice.get("id") or "",
+                 before=notice.get("created_at") or _now()) if to and task_key(state) else []
     answers = run(FRESH_ANSWERS, session_id=session_id)
     draft = _task_draft(run, state.get("task_key"))
     if asked and outcome == "ok":
@@ -680,6 +707,9 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
         lines.append(f"Result: {result} (project {project})")
     if missed:
         lines.append(f"The run expected on {_date(missed)} did not start.")
+    for n in unsent[-2:]:
+        what = n["result"] if n["outcome"] == "ok" and n["result"] else safe(n["brief"], 160)
+        lines.append(f"The report of {_date(n['created_at'])} could not be mailed: {what}")
     parts.append("\n".join(lines))
     brief = " ".join(lines)
     if asked:
@@ -692,7 +722,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     if hidden:
         lines.append(f"{len(hidden)} more about personal preferences: a session shows it.")
     applied = [a for a in answers if a["id"] in (notice.get("run_applied") or [])]
-    lines += [f"Your answer to {a['id']} was used: {safe(a['answer'], 100)}" for a in applied]
+    lines += [f"Your answer to {a['id']} was used: {a['title'] or safe(a['answer'], 100)}" for a in applied]
     unused = [a["id"] for a in answers if a not in applied]
     if unused:
         lines.append(f"Your answer to {_list(unused)} reached the run, which did not say that it "
@@ -718,7 +748,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
         # A number alone says nothing to someone who has slept since, so the
         # first words come with it. The whole question is in a session.
         def name(q):
-            return f"{q['display_id']} ({_date(q['created_at'])}). {_topic(q['text'])}"
+            return f"{q['display_id']} ({_date(q['created_at'])}). {q['title'] or _topic(q['text'])}"
         lines = []
         recent = [q for q in older if q not in old]
         if recent:
@@ -739,7 +769,8 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
         (summary if outcome != "ok" else ""), brief=questions.plain(brief),
         news=bool(outcome != "ok" or result or asked or hidden or draft or missed),
         full=tuple(q["id"] for q in asked), short=tuple(q["id"] for q in older),
-        last=tuple(q["id"] for q in old), drafts=(draft["id"],) if draft else ())
+        last=tuple(q["id"] for q in old), result=result,
+        replaces=tuple(n["id"] for n in unsent), drafts=(draft["id"],) if draft else ())
 
 
 def _clock(value) -> str:
@@ -881,7 +912,7 @@ def prepare(session, session_id: str, *, blocked: bool = False,
         "status": status, "outcome": draft.outcome, "subject": draft.subject,
         "body": draft.body, "brief": draft.brief, "trouble": trouble,
         "user_id": state["user"], "project_id": state["project"],
-        "host": state["host"], "error": error, "attempts": 0,
+        "task_key": task_key(state), "result": draft.result, "host": state["host"], "error": error, "attempts": 0,
         "message_id": f"<{uuid.uuid4().hex}@{_domain(acc)}>",
         "missed": missed.isoformat() if missed else None,
     }
@@ -948,6 +979,9 @@ def deliver(session, key: str) -> str:
         return "failed" if lasting(exc) else "later"
     _update(session, key, status="sent", sent_at=_now(), error=None, claimed_until=None,
             next_attempt_at=None, recipient=acc.to)
+    if draft and draft.replaces:
+        session.execute_write(lambda tx: tx.run(
+            SUPERSEDE, ids=list(draft.replaces), by=key).consume())
     if draft and draft.last:
         session.execute_write(lambda tx: tx.run(
             "MATCH (q:Question) WHERE q.id IN $ids SET q.reminded_at = datetime()",

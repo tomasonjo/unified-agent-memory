@@ -302,6 +302,48 @@ def test_what_the_run_learned_waits_for_the_learning_job(graph, mail, tmp_path, 
     assert "in cents" not in mail.bodies()[0]  # nothing to act on; sessions get it
 
 
+@pytest.mark.graph
+def test_the_next_mail_stands_for_one_that_never_left(graph, mail, tmp_path):
+    """Seen in a trial: the server was away for the first run, and the next
+    mail named that run's question by a number nobody had read."""
+    mail.mode = "busy"
+    first = Brief(graph, tmp_path)
+    first.report(SIGNER, result=first.write())
+    first.end()
+    mail.mode = "take"
+    second = Brief(graph, tmp_path, "August 31, 2026")
+    second.report(result=second.write("briefs/2026-08-31.md"))
+    second.end()
+    body, = mail.bodies()
+    assert f"Question for you\nq1. {SIGNER}" in body and "Still open" not in body
+    assert "could not be mailed: briefs/2026-08-24.md" in body
+    assert graph.rows("MATCH (n:Notice) RETURN n.status AS s ORDER BY s") == [
+        {"s": "sent"}, {"s": "superseded"}]
+    notify.deliver(graph.session, [notices.notice_id(first.id)])
+    assert len(mail.messages) == 1
+    third = Brief(graph, tmp_path, "September 7, 2026")
+    third.report(result=third.write("c.md"))
+    third.end()
+    assert "Still open from earlier\nq1" in mail.bodies()[1]
+    assert "could not be mailed" not in mail.bodies()[1]
+
+
+@pytest.mark.graph
+def test_a_question_has_a_title_for_later_mails(graph, mail, tmp_path):
+    first = Brief(graph, tmp_path)
+    first.report({"text": SIGNER, "title": "who signs for Greywell Care"}, result=first.write())
+    first.end()
+    second = Brief(graph, tmp_path, "August 31, 2026")
+    second.report(result=second.write("b.md"))
+    second.end()
+    assert "). who signs for Greywell Care\n" in mail.bodies()[1]
+    answer(graph, person(graph, "Yes, send it."), "q1", "Yes, send it")
+    third = Brief(graph, tmp_path, "September 7, 2026")
+    third.report(result=third.write("c.md"), applied=["q1"])
+    third.end()
+    assert "Your answer to q1 was used: who signs for Greywell Care\n" in mail.bodies()[2]
+
+
 def test_the_short_form_of_a_question_is_what_it_asks():
     assert notices._topic("No customer is paid by another company. Should the check stay?") == (
         "Should the check stay?")

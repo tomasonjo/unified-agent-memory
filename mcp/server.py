@@ -347,6 +347,7 @@ class RunQuestion(BaseModel):
     """One thing a person has to decide."""
 
     text: str
+    title: str | None = None
     meanwhile: str | None = None
     about: list[str] = []
     differs_from: list[str] = []
@@ -368,7 +369,8 @@ async def report_run(
     """Report a scheduled run to the person it works for, once, when the
     work is done. summary: one or two sentences with what they most need to
     know. result: the path of the file you made. questions: only what a
-    person must decide, each answerable without opening anything; meanwhile
+    person must decide, each answerable without opening anything; title names
+    the subject in three to six words for later mails, meanwhile
     says what you did about it for now, about names learnings by id, and
     differs_from the earlier questions it resembles but is not. applied:
     ids of the earlier answers your result follows. The result says which

@@ -41,7 +41,8 @@ A scheduled run has no person to answer. Do not call `revise_learning`.
 Call `report_run` once when the brief is written, before the reply:
 
 - `summary`: the one or two customers that need action first this week,
-  with the date and the reason. No counts of what the brief lists.
+  with the date and the reason. No counts, and nothing about what is in
+  order.
 - `result`: the path of the brief.
 - `questions`: what the person has to decide and no learning, no earlier
   answer, and no query settles. Ask about whom to contact, which rule

@@ -201,7 +201,7 @@ UNLOCK_PROJECT = "MATCH (p:Project {id: $project}) REMOVE p._uam_lock"
 
 ROW = """
 OPTIONAL MATCH (q)<-[:ASKED]-(by:Session)
-RETURN q {.id, .display_id, .project_id, .for_user, .asked_for, .scope, .kind, .task_key, .text,
+RETURN q {.id, .display_id, .project_id, .for_user, .asked_for, .scope, .kind, .task_key, .title, .text,
           .meanwhile, .status, .created_at, .answered_at, .answered_by, .answer, .quote,
           .handed_by, .resembles, .reminded_at, .put_off_at, .embedding, .rank,
           session_id: by.session_id} AS q,
@@ -381,7 +381,7 @@ def ask(tx, *, session_id: str, event_id: str, project: str, user: str, task_key
                 "project_id": project, "for_user": user, "asked_for": user,
                 "scope": "user" if private else "project",
                 "kind": "conflict" if conflict else "question", "task_key": task_key,
-                "text": text, "meanwhile": item.get("meanwhile") or None,
+                "text": text, "title": item.get("title") or None, "meanwhile": item.get("meanwhile") or None,
                 "subject_key": subject_key(text), "status": status, "rank": number,
                 "resembles": [q["display_id"] for q in alike] or None, "embedding": vector,
             }
