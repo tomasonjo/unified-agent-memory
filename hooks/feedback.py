@@ -2,7 +2,10 @@
 
 A person can deliver four verdicts about a learning: ``confirm`` it,
 ``correct`` it, ``retract`` it, or make an ``exception`` to it for the
-current task. Feedback reaches memory two ways:
+current task. A fifth, ``separate``, is about a learning that the
+maintenance pass merged into another one: the two mean different things,
+and the merge is undone. The other verdicts on a merged learning are about
+the one it is served as. Feedback reaches memory two ways:
 
 - ``revise_learning`` on the memory server, which the agent calls when a
   person disputes a learning the session received. The server checks the
@@ -38,7 +41,9 @@ import hashlib
 from dataclasses import dataclass, field
 from datetime import date
 
-VERDICTS = ("confirm", "correct", "retract", "exception")
+VERDICTS = ("confirm", "correct", "retract", "exception", "separate")
+# serving.SERVED: a learning in any of these can be confirmed or changed.
+CURRENT = ("candidate", "trusted", "stale")
 REASONS = ("outdated", "mistaken")
 PERSON_ORIGINS = ("user_stated", "user_confirmed")
 MIN_WORDS = 3
@@ -214,6 +219,11 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
         if learning is None:
             dropped.append({"position": position, "reason": "target_not_received"})
             continue
+        if verdict == "separate" and not learning.get("survivor"):
+            dropped.append({"position": position, "reason": "not_merged"})
+            continue
+        if verdict != "separate":
+            learning = learning.get("survivor") or learning
         if message is None or message.role != "user":
             dropped.append({"position": position, "reason": "not_the_users_words"})
             continue
@@ -265,7 +275,8 @@ ORDER BY f.created_at
 """
 
 CONFIRM = """
-MATCH (f:Feedback {id: $id})-[:ABOUT]->(l:Learning)
+MATCH (f:Feedback {id: $id})-[:ABOUT]->(:Learning)-[:MERGED_INTO*0..20]->(l:Learning)
+WHERE NOT EXISTS { (l)-[:MERGED_INTO]->(:Learning) }
 OPTIONAL MATCH (f)-[:FROM_EVENT]->(e:SessionEvent)
 FOREACH (_ IN CASE WHEN e IS NULL THEN [] ELSE [1] END |
   MERGE (l)-[x:EVIDENCED_BY]->(e)
@@ -279,19 +290,23 @@ WITH f, l, e,
                       WHERE r.session_id = f.session_id AND r.timestamp <= e.timestamp }
      AS repeat
 SET l.origin = 'user_confirmed', l.confirmed_at = datetime(), l.confirmed_by = f.user_id,
+    l.status = CASE WHEN l.status = 'stale' THEN coalesce(l.status_before_stale, 'candidate')
+                    ELSE l.status END,
     f.repeat = repeat,
     l.repeats = coalesce(l.repeats, 0) + CASE WHEN repeat THEN 1 ELSE 0 END
 """
 
 RETRACT = """
-MATCH (f:Feedback {id: $id})-[:ABOUT]->(l:Learning)
+MATCH (f:Feedback {id: $id})-[:ABOUT]->(:Learning)-[:MERGED_INTO*0..20]->(l:Learning)
+WHERE NOT EXISTS { (l)-[:MERGED_INTO]->(:Learning) }
 SET l.status = 'retracted', l.retracted_at = datetime(), f.reason = $reason
 """
 
 # The new version takes the old one's labels; the person's words, and the
 # form's answer when there was one, are its evidence.
 NEW_VERSION = """
-MATCH (f:Feedback {id: $id})-[:ABOUT]->(old:Learning)
+MATCH (f:Feedback {id: $id})-[:ABOUT]->(:Learning)-[:MERGED_INTO*0..20]->(old:Learning)
+WHERE NOT EXISTS { (old)-[:MERGED_INTO]->(:Learning) }
 MATCH (r:ExtractionRun {id: $run_id})
 MERGE (u:User {user_id: f.user_id})
 CREATE (l:Learning)
@@ -343,11 +358,28 @@ SET f.status = 'applied', f.applied_at = datetime(), f.run_id = $run_id
 """
 
 
+# What a piece of feedback is about by now. A learning merged since the
+# person spoke stands for the one it was merged into.
+CURRENT_TARGETS = """
+MATCH (f:Feedback)-[:ABOUT]->(t:Learning)-[:MERGED_INTO*0..20]->(l:Learning)
+WHERE f.id IN $ids AND NOT EXISTS { (l)-[:MERGED_INTO]->(:Learning) }
+RETURN f.id AS feedback, t.id AS about, t.status AS about_status,
+       l {.id, .kind, .scope, .project_id, .user_id, .status, .display_id} AS l
+"""
+
+MARK_EXCEPTION = """
+MATCH (f:Feedback {id: $id})
+SET f.requested = f.verdict, f.verdict = 'exception', f.status = 'exception',
+    f.run_id = $run_id
+"""
+
+
 @dataclass
 class Applied:
     confirmed: int = 0
     corrected: int = 0
     retracted: int = 0
+    separated: int = 0
     versions: list[str] = field(default_factory=list)
 
 
@@ -381,16 +413,38 @@ def apply(tx, rows: list[dict], run_id: str, next_display_ids, embeddings: dict)
     the embedding of its corrected statement, computed before the
     transaction. A correction of a learning that is no longer current
     (another change got there first) is kept on record and applies
-    nothing.
+    nothing. When the learning was merged into another person's statement
+    in the meantime, a change becomes an exception, because nobody can be
+    asked after the turn.
     """
     applied = Applied()
+    now = {row["feedback"]: row for row in
+           tx.run(CURRENT_TARGETS, ids=[r["f"]["id"] for r in rows]).data()} if rows else {}
+    kept = []
+    for row in rows:
+        f, about = row["f"], now.get(row["f"]["id"])
+        if about:
+            row = {**row, "l": about["l"], "merged": about["about_status"] == "merged"}
+            if row["merged"] and f["verdict"] in ("correct", "retract") and policy(
+                    target(lambda q, **p: tx.run(q, **p).data(), about["l"]["id"]),
+                    f["user_id"]) == "ask":
+                tx.run(MARK_EXCEPTION, id=f["id"], run_id=run_id).consume()
+                continue
+        kept.append(row)
+    rows = kept
     corrections = [r for r in rows if r["f"]["verdict"] == "correct"
-                   and r["l"]["status"] == "candidate" and r["f"].get("statement")]
+                   and r["l"]["status"] in CURRENT and r["f"].get("statement")]
     numbers = iter(next_display_ids(len(corrections))) if corrections else iter(())
     for row in rows:
         f, verdict = row["f"], row["f"]["verdict"]
-        current = row["l"]["status"] == "candidate"
-        if verdict == "confirm" and current:
+        current = row["l"]["status"] in CURRENT
+        if verdict == "separate":
+            if row.get("merged"):
+                import maintenance
+
+                about = now[f["id"]]["about"]
+                applied.separated += maintenance.undo_merge(tx, about, f["user_id"], f["id"])
+        elif verdict == "confirm" and current:
             tx.run(CONFIRM, id=f["id"], run_id=run_id).consume()
             applied.confirmed += 1
         elif verdict == "retract" and current:
@@ -434,8 +488,8 @@ ORDER BY e.timestamp DESC LIMIT 1
 """
 
 RECEIVED_IN = """
-MATCH (l:Learning {id: $id})-[:INJECTED_AT]->(e:SessionEvent)
-WHERE e.session_id = $session_id
+MATCH (l:Learning)-[:INJECTED_AT]->(e:SessionEvent)
+WHERE l.id IN $ids AND e.session_id = $session_id
 RETURN count(e) > 0 AS received
 """
 
@@ -512,6 +566,10 @@ def _done(learning: dict, item: Item) -> str:
         return f"Confirmation of {name} recorded."
     if item.verdict == "retract":
         return f"Retraction of {name} recorded. Do not apply it."
+    if item.verdict == "separate":
+        return (f"Recorded: {name} means something else than the learning it was merged "
+                f"into. The memory layer serves {name} again after this turn: "
+                f"“{learning.get('statement')}”")
     if item.verdict == "exception":
         return f"Exception to {name} recorded for this task only; {name} stays as it is."
     since = f" from {item.valid_from}" if item.valid_from else ""
@@ -549,7 +607,17 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
         return Outcome(f"No learning {ref} in project {project}. Nothing changed.")
     learning = target(run, found["id"])
     name = f"#{learning.get('display_id')}"
-    if learning["status"] != "candidate":
+    ids = [learning["id"]]
+    if learning["status"] == "merged":
+        into = run(serving.SURVIVORS, ids=ids)
+        ids += [row["survivor"] for row in into]
+        if verdict != "separate" and into:
+            learning = target(run, into[0]["survivor"])
+            name = f"#{learning.get('display_id')}"
+    elif verdict == "separate":
+        return Outcome(f"{name} was not merged into another learning. Pass the id of the "
+                       "merged one. Nothing changed.")
+    if verdict != "separate" and learning["status"] not in CURRENT:
         return Outcome(f"{name} is {learning['status']} and no longer served. Nothing changed.")
     needle = (ref or "").strip()
     calls = run(CALLING_EVENT, user=user, tool_use_id=tool_use_id, needle=needle)
@@ -560,7 +628,7 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
     own = learning["scope"] == "user"
     if own and learning.get("user_id") != user:
         return Outcome(f"{name} is another person's preference. Nothing changed.")
-    if not own and not run(RECEIVED_IN, id=learning["id"], session_id=session_id)[0]["received"]:
+    if not own and not run(RECEIVED_IN, ids=ids, session_id=session_id)[0]["received"]:
         return Outcome(f"{name} was not delivered to this session. Only a learning the "
                        "session received can be revised here. Nothing changed.")
     prompts = run(LATEST_PROMPT, session_id=session_id)
