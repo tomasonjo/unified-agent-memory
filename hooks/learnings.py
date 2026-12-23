@@ -1085,24 +1085,29 @@ MERGE (l)-[x:EVIDENCED_BY]->(e)
 ON CREATE SET x.role = ev.role, x.ref = ev.ref, x.run_id = $run_id
 """
 
-# After evidence is added to a stored learning: the newest evidence dates
-# it, and the origin is derived again from every role. A statement a person
-# confirmed as worded stays confirmed.
+# After evidence is added to a stored learning: the newest finding of its
+# own dates it, and the origin is derived again from every role. A session
+# that repeated what it had received does not make the learning newer. A
+# statement a person confirmed as worded stays confirmed.
 REDERIVE = """
 MATCH (l:Learning) WHERE l.id IN $ids
 MATCH (l)-[x:EVIDENCED_BY]->(e:SessionEvent)
-WITH l, collect(x.role) AS roles, max(e.timestamp) AS newest
-SET l.observed_at = newest,
+WITH l, x, e, __INDEPENDENT__ AS own
+WITH l, collect(x.role) AS roles, max(CASE WHEN own THEN e.timestamp END) AS newest
+SET l.observed_at = coalesce(newest, l.observed_at),
     l.origin = CASE WHEN l.origin = 'user_confirmed' THEN l.origin
                     WHEN 'user' IN roles THEN 'user_stated'
                     ELSE 'agent_reported' END
-"""
+""".replace("__INDEPENDENT__", serving.INDEPENDENT)
 
-# A person who states a stale learning again says that it still holds.
+# A person who states a stale learning again says that it still holds, and
+# so does a session that finds it again without having received it.
 HOLDS_AGAIN = """
 MATCH (l:Learning) WHERE l.id IN $ids AND l.status = 'stale'
+  AND EXISTS { MATCH (l)-[x:EVIDENCED_BY {run_id: $run_id}]->(e:SessionEvent)
+               WHERE x.role = 'user' OR __INDEPENDENT__ }
 SET l.status = coalesce(l.status_before_stale, 'candidate')
-"""
+""".replace("__INDEPENDENT__", serving.INDEPENDENT)
 
 LINK_TASKS = """
 UNWIND $tasks AS task
@@ -1246,9 +1251,7 @@ def write(tx, decisions: list[Decision], run_id: str, session_id: str, key: str,
         tx.run(ADD_EVIDENCE, evidence=evidence, run_id=run_id).consume()
     if restated:
         tx.run(REDERIVE, ids=sorted(set(restated))).consume()
-        tx.run(HOLDS_AGAIN, ids=sorted({
-            d.target["id"] for d in live
-            if d.action == "restate" and d.proposal.origin in PERSON_ORIGINS})).consume()
+        tx.run(HOLDS_AGAIN, ids=sorted(set(restated)), run_id=run_id).consume()
         written.restated = len(restated)
 
     task_links = [

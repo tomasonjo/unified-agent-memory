@@ -69,6 +69,7 @@ TASK_INJECT_THRESHOLD = 0.8
 TASK_CANDIDATES = 3
 
 ROW_CHARS = 400
+STATEMENT_MIN = 200
 STALE_REASON_CHARS = 140
 EVIDENCE_CHARS = 300
 TURN_MESSAGE_CHARS = 1500
@@ -226,6 +227,44 @@ def overlaps(row: dict, period: tuple[date, date] | None) -> bool:
     return (start is None or start <= last) and (until is None or until > first)
 
 
+# --- independent evidence -------------------------------------------------------
+
+# Whether the event ``e`` behind the learning ``l`` is a finding of its own.
+# A session that had received the learning before, or one merged into it,
+# may only repeat what it was given: a scheduled run can state its own
+# delivery every week. The evidence stays on record and counts apart.
+INDEPENDENT = """NOT EXISTS {
+      MATCH (received:Learning)-[:MERGED_INTO*0..20]->(l)
+      MATCH (received)-[:INJECTED_AT]->(given:SessionEvent)
+      WHERE given.session_id = e.session_id AND given.timestamp < e.timestamp }"""
+
+# ``people`` and ``sessions`` with findings of their own, how many sessions
+# only repeated the learning, and when it was last found independently.
+_SUPPORT = f"""
+CALL (l) {{
+  OPTIONAL MATCH (l)-[:EVIDENCED_BY]->(e:SessionEvent)
+  OPTIONAL MATCH (s:Session {{session_id: e.session_id}})
+  WITH DISTINCT l, e, coalesce(s.user_id, e.user_id) AS person
+  WITH e, person, e IS NOT NULL AND {INDEPENDENT} AS own
+  RETURN count(DISTINCT CASE WHEN own THEN e.session_id END) AS sessions,
+         count(DISTINCT CASE WHEN own THEN person END) AS people,
+         count(DISTINCT CASE WHEN NOT own THEN e.session_id END) AS repeated,
+         max(CASE WHEN own THEN e.timestamp END) AS found_at
+}}"""
+
+SUPPORT = ("MATCH (l:Learning) WHERE l.id IN $ids" + _SUPPORT
+           + "\nRETURN l.id AS id, people, sessions, repeated, found_at")
+
+
+def support(run, ids: list[str]) -> dict[str, dict]:
+    """Who stands behind each learning, by stored id: ``people`` and
+    ``sessions`` that found it on their own, ``repeated`` sessions that
+    stated it after they had received it, and ``found_at``, its newest
+    independent evidence. Whatever weighs evidence, a merge, a served row,
+    or the choice of learnings for a task's instructions, uses this count."""
+    return {row["id"]: row for row in run(SUPPORT, ids=list(ids))} if ids else {}
+
+
 # --- rows ---------------------------------------------------------------------
 
 # Whether the conflict ``r`` between ``l`` and ``o`` still waits for an
@@ -240,25 +279,22 @@ OPEN_CONFLICT = """((l.status IN $served AND o.status IN $served)
 # Everything a row shows about one learning ``l``. A project learning does
 # not name a person's own preference that conflicts with it, because its
 # row goes to everyone.
-ROW = f"""
-CALL (l) {{
-  OPTIONAL MATCH (l)-[:EVIDENCED_BY]->(e:SessionEvent)
-  OPTIONAL MATCH (s:Session {{session_id: e.session_id}})
-  RETURN count(DISTINCT e.session_id) AS sessions,
-         count(DISTINCT coalesce(s.user_id, e.user_id)) AS people
-}}
+ROW = _SUPPORT + f"""
 RETURN l {{.id, .display_id, .kind, .scope, .status, .origin, .statement,
           .confirmed_at, .valid_from, .valid_until, .created_at, .repeats,
-          .stale_reason, .user_id, .project_id}} AS l,
-       sessions, people,
+          .stale_reason, .stale_at, .user_id, .project_id}} AS l,
+       sessions, people, repeated,
+       CASE WHEN l.kind = 'fact' THEN
+         [(m:Learning)-[:MERGED_INTO*1..20]->(l) WHERE m.kind <> 'fact' | m.statement][0]
+       END AS instruction,
        [(l)-[:FOR_TASK]->(t:TaskPattern) | t.name][0] AS task,
        [(l)-[r:SUPERSEDES]->(o:Learning) |
           {{display_id: o.display_id, reason: r.reason,
            valid_until: o.valid_until}}] AS replaces,
-       [(l)-[r:CONFLICTS_WITH]-(o:Learning) 
+       [(l)-[r:CONFLICTS_WITH]-(o:Learning)
           WHERE (o.scope = l.scope OR l.scope = 'user') AND {OPEN_CONFLICT} |
           {{id: o.id, display_id: o.display_id, reason: r.reason,
-           origin: o.origin}}] AS conflicts
+           since: r.recorded_at, origin: o.origin}}] AS conflicts
 """
 
 ROWS_BY_ID = "MATCH (l:Learning) WHERE l.id IN $ids\n" + ROW
@@ -280,7 +316,10 @@ def weight(people: int, sessions: int) -> str:
 
 def render_row(row: dict, via: str | None = None) -> str:
     """One learning as a row; ``via`` names the task pattern the task leg
-    came through."""
+    came through. A stale learning or one in an open conflict is never
+    served as a bare statement: its row says what changed and since when,
+    because an outdated statement that looks current does more harm than
+    none."""
     l = row["l"]
     confirmed = _day(l.get("confirmed_at"))
     parts = [
@@ -289,6 +328,9 @@ def render_row(row: dict, via: str | None = None) -> str:
         f"confirmed {confirmed}" if confirmed else "unconfirmed",
         weight(row.get("people") or 0, row.get("sessions") or 0),
     ]
+    if row.get("repeated"):
+        parts.append(f"repeated in {row['repeated']} session"
+                     f"{'s' if row['repeated'] != 1 else ''} that had received it")
     if l.get("repeats"):
         parts.append(f"{l['repeats']} repeat{'s' if l['repeats'] != 1 else ''}")
     if l.get("status") == "archived" or l.get("valid_from") or l.get("valid_until"):
@@ -298,14 +340,23 @@ def render_row(row: dict, via: str | None = None) -> str:
         until = _day(old.get("valid_until"))
         parts.append(f"replaces #{old['display_id']} ({old.get('reason') or 'outdated'}"
                      + (f", until {until})" if until else ")"))
-    if l.get("status") == "stale" and l.get("stale_reason"):
-        parts.append("stale: " + episodes.clip(l["stale_reason"], STALE_REASON_CHARS))
+    if l.get("status") == "stale":
+        parts.append(f"stale since {_day(l.get('stale_at')) or 'an unrecorded day'}: "
+                     + episodes.clip(l.get("stale_reason") or "no reason recorded",
+                                     STALE_REASON_CHARS))
     for other in row.get("conflicts") or []:
-        parts.append(f"conflicts with #{other['display_id']}")
+        parts.append(f"conflicts with #{other['display_id']} "
+                     f"since {_day(other.get('since')) or 'an unrecorded day'}: "
+                     + episodes.clip(other.get("reason") or "they cannot both hold",
+                                     STALE_REASON_CHARS))
     if via:
         parts.append(f"via {via}")
-    parts.append(l.get("statement") or "")
-    return episodes.clip(" · ".join(parts), ROW_CHARS)
+    head = " · ".join(parts)
+    text = l.get("statement") or ""
+    if row.get("instruction"):
+        text += f" Also stated as: {row['instruction']}"
+    # The labels stay whole, and a long statement gives way to them.
+    return head + " · " + episodes.clip(text, max(STATEMENT_MIN, ROW_CHARS - len(head) - 3))
 
 
 def open_questions(rows: list[dict]) -> list[str]:
@@ -601,7 +652,7 @@ MATCH (l:Learning {id: $id})
 OPTIONAL MATCH (l)-[:PRODUCED_BY]->(run:ExtractionRun)
 RETURN l {.reasoning, .created_at, .stale_reason, .stale_at, .trusted_at} AS l, run.id AS run,
   [(l)-[r:MERGED_INTO]->(o) | {display_id: o.display_id, at: r.recorded_at}][0] AS merged_into,
-  [(o)-[:MERGED_INTO]->(l) | o.display_id] AS merged,
+  [(o)-[:MERGED_INTO]->(l) | {display_id: o.display_id, statement: o.statement}] AS merged,
   [(l)-[r:SUPERSEDES]->(o) | {display_id: o.display_id, reason: r.reason,
       at: r.recorded_at, by: r.by}] AS replaces,
   [(n)-[r:SUPERSEDES]->(l) | {display_id: n.display_id, reason: r.reason,
@@ -684,7 +735,8 @@ def render_expand(run, learning_id: str) -> str:
         events.append(f"conflicts with #{other['display_id']} ({other['status']}): "
                       + episodes.clip(other.get("reason") or "", 160))
     if history.get("merged"):
-        events.append("merged with " + ", ".join(f"#{m}" for m in sorted(history["merged"])))
+        events += [f"took in #{m['display_id']}: {episodes.clip(m['statement'] or '', 200)}"
+                   for m in sorted(history["merged"], key=lambda m: m["display_id"])]
     if history.get("merged_into"):
         into = history["merged_into"]
         events.append(f"merged into #{into['display_id']} {episodes.age(into.get('at'))}, "
