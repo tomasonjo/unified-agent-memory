@@ -542,7 +542,8 @@ def render_run(rows: list[dict], user: str) -> str:
 ANSWERING = (
     "When the person answers one, in any words and in any message of this session, call "
     "answer_question with the words they used, once for each question they answer, before you "
-    "go on. Never answer one yourself, from a file, or from the data."
+    "go on. Do that too when they put one off (outcome later) or name who should decide "
+    "(outcome ask_someone_else). Never answer one yourself, from a file, or from the data."
 )
 
 
