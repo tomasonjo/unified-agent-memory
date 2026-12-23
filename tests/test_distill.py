@@ -374,10 +374,13 @@ def test_a_run_that_repeats_what_it_received_is_no_second_witness(brief, merged)
 
 @graph_test
 def test_a_persons_words_count_unless_the_session_had_received_them(brief):
-    capture("s-m", "UserPromptSubmit", prompt="What do we know about payers?")
+    given = capture("s-m", "UserPromptSubmit", prompt="What do we know about payers?")
+    said = capture("s-m", "UserPromptSubmit", prompt="Right, the payer decides.")
     learned(brief, "l12", session="s-m")
-    brief.session.run("MATCH (l:Learning {display_id: 'l12'}), (e:SessionEvent {session_id: 's-m'}) "
-                      "CREATE (l)-[:INJECTED_AT]->(e)").consume()
+    brief.session.run("MATCH (l:Learning {display_id: 'l12'})-[r:EVIDENCED_BY]->() DELETE r").consume()
+    brief.session.run("MATCH (l:Learning {display_id: 'l12'}), (g:SessionEvent {event_id: $g}), "
+                      "(s:SessionEvent {event_id: $s}) CREATE (l)-[:INJECTED_AT]->(g), "
+                      "(l)-[:EVIDENCED_BY {role: 'user'}]->(s)", g=given, s=said).consume()
     learned(brief, "l13", "A plan names its payer.", session="s-run")
     brief.session.run("MATCH (l:Learning) WHERE l.display_id IN ['l12', 'l13'] "
                       "MERGE (t:TaskPattern {id: 't'}) MERGE (l)-[:FOR_TASK]->(t)").consume()

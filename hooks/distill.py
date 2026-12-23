@@ -115,39 +115,39 @@ WHERE m.scope = 'project' AND m.project_id = $project
 RETURN DISTINCT m.id AS id
 """
 
-# ``echo`` marks evidence from a session that had received the learning: a
-# run that repeats what it was given is not a second witness.
 CANDIDATES = """
 MATCH (l:Learning)
 WHERE l.id IN $ids AND l.status = 'trusted'
   AND NOT EXISTS { MATCH (l)-[:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served }
-OPTIONAL MATCH (l)-[x:EVIDENCED_BY]->(e:SessionEvent)
-OPTIONAL MATCH (s:Session {session_id: e.session_id})
-WITH l, x, e, s,
-     EXISTS { MATCH (r:Learning)-[:INJECTED_AT]->(d:SessionEvent)
-              WHERE (r.id IN [l.id, x.merged_from]
-                     OR EXISTS { MATCH (r)-[:MERGED_INTO]->(l) })
-                AND d.session_id = e.session_id AND d.timestamp <= e.timestamp } AS echo
-RETURN l {.id, .display_id, .statement, .kind, .origin, .created_at} AS l,
-       collect({person: coalesce(s.user_id, e.user_id), role: x.role, echo: echo}) AS evidence
+RETURN l {.id, .display_id, .statement, .kind, .origin, .created_at} AS l
 ORDER BY l.created_at, l.id
 """
 
+# A session that had received the learning, or one merged into it, may only
+# repeat what it was given, so its evidence is no finding of its own.
+SUPPORT = """
+MATCH (l:Learning) WHERE l.id IN $ids
+OPTIONAL MATCH (l)-[:EVIDENCED_BY]->(e:SessionEvent)
+OPTIONAL MATCH (s:Session {session_id: e.session_id})
+WITH DISTINCT l, e, coalesce(s.user_id, e.user_id) AS person
+WITH l, e, person, e IS NOT NULL AND NOT EXISTS {
+      MATCH (received:Learning)-[:MERGED_INTO*0..20]->(l)
+      MATCH (received)-[:INJECTED_AT]->(given:SessionEvent)
+      WHERE given.session_id = e.session_id AND given.timestamp < e.timestamp } AS own
+RETURN l.id AS id, count(DISTINCT CASE WHEN own THEN person END) AS people
+"""
 
-def people(evidence: list[dict]) -> set[str]:
-    """The people whose sessions support a learning on their own. All the
-    sessions of one person's schedule are that person's, and a session that
-    had received the learning before it said so supports nothing."""
-    return {e["person"] for e in evidence if e["person"] and not e["echo"]}
+
+def support(run, ids: list[str]) -> dict[str, dict]:
+    """How many people found each learning on their own. The maintenance
+    pass brings the same function as ``serving.support``; use that one."""
+    return {row["id"]: row for row in run(SUPPORT, ids=list(ids))} if ids else {}
 
 
-def supported(origin: str, evidence: list[dict]) -> bool:
-    """A person stated it, or the sessions of two people support it. The one
-    rule of this module that the maintenance pass shares."""
-    backed = people(evidence)
-    if origin == "user_confirmed":  # an answer about the learning itself
-        return True
-    return len(backed) >= (1 if origin == "user_stated" else 2)
+def supported(origin: str, people: int) -> bool:
+    """A person stated it, or two people's sessions found it. An answer about
+    the learning itself (``user_confirmed``) needs no further evidence."""
+    return origin == "user_confirmed" or people >= (1 if origin == "user_stated" else 2)
 
 
 def qualifying(run, project: str, task_key: str) -> list[dict]:
@@ -158,9 +158,10 @@ def qualifying(run, project: str, task_key: str) -> list[dict]:
     if not ids:
         return []
     rows = run(CANDIDATES, ids=sorted(ids), served=serving.SERVED)
+    backing = support(run, [row["l"]["id"] for row in rows])
     out = []
     for row in rows:
-        if supported(row["l"]["origin"], row["evidence"]):
+        if supported(row["l"]["origin"], backing[row["l"]["id"]]["people"]):
             out.append({**row["l"],
                         "person": row["l"]["origin"] in learnings.PERSON_ORIGINS})
     return out
