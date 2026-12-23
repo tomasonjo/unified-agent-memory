@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.10,<3.15"
 # dependencies = ["neo4j>=5.26.0", "litellm>=1.0", "fastembed>=0.4"]
 # ///
 """Recall: push memory into a session, and record what it received.

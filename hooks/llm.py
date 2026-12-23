@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.10,<3.15"
 # dependencies = ["litellm>=1.0", "tenacity>=8.0", "fastembed>=0.4"]
 # ///
 """LLM access for Unified Agent Memory's background agents.
