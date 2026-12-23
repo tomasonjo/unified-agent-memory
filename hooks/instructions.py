@@ -193,12 +193,15 @@ class Edit:
     text: str = ""
     sources: list[str] = field(default_factory=list)
     why: str = ""
+    check: str = ""  # what a run verifies before it finishes (``compose``)
 
 
 @dataclass
 class Edited:
     text: str
-    changes: list[dict]  # op, line, place, was, now, kind, sources, why
+    # op, line, place, was, now, kind, sources, why, and for a change that
+    # has them: check, and unchecked, the checks that went with the old line
+    changes: list[dict]
 
 
 def _ending(text: str) -> str:
@@ -441,6 +444,94 @@ def compare(before: str, after: str) -> list[dict]:
             shown("add", at, f"after {at.label}" if at else "at the start", None, b[n][1],
                   new[n].kind)
     return changes
+
+
+# Checks a run makes on its finished work stand together at the end, where
+# it reads them last. A rule keeps its place among the steps.
+CHECKS_HEADING = "Before you finish"
+CHECKS_INTRO = "Go through these lines and correct the work where one does not hold."
+MAX_CHECKS = 5
+
+
+def check_lines(text: str) -> list[Line]:
+    """The bullets under "Before you finish"."""
+    out, inside = [], False
+    for line in parse(text)[0]:
+        if line.kind == "heading":
+            inside = line.text.strip("# ").lower() == CHECKS_HEADING.lower()
+        elif inside and line.kind == "bullet":
+            out.append(line)
+    return out
+
+
+def compose(text: str, edits: list[Edit]) -> Edited:
+    """``apply``, and the checks that belong to the edits.
+
+    A check goes under "Before you finish" with its edit's sources, while
+    there is room for it. A check that rests only on the learnings of a line
+    that is replaced or removed goes with that line.
+    """
+    lines = {line.number: line for line in parse(text)[0]}
+    held = check_lines(text)
+    touched = {edit.line for edit in edits if edit.op != "add"}
+    unchecked: dict[int, list[str]] = {}
+    follow = []
+    for index, edit in enumerate(edits):
+        line = lines.get(edit.line)
+        if edit.op == "add" or line is None or line in held:
+            continue
+        rests = set(citations(line.raw))
+        for at in held:
+            if at.number not in touched and citations(at.raw) and set(citations(at.raw)) <= rests:
+                touched.add(at.number)
+                follow.append(Edit("remove", at.number))
+                unchecked.setdefault(index, []).append(_marker(at.text)[1])
+    edited = apply(text, [*edits, *follow])
+    changes = edited.changes[:len(edits)]
+    room = MAX_CHECKS - len(check_lines(edited.text))
+    added = []
+    for index, (edit, change) in enumerate(zip(edits, changes)):
+        if index in unchecked:
+            change["unchecked"] = unchecked[index]
+        if edit.check and edit.op != "remove" and len(added) < room:
+            change["check"] = f"{body(edit.check)[1]} {cite(edit.sources)}".rstrip()
+            added.append(change["check"])
+    return Edited(_with_checks(edited.text, added), changes)
+
+
+def _with_checks(text: str, added: list[str]) -> str:
+    lines, tail = parse(text)
+    held = {line.number for line in check_lines(text)}
+    if not added and held:
+        return text
+    eol = _ending(text)
+    longest = max((len(row.rstrip("\r\n")) for row in rows_of(text)), default=0)
+    width = None if longest > 100 else max(WRAP_WIDTH, longest)
+    head = next((n for n, line in enumerate(lines) if line.kind == "heading"
+                 and line.text.strip("# ").lower() == CHECKS_HEADING.lower()), None)
+    if not added:
+        if head is None:
+            return text
+        # Its last check is gone, and with it the heading and its sentence.
+        end = head + 1 + (len(lines) > head + 1 and flat(lines[head + 1].text) == CHECKS_INTRO)
+        lines[head:end] = []
+        return join(lines, tail if lines else [])
+    new = [Line("bullet", _rows(said, "- ", "  ", width, eol)) for said in added]
+    if head is None:
+        new[0].before = [eol]
+        new = [Line("heading", [f"## {CHECKS_HEADING}{eol}"], [eol]),
+               Line("text", _rows(CHECKS_INTRO, "", "", width, eol), [eol]), *new]
+        at = len(lines)
+    else:
+        at = head + 1
+        while at < len(lines) and lines[at].kind != "heading":
+            at += 1
+        new[0].before = [] if lines[at - 1].kind == "bullet" else [eol]
+    if at and not lines[at - 1].raw.endswith("\n"):
+        lines[at - 1].rows[-1] += eol
+    lines[at:at] = new
+    result = join(lines, tail)
+    return result if text.endswith("\n") else result.rstrip("\r\n")
 
 
 def names_a_step(text: str) -> bool:

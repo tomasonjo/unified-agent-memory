@@ -73,6 +73,7 @@ LEASE_SECONDS = 900
 # the next pass offers the rest.
 MAX_OFFERED = 15
 MAX_CHANGES = 4
+MAX_CHECK_CHARS = 200
 MAX_TURNED_DOWN = 8  # the newest ones the model is told about
 
 
@@ -124,7 +125,8 @@ OPTIONAL MATCH (l)-[x:EVIDENCED_BY]->(e:SessionEvent)
 OPTIONAL MATCH (s:Session {session_id: e.session_id})
 WITH l, x, e, s,
      EXISTS { MATCH (r:Learning)-[:INJECTED_AT]->(d:SessionEvent)
-              WHERE r.id IN [l.id, x.merged_from]
+              WHERE (r.id IN [l.id, x.merged_from]
+                     OR EXISTS { MATCH (r)-[:MERGED_INTO]->(l) })
                 AND d.session_id = e.session_id AND d.timestamp <= e.timestamp } AS echo
 RETURN l {.id, .display_id, .statement, .kind, .origin, .created_at} AS l,
        collect({person: coalesce(s.user_id, e.user_id), role: x.role, echo: echo}) AS evidence
@@ -134,9 +136,18 @@ ORDER BY l.created_at, l.id
 
 def people(evidence: list[dict]) -> set[str]:
     """The people whose sessions support a learning on their own. All the
-    sessions of one person's schedule are that person's."""
-    return {e["person"] for e in evidence
-            if e["person"] and (e["role"] == "user" or not e["echo"])}
+    sessions of one person's schedule are that person's, and a session that
+    had received the learning before it said so supports nothing."""
+    return {e["person"] for e in evidence if e["person"] and not e["echo"]}
+
+
+def supported(origin: str, evidence: list[dict]) -> bool:
+    """A person stated it, or the sessions of two people support it. The one
+    rule of this module that the maintenance pass shares."""
+    backed = people(evidence)
+    if origin == "user_confirmed":  # an answer about the learning itself
+        return True
+    return len(backed) >= (1 if origin == "user_stated" else 2)
 
 
 def qualifying(run, project: str, task_key: str) -> list[dict]:
@@ -149,10 +160,9 @@ def qualifying(run, project: str, task_key: str) -> list[dict]:
     rows = run(CANDIDATES, ids=sorted(ids), served=serving.SERVED)
     out = []
     for row in rows:
-        backed = people(row["evidence"])
-        stated = row["l"]["origin"] in learnings.PERSON_ORIGINS
-        if stated or len(backed) >= 2:
-            out.append({**row["l"], "people": len(backed), "person": stated})
+        if supported(row["l"]["origin"], row["evidence"]):
+            out.append({**row["l"],
+                        "person": row["l"]["origin"] in learnings.PERSON_ORIGINS})
     return out
 
 
@@ -291,6 +301,13 @@ Then write the edits. Make the smallest change that carries the learning.
   down. Only learnings that say the same share an edit, with all of them as
   sources.
 
+A run can break a rule without noticing, for example when it writes a line
+that the rule forbids. For such a rule, add "check": one short sentence that
+is true of finished work that follows it, which the run can verify by reading
+what it wrote ("No customer in a dispute is on the outreach list."). It asks
+for nothing that the text does not. Code puts it under "Before you finish" at
+the end. Give none when the text says all there is to look at.
+
 Every learning you get, and every citation listed as no longer holding,
 appears either in the sources of an edit or in "left_out", and never in
 both.
@@ -304,7 +321,7 @@ than work on this task, leave it out and say so.
 
 Return JSON only:
 {"changes": [{"op": "add", "after": 4, "text": "...", "sources": ["l12"],
-              "why": "one sentence"},
+              "why": "one sentence", "check": "optional, one sentence"},
              {"op": "replace", "line": 6, "text": "...", "sources": ["l15"],
               "why": "one sentence"},
              {"op": "remove", "line": 9, "sources": ["l3"],
@@ -418,7 +435,7 @@ def check_answer(raw: dict, found: Plan) -> Checked:
     taken = {s for e in now for s in e.sources}
     moved = {s for e in now if e.op != "add" for s in text_of.citations(lines[e.line].raw)}
     waiting = [n for n in [*broken, *offered] if n not in taken | moved | set(kept)]
-    edited = text_of.apply(before, sorted(now, key=lambda e: e.line))
+    edited = text_of.compose(before, sorted(now, key=lambda e: e.line))
     text_of.check(edited.text, before)
     return Checked(edited, [{"id": name, "reason": reason} for name, reason in kept.items()],
                    waiting)
@@ -485,7 +502,27 @@ def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
         if not names:
             raise Rejected("no_source", "the new text rests on no learning that holds")
     mark = {"step": "1. ", "bullet": "- "}.get(kind, "")
-    return Edit(op, number, mark + text, names, why)
+    return Edit(op, number, mark + text, names, why, _check_of(item, [*basis, text]))
+
+
+def _check_of(item: dict, basis: list[str]) -> str:
+    """The check that goes with a change, held to the same rules."""
+    if not isinstance(item.get("check") or "", str):
+        raise Rejected("format", "check must be a text")
+    if not (item.get("check") or "").strip():
+        return ""
+    said = text_of.body(item["check"])[1]
+    if len(said) > MAX_CHECK_CHARS:
+        raise Rejected("check_too_long", f"a check has at most {MAX_CHECK_CHARS} characters")
+    if learnings.credential(said):
+        raise Rejected("credential", "the check holds a credential")
+    if text_of.names_a_step(said):
+        raise Rejected("step_number", "the check refers to a step by number")
+    extra = text_of.unsupported(said, basis)
+    if extra:
+        raise Rejected("invented", "its check mentions " + ", ".join(extra[:5])
+                       + ", which its sources do not")
+    return said
 
 
 # --- the job ----------------------------------------------------------------------------

@@ -221,6 +221,32 @@ def test_only_four_changes_go_into_a_draft_and_the_rest_wait():
     assert "thing 23" not in checked.edited.text
 
 
+CHECK = {**ADD, "check": "The outreach list starts with the company that pays."}
+
+
+@pytest.mark.parametrize("code,check", [
+    ("check_too_long", "The company that pays comes first. " * 8),
+    ("invented", "Dana Whitlock approved the company that pays."),
+    ("invented", "The company that pays has 14 days."),
+    ("step_number", "Step 2 starts with the company that pays."),
+    ("several_lines", "- one\n- two"), ("format", ["x"]),
+])
+def test_a_check_keeps_to_the_rules_of_its_change(code, check):
+    with pytest.raises(Rejected) as caught:
+        distill.check_answer(answer({**ADD, "check": check}), planned(L12))
+    assert caught.value.code == code
+
+
+def test_a_check_goes_under_one_heading_with_its_sources():
+    checked = distill.check_answer(answer(CHECK), planned(L12))
+    assert checked.edited.text.endswith(
+        "\n\n## Before you finish\n\nGo through these lines and correct the work where one does "
+        "not hold.\n\n- The outreach list starts with the company that pays. [l12]\n")
+    assert tasks.change_lines(checked.edited.changes) == [
+        "1. Add in step 2: “Start with the company that pays. [l12]” Before the run finishes, "
+        "it checks: “The outreach list starts with the company that pays. [l12]”"]
+
+
 def turned_down(found: distill.Plan) -> distill.Plan:
     found.turned_down = [{"op": "add", "line": 4, "place": "in step 3", "was": None,
                           "now": "Show rates as a table. [l14]", "sources": ["l14"],
@@ -331,11 +357,34 @@ def test_a_run_that_repeats_what_it_received_is_no_second_witness(brief, merged)
     received = learned(brief, "l11", status="merged") if merged else "l12"
     brief.session.run("MATCH (l:Learning {display_id: $r}), (e:SessionEvent {event_id: $e}) "
                       "CREATE (l)-[:INJECTED_AT]->(e)", r=received, e=first).consume()
+    if merged:
+        brief.session.run("MATCH (a:Learning {display_id: 'l11'}), (b:Learning {display_id: 'l12'})"
+                          " CREATE (a)-[:MERGED_INTO]->(b)").consume()
     capture("s-alex", "Stop", last_assistant_message="The payer decides.")
     witness(brief, "l12", "s-alex", **({"merged_from": "id-l11"} if merged else {}))
     assert ready(brief) == []
+    # Nor when the agent's repetition was read as a person's words.
     witness(brief, "l12", "s-alex", role="user")
+    assert ready(brief) == []
+    # Alex saying it in a session that had not received it counts.
+    run_session(brief, "s-alex-2", ALEX)
+    witness(brief, "l12", "s-alex-2", role="user")
     assert ready(brief) == ["l12"]
+
+
+@graph_test
+def test_a_persons_words_count_unless_the_session_had_received_them(brief):
+    capture("s-m", "UserPromptSubmit", prompt="What do we know about payers?")
+    learned(brief, "l12", session="s-m")
+    brief.session.run("MATCH (l:Learning {display_id: 'l12'}), (e:SessionEvent {session_id: 's-m'}) "
+                      "CREATE (l)-[:INJECTED_AT]->(e)").consume()
+    learned(brief, "l13", "A plan names its payer.", session="s-run")
+    brief.session.run("MATCH (l:Learning) WHERE l.display_id IN ['l12', 'l13'] "
+                      "MERGE (t:TaskPattern {id: 't'}) MERGE (l)-[:FOR_TASK]->(t)").consume()
+    assert ready(brief) == ["l13"]
+    brief.session.run("MATCH (l:Learning {display_id: 'l12'}) SET l.origin = 'user_confirmed'"
+                      ).consume()
+    assert ready(brief) == ["l12", "l13"]
 
 
 @graph_test

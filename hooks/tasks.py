@@ -299,15 +299,17 @@ def source_notices(instructions: str, found: dict[str, Source]) -> list[str]:
     report did not pass the approval that the line itself did, so it is
     named as a question.
     """
-    out = []
+    out, told = [], set()
+    checks = {line.number for line in text_of.check_lines(instructions)}
     for line in text_of.parse(instructions)[0]:
         where = line.label if line.kind == "step" else (
             f"the line “{episodes.clip(text_of.without_citations(line.text), 60)}”")
         where = where[0].upper() + where[1:]
         for name in text_of.citations(line.raw):
             source = found.get(name)
-            if source is None or source.holds:
-                continue
+            if source is None or source.holds or (line.number in checks and name in told):
+                continue  # a check says the same as the line it belongs to
+            told.add(name)
             now = source.now
             said = f"“{episodes.clip(now.get('statement'), STATEMENT_CHARS)}”"
             head = f"{where} rests on #{name}, which"
@@ -475,7 +477,11 @@ def change_lines(changes: list[dict]) -> list[str]:
         else:
             was, now = text_of.differing(c["was"], c["now"])
             out.append(f"{number}. Change {c['place']} from “{was}” to “{now}”")
-        new = set(text_of.addresses(c["now"] or "")) - set(text_of.addresses(c["was"] or ""))
+        if c.get("check"):
+            out[-1] += f" Before the run finishes, it checks: “{c['check']}”"
+        for old in c.get("unchecked") or []:
+            out[-1] += f" It no longer checks: “{old}”"
+        new = set(text_of.addresses(f"{c['now'] or ''} {c.get('check') or ''}")) - set(text_of.addresses(c["was"] or ""))
         if new:
             out[-1] += f" Check the address: {', '.join(sorted(new))}."
     return out
@@ -622,8 +628,13 @@ def reword(row: dict, item: int | None, text: str | None, by: str,
             if words and not text_of.marked(words):
                 words = mark + words
             op = "replace" if number == item and c["op"] == "remove" else c["op"]
-            edits.append(text_of.Edit(op, c["line"], words or "", c["sources"], c["why"]))
-        edited = text_of.apply(current, edits)
+            # A line that rested on a learning that failed now rests on the
+            # person's words, and a check of the old words goes with them.
+            changed = number == item
+            edits.append(text_of.Edit(
+                op, c["line"], words or "", [] if op != c["op"] else c["sources"], c["why"],
+                "" if changed else c.get("check") or ""))
+        edited = text_of.compose(current, edits)
         text_of.check(edited.text, current)
     if not edited.changes:
         raise Rejected("no_change", "nothing would change; turn the draft down instead")
@@ -698,7 +709,7 @@ async def decide(run, write, *, user: str, project: str, name: str, decision: st
                     "back only when a new learning supports them.")
         if decision == "change":
             props = reword(row, item, text, user, note)
-            refs = {s for c in props["changes"] for s in c["sources"]}
+            refs = {s for c in props["changes"] if c["op"] != "remove" for s in c["sources"]}
             gone = [f"#{s.ref}" for s in sources(run, project, sorted(refs)).values()
                     if not s.holds]
             if gone:
