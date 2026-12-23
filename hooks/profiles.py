@@ -739,7 +739,7 @@ def deliver(run, user: str | None) -> Delivery:
                     "and the kind of work finds them.)")
     if text:
         result.block = "\n".join(
-            [f"Working preferences of {user}, in their own words:"] + text + [FRAMING])
+            [f"Working preferences of {user}, whose session this is, in their own words:"] + text + [FRAMING])
     left = {state.now(ref) for ref in state.left_out}
     waiting = [ref for ref in state.sources if ref not in shown and ref not in left]
     waiting += list(state.of("row"))

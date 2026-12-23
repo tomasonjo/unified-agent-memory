@@ -19,7 +19,7 @@ import extract_memory as em
 import profiles
 import recall
 import serving
-from conftest import PROJECT, ROOT, ScriptedModel, capture, learning, turn, verdict
+from conftest import PROJECT, ROOT, TEST_DATABASE, ScriptedModel, capture, learning, turn, verdict
 
 SAM = "sam@company.com"
 ETHAN = "ethan@company.com"
@@ -281,7 +281,7 @@ def test_the_learning_job_ends_with_the_owners_profile(sam):
 def test_the_next_session_starts_with_the_profile_and_no_rows_of_it(sam, monkeypatch):
     block = recap(sam, monkeypatch, SAM, "s-next")
     assert block.splitlines()[:5] == [
-        f"Working preferences of {SAM}, in their own words:",
+        f"Working preferences of {SAM}, whose session this is, in their own words:",
         f"- {TABLE} [l1]", "- Give rates to one decimal place. [l2]", f"- {QUERY} [l3]",
         "These describe how this person likes work done and presented. They"]
     assert "not positions to agree with" in block
@@ -719,7 +719,7 @@ def test_two_sessions_that_end_together_write_one_profile(
     outcomes = []
 
     def end():
-        with people.driver.session(database=None) as session:
+        with people.driver.session(database=TEST_DATABASE) as session:
             outcomes.append(profiles.refresh(session, SAM))
 
     threads = [threading.Thread(target=end) for _ in range(3)]
