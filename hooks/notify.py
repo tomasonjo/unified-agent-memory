@@ -93,7 +93,8 @@ Leave out what needs nothing from them, such as that a check found no problem.
 - result: the path of the file you made, if you made one.
 - questions: only what a person has to decide and neither the data, a stored learning, nor an \
 earlier answer settles. Usually none, at most three. When your instructions leave room, choose, \
-and say in the result what you chose. Each is one question a person can answer \
+and say in the result what you chose. Ask about their work, never about a stored learning or its \
+id: where the data shows that one is wrong, follow the data and say so in the result. Each is one question a person can answer \
 without opening the file, with the names in it. title names its subject in three to six words. \
 In meanwhile, say in a few words what you did \
 about it for now. Put the learnings it is about in about.

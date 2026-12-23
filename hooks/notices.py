@@ -692,7 +692,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     # when the earlier never left.
     late = [q for q in older if not q["mailed"]][-OPEN_ROWS:] if to else []
     older = [q for q in older if q not in late]
-    asked = asked + late
+    asked = late + asked
     unsent = run(EARLIER_UNSENT, user=user, task=task_key(state), id=notice.get("id") or "",
                  before=notice.get("created_at") or _now()) if to and task_key(state) else []
     answers = run(FRESH_ANSWERS, session_id=session_id)
