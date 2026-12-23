@@ -52,6 +52,7 @@ if str(HOOK_DIR) not in sys.path:
 
 import episodes  # noqa: E402
 import learnings  # noqa: E402
+import presence  # noqa: E402
 import tasks  # noqa: E402
 import serving  # noqa: E402
 from common import (  # noqa: E402
@@ -191,9 +192,9 @@ def prompt_task(db, payload: dict) -> str | None:
     state = episodes.session_state(run, session_id)
     if not state or not state["project"]:
         return None
-    present = tasks.attended()
+    present = presence.attended()
     if present is not None:
-        db.execute_write(lambda tx: tx.run(tasks.ATTENDED, event_id=event_id,
+        db.execute_write(lambda tx: tx.run(presence.ATTENDED, event_id=event_id,
                                            attended=present).consume())
     row = tasks.for_prompt(run, state["project"], prompt, scheduled_task_name(prompt))
     if not row:
