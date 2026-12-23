@@ -296,6 +296,8 @@ def test_a_headless_session_cannot_approve_by_prompt(brief, monkeypatch):
     ("1", "claude --resume s1 --print", ["cron"], False),
     ("1", "claude --permission-mode plan", ["zsh"], True),
     ("1", "claude", ["zsh", "claude", "disclaimer", "Claude"], False),
+    (None, "claude --session-id s1", ["claude", "zsh", "login"], True),
+    ("1", "claude --session-id s1", ["claude", "zsh", "claude", "Claude"], False),
 ])
 def test_a_process_tells_whether_a_person_can_be_there(monkeypatch, flag, command, above, seen):
     monkeypatch.setenv("CLAUDE_PID", "123")
@@ -304,6 +306,17 @@ def test_a_process_tells_whether_a_person_can_be_there(monkeypatch, flag, comman
         monkeypatch.setenv("CLAUDE_CODE_SESSION_ATTENDED", flag)
     monkeypatch.setattr(presence, "_process", lambda pid: (command, above))
     assert presence.attended() is seen
+
+
+@pytest.mark.parametrize("comm,args,name", [
+    ("/Users/a/.local/bin/claude", "", "claude"),
+    ("/Users/a/.local/share/claude/versions/2.1.345", "", "claude"),
+    ("/opt/bin/node", "node /opt/lib/@anthropic-ai/claude-code/cli.js", "claude"),
+    ("/opt/bin/node", "node server.js", "node"),
+    ("/Applications/Claude.app/Contents/MacOS/Claude", "", "Claude"),
+])
+def test_every_install_of_the_harness_is_recognized(comm, args, name):
+    assert presence._name(comm, args) == name
 
 
 def test_a_real_process_is_read_and_a_missing_one_tells_nothing(monkeypatch):

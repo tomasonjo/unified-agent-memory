@@ -172,26 +172,36 @@ def typed_refusal(run, user: str, who: Caller, sentence: str) -> str | None:
 ATTENDED = "MATCH (e:SessionEvent {event_id: $event_id}) SET e.attended = $attended"
 
 
+def _name(comm: str, args: str) -> str:
+    """``claude`` for each way it is installed: a file of that name, a
+    numbered version, or a package that node runs."""
+    base = os.path.basename(comm)
+    if "/claude/versions/" in comm or (base == "node" and "claude-code" in args):
+        return "claude"
+    return base
+
+
 def _process(pid: str) -> tuple[str, list[str]] | None:
     """The command line of process ``pid``, and the names of the programs
     that started it, nearest first. None when the system does not tell."""
-    def ps(*args: str) -> str:
-        return subprocess.run(["ps", *args], capture_output=True, encoding="utf-8",
-                              errors="replace", timeout=2, check=True).stdout
+    def ps(column: str) -> dict[str, list[str]]:
+        out = subprocess.run(["ps", "-axo", f"pid=,ppid=,{column}="], capture_output=True,
+                             encoding="utf-8", errors="replace", timeout=2, check=True).stdout
+        rows = (line.split(None, 2) for line in out.splitlines())
+        return {row[0]: row[1:] for row in rows if len(row) == 3}
 
     try:
-        command = ps("-o", "args=", "-p", pid).strip()
-        parents = {}
-        for line in ps("-axo", "pid=,ppid=,comm=").splitlines():
-            child, parent, name = line.split(None, 2)
-            parents[child] = (parent, os.path.basename(name.strip()))
+        names, commands = ps("comm"), ps("args")
     except Exception:
         return None
-    above, at = [], parents.get(pid, ("0", ""))[0]
-    while at in parents and at != "0" and len(above) < 50:
-        above.append(parents[at][1])
-        at = parents[at][0]
-    return (command, above) if command else None
+    if pid not in commands or pid not in names:
+        return None
+    above, at = [], names[pid][0]
+    while at in names and len(above) < 50:
+        parent, comm = names[at]
+        above.append(_name(comm.strip(), commands.get(at, ["", ""])[1]))
+        at = parent
+    return commands[pid][1].strip(), above
 
 
 _PRINT_FLAG = re.compile(r"\s(?:--print|-[A-Za-z]*p[A-Za-z]*)(?=\s|$)")
@@ -205,7 +215,10 @@ def attended() -> bool | None:
     but a run that was started from an attended session can carry that
     session's 1 (both seen in Claude Code 2.1.345; not documented). So the
     process decides: ``claude -p`` takes no second prompt from a person, and
-    a ``claude`` that another one started is an agent's own.
+    a ``claude`` that runs below another one is an agent's own. The direct
+    parent may be a ``claude``: a supervisor (``claude remote-control``,
+    background sessions) starts its sessions itself, while an agent needs a
+    shell or a terminal program in between to start one that is no ``-p``.
     """
     if (os.getenv("CLAUDE_CODE_SESSION_ATTENDED") or "").strip() == "0":
         return False
@@ -214,4 +227,4 @@ def attended() -> bool | None:
     if found is None:
         return None
     command, above = found
-    return not (_PRINT_FLAG.search(command) or "claude" in above)
+    return not (_PRINT_FLAG.search(command) or "claude" in above[1:])
