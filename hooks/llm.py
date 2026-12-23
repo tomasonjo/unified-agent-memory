@@ -416,9 +416,15 @@ def _claude_cli_env() -> dict[str, str]:
 # A completion needs no tools, no MCP servers, and no saved session: without
 # these, every background call would start the machine's MCP servers (this
 # plugin's own among them), could wander off reading files, and would leave
-# a resumable session behind. Older CLIs that lack a flag get a second try
-# without them.
+# a resumable session behind. Hooks are off as well: another plugin's or the
+# user's own SessionStart hook would add its text to every background call,
+# and this plugin's hooks would start a process per event only to find the
+# sentinel and exit. Only hooks are turned off, not the settings files, since
+# a login can be configured there. Older CLIs that lack a flag get a second
+# try without them.
 CLAUDE_CLI_COMPLETION_FLAGS = [
+    "--settings",
+    '{"disableAllHooks": true}',
     "--tools",
     "",
     "--strict-mcp-config",
