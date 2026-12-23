@@ -40,7 +40,7 @@ import extract_memory as em
 # Statuses a learning is served in. ``archived`` and ``retracted``
 # learnings stay on record; an archived one is served only for a period
 # its validity window covers.
-SERVED = ["candidate"]
+SERVED = ["candidate", "trusted", "stale"]
 SEARCH_LIMIT = 10
 MAX_SEARCH_LIMIT = 30
 CANDIDATES = 25
