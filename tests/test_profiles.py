@@ -388,6 +388,13 @@ def test_what_rests_on_no_words_of_the_person_is_not_a_source(sam, drafter):
     assert sorted(profiles.load(episodes.reader(sam.session), SAM).sources) == ["l1"]
 
 
+@pytest.mark.graph
+def test_a_fact_about_the_person_stays_a_row(sam, monkeypatch):
+    sam.session.run("MATCH (l:Learning {display_id: 'l3'}) SET l.kind = 'fact'").consume()
+    head, _, rows = recap(sam, monkeypatch, SAM, "s-next").partition("Stored learnings for")
+    assert QUERY not in head and "#l3 · fact · user" in rows
+
+
 # changes -----------------------------------------------------------------------
 
 FROM_NOW = "Give rates to two decimal places."
@@ -637,6 +644,7 @@ def test_twenty_preferences_fit_by_recency_and_the_rest_stay_searchable(
     assert len(kept) + len(left) == 20
     block = recap(people, monkeypatch, SAM, "s-next")
     assert "Stored learnings for all work" not in block
+    assert f"({len(left)} more did not fit. search_learnings with scope" in block
     # The profile's own deliveries do not count as use.
     lost = left[0]["id"]
     row = profiles.load(episodes.reader(people.session), SAM).rows
