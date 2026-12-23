@@ -338,7 +338,7 @@ _NEGATIVE = re.compile(
     r"|skip|stop|drop|omit|exclude|excluding|leave|leaving|hide|cannot)\b|n[’']t\b", re.I)
 # Words a line may add to fit a statement into a sentence.
 _FREE = frozenset(
-    "about after all also and any are before both but can each every for from give has have how"
+    "about add after all also and any are before both but can each every for from give has have how"
     " include into its keep make must needs one only other put same shall should show start than"
     " that the their them then these they this those use using via want wants when where which"
     " while will with work works would write you your".split())
@@ -352,6 +352,7 @@ def _numbers(text: str) -> set[str]:
 
 
 def _stems(text: str) -> set[str]:
+    text = _NEGATIVE.sub(" ", text)  # "skip" and "do not add" say the same
     return {word[:5] for word in re.findall(r"[^\W\d_]{3,}", text.lower()) if word not in _FREE}
 
 
