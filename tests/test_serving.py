@@ -76,6 +76,8 @@ def vectors(graph, monkeypatch):
     monkeypatch.setattr(llm, "embed_texts", fake_embed)
     monkeypatch.setenv("UAM_LEARNING_INJECT_THRESHOLD", "0.7")
     monkeypatch.setenv("UAM_TASK_INJECT_THRESHOLD", "0.7")
+    monkeypatch.setenv("UAM_REPORTED_INJECT_THRESHOLD", "0.7")
+    monkeypatch.setenv("UAM_FAILURE_INJECT_THRESHOLD", "0.7")
     learnings.ensure_learning_schema(graph.session, True)
     yield graph
     # Other tests expect the scratch database to hold only their own
@@ -264,6 +266,34 @@ def test_the_task_leg_reaches_a_learning_through_the_requests_of_its_pattern(
     block = recall.prompt_learnings(graph.session, prompt_payload("s-thursday", question))
     assert "via pipeline coverage reporting" in block
     assert "sum amount_usd, not amount" in block
+
+
+def test_what_an_agent_reported_needs_a_closer_match_than_a_persons_words(
+        vectors, learner, monkeypatch):
+    graph = vectors
+    sams_session(graph, learner, monkeypatch)
+    monkeypatch.setenv("UAM_REPORTED_INJECT_THRESHOLD", "0.99")
+    start("s-alex", ALEX, monkeypatch)
+    assert recall.prompt_learnings(graph.session, prompt_payload("s-alex", OUTREACH)) is None
+    fact = display(graph, "Renewal emails")
+    graph.session.run("MATCH (l:Learning {display_id: $d}) SET l.status = 'trusted'",
+                      d=fact).consume()
+    assert f"#{fact}" in recall.prompt_learnings(
+        graph.session, prompt_payload("s-alex", OUTREACH))
+
+
+def test_the_task_leg_leaves_out_what_an_agent_reported(vectors, learner, monkeypatch):
+    graph = vectors
+    sams_session(graph, learner, monkeypatch)
+    pattern = graph.value("MATCH (l:Learning)-[:FOR_TASK]->(t) WHERE l.statement "
+                          "STARTS WITH 'Renewal emails' RETURN t.request_embedding")
+    assert pattern
+    hits = run(graph)(serving.PROMPT_TASK_QUERY, vector=pattern, project=PROJECT,
+                      user=SAM, session_id="none", served=serving.SERVED,
+                      statuses=serving.SERVED, kind=None, scope=None, limit=10,
+                      task_threshold=0.0)
+    fact = _id(graph, display(graph, "Renewal emails"))
+    assert fact not in [hit["id"] for hit in hits]
 
 
 # --- the failure hook -----------------------------------------------------------

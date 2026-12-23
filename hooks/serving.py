@@ -55,10 +55,16 @@ RECAP_PER_SCOPE = 5
 NOTICE_DAYS = 30
 NOTICE_LIMIT = 5
 # Index scores, not normalized: cosine similarity rescaled to 0-1, where
-# 0.8 is a cosine of 0.6. Starting values; check them on the team's own
-# prompts, because scores move with the embedding model.
-INJECT_THRESHOLD = 0.8
-TASK_INJECT_THRESHOLD = 0.8
+# 0.84 is a cosine of 0.68. Measured with bge-small on 72 prompts; check
+# them on the team's own prompts, because scores move with the embedding
+# model. What an agent reported has to match more closely, and by its own
+# statement: such rows are the most numerous, they can be looked up again,
+# and at one shared threshold they crowded a person's rules out of the
+# three places. A failed call is a closer match than a prompt.
+INJECT_THRESHOLD = 0.84
+TASK_INJECT_THRESHOLD = 0.84
+REPORTED_THRESHOLD = 0.88
+FAILURE_THRESHOLD = 0.8
 TASK_CANDIDATES = 3
 
 ROW_CHARS = 400
@@ -727,15 +733,20 @@ NOT_RECEIVED = """
     MATCH (l)-[:INJECTED_AT]->(:SessionEvent)<-[:HAS_EVENT]-(s)
   }"""
 
+# A person said it, or a person confirmed it.
+FROM_A_PERSON = ("(l.origin IN ['user_stated', 'user_confirmed'] "
+                 "OR l.status = 'trusted')")
+
 PROMPT_QUERY = ("CYPHER 25\nCALL () {"
                 + _vector_leg("project", None, "$served") + "\n  UNION"
                 + _vector_leg("user", None, "$served")
-                + "\n}\nWITH l, score, via WHERE score >= $threshold" + NOT_RECEIVED
+                + "\n}\nWITH l, score, via WHERE score >= CASE WHEN "
+                + FROM_A_PERSON + " THEN $threshold ELSE $reported END" + NOT_RECEIVED
                 + "\nRETURN l.id AS id, score, via ORDER BY score DESC LIMIT $limit")
 
 PROMPT_TASK_QUERY = (
     "CYPHER 25\nCALL () {" + TASK_LEG
-    + "\n}\nWITH l, score, via WHERE true" + NOT_RECEIVED
+    + "\n}\nWITH l, score, via WHERE " + FROM_A_PERSON + NOT_RECEIVED
     + "\nRETURN l.id AS id, score, via ORDER BY score DESC LIMIT $limit")
 
 FAILURE_QUERY = f"""CYPHER 25
@@ -768,7 +779,9 @@ def prompt_learnings(run, vector, project: str, user: str, session_id: str,
                   kind=None, scope=None,
                   threshold=threshold("UAM_LEARNING_INJECT_THRESHOLD", INJECT_THRESHOLD),
                   task_threshold=threshold("UAM_TASK_INJECT_THRESHOLD",
-                                           TASK_INJECT_THRESHOLD))
+                                           TASK_INJECT_THRESHOLD),
+                  reported=threshold("UAM_REPORTED_INJECT_THRESHOLD",
+                                     REPORTED_THRESHOLD))
     hits = []
     for query in (PROMPT_QUERY, PROMPT_TASK_QUERY):
         try:
@@ -791,7 +804,8 @@ def failure_pitfalls(run, vector, project: str, session_id: str, server: str,
     hits = run(FAILURE_QUERY, vector=vector, project=project, session_id=session_id,
                served=SERVED, candidates=CANDIDATES, limit=limit, server=server,
                tool=tool,
-               threshold=threshold("UAM_LEARNING_INJECT_THRESHOLD", INJECT_THRESHOLD))
+               threshold=threshold("UAM_FAILURE_INJECT_THRESHOLD",
+                                   FAILURE_THRESHOLD))
     ids = [hit["id"] for hit in hits]
     if not ids:
         return []
