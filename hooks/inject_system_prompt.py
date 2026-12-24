@@ -64,11 +64,10 @@ from common import (  # noqa: E402
     env_file_path,
     graph_driver,
     in_llm_subprocess,
-    link_event_to_prompt,
     load_env,
     neo4j_config,
     read_payload,
-    set_event_props,
+    record_prompt,
     user_id,
 )
 from log_event import build_event_props  # noqa: E402
@@ -326,15 +325,7 @@ def main() -> int:
                     str(payload.get("hook_event_name") or "SessionStart"),
                     build_event_props(payload),
                 )
-                set_event_props(
-                    event_id,
-                    {"prompt_name": name, "prompt_source": source},
-                )
-                # When the prompt came from the graph there is a node to
-                # point at, and the node holds the text. A bundled prompt
-                # ships with the plugin, so it needs no link.
-                if source == "neo4j":
-                    link_event_to_prompt(event_id, name)
+                record_prompt(event_id, name, source)
             except Exception as exc:
                 print(f"[inject_system_prompt] record failed: {exc}", file=sys.stderr)
                 warning = graph_warning(exc, writing=True)

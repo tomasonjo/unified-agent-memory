@@ -21,7 +21,7 @@ One script, five entry points, chosen by the hook event:
 - ``UserPromptSubmit``, for a prompt a person typed: up to three learnings
   whose statement, or whose task pattern's requests, is close to the
   prompt, skipping any the main agent already received.
-- ``PostToolUseFailure``: up to two of the project's pitfalls close to the
+- ``PostToolUseFailure``: the project's pitfall closest to the
   error and the failed input, placed beside the error.
 - ``PostToolUse`` on the memory server's search and expand tools: records
   what they returned, so the delivery record covers what the agent opened
@@ -35,18 +35,24 @@ the event, and ``INJECTED_AT`` from each memory it names. Each
 its own recap, so nothing tracks what an earlier context saw. Delivery
 establishes exposure, not influence.
 
-Each entry point works within a time budget and returns nothing when the
-store is slow or unavailable: a recap that cannot be built is omitted.
+The hook works within a time budget (``BUDGET``). What is ready by then is
+delivered, a step that fails or is late costs its own block only, and
+``logs/recall.log`` gets a line for each hook that ran out of time.
 """
 
 from __future__ import annotations
 
-import json
-import os
-import re
-import sys
-import threading
-from pathlib import Path
+import time
+
+STARTED = time.monotonic()  # the imports below count against the hook's time
+
+import json  # noqa: E402
+import os  # noqa: E402
+import re  # noqa: E402
+import sys  # noqa: E402
+import threading  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+from pathlib import Path  # noqa: E402
 
 HOOK_DIR = Path(__file__).resolve().parent
 if str(HOOK_DIR) not in sys.path:
@@ -63,6 +69,7 @@ from common import (  # noqa: E402
     graph_driver,
     in_llm_subprocess,
     load_env,
+    log_file,
     neo4j_config,
     prompt_origin,
     read_payload,
@@ -71,10 +78,10 @@ from common import (  # noqa: E402
 )
 from log_event import build_event_props  # noqa: E402
 
-# Seconds each entry point may take before it gives up and delivers
-# nothing. The hook timeouts in hooks.json are only a backstop.
-BUDGETS = {"SessionStart": 5.0, "PostToolUse": 5.0, "UserPromptSubmit": 5.0,
-           "PostToolUseFailure": 5.0}
+# Seconds from the start of this script until the hook delivers what it has.
+# The harness ends a prompt's hooks after 10 (hooks.json) and drops what they
+# would have said. The difference is for uv, which starts this script.
+BUDGET = 7.0
 # mcp__plugin_unified-agent-memory_memory__search_episodic as a plugin
 # server; mcp__memory__search_episodic when the same server is configured
 # directly. The delivery channel is the verb: search or expand.
@@ -82,16 +89,25 @@ MEMORY_TOOL = re.compile(r"_memory__(search|expand)_(episodic|learnings|learning
 
 
 def embed(text: str):
-    """The embedding of ``text``, or None when embeddings are off or fail."""
-    from llm import embed_texts, embeddings_ready
+    """The embedding of ``text``, or None when it fails."""
+    from llm import embed_texts
 
-    if not text or not embeddings_ready():
-        return None
     try:
         return embed_texts([text])[0]
     except Exception as exc:
         print(f"[recall] embedding failed: {exc!r}", file=sys.stderr)
         return None
+
+
+ANY_LEARNING = "RETURN EXISTS { MATCH (l:Learning) WHERE $kind IS NULL OR l.kind = $kind } AS any"
+
+
+def can_match(run, kind: str | None = None) -> bool:
+    """Whether a learning can match. Loading the embedding model is the
+    slowest part of the hook, so it is not loaded for nothing."""
+    from llm import embeddings_ready
+
+    return embeddings_ready() and run(ANY_LEARNING, kind=kind)[0]["any"]
 
 
 def own_preferences(run, project: str, user: str | None):
@@ -179,13 +195,13 @@ def prompt_learnings(db, payload: dict) -> str | None:
     if not isinstance(prompt, str) or not prompt.strip() or prompt_origin(prompt) != "user":
         return None
     session_id = str(payload.get("session_id") or "")
-    vector = embed(prompt)
-    if vector is None:
-        return None
     event_id = append_event(db, session_id, "UserPromptSubmit", build_event_props(payload))
     run = episodes.reader(db)
     state = episodes.session_state(run, session_id)
-    if not state or not state["project"]:
+    if not state or not state["project"] or not can_match(run):
+        return None
+    vector = embed(prompt)
+    if vector is None:
         return None
     rows, vias = serving.prompt_learnings(run, vector, state["project"], user_id(),
                                           session_id)
@@ -209,8 +225,7 @@ def prompt_task(db, payload: dict) -> str | None:
     a scheduled run needs them most, with no person there to supply them.
     Matching is by name, so it needs no embedding. The block also says
     which cited learnings changed since the version was published, and
-    which change to it waits for a person. The event records whether the
-    harness says that a person attends the session, which publishing asks.
+    which change to it waits for a person.
     """
     prompt = payload.get("prompt")
     if not isinstance(prompt, str) or prompt_origin(prompt) not in TASK_ORIGINS:
@@ -221,10 +236,6 @@ def prompt_task(db, payload: dict) -> str | None:
     state = episodes.session_state(run, session_id)
     if not state or not state["project"]:
         return None
-    present = presence.attended()
-    if present is not None:
-        db.execute_write(lambda tx: tx.run(presence.ATTENDED, event_id=event_id,
-                                           attended=present).consume())
     row = tasks.for_prompt(run, state["project"], prompt, scheduled_task_name(prompt))
     if not row:
         return None
@@ -249,11 +260,16 @@ def prompt_task(db, payload: dict) -> str | None:
         "What people said about this task in earlier sessions:", said)
 
 
-def prompt_context(db, payload: dict) -> str | None:
-    """Everything recall places beside a submitted prompt: the
-    instructions of the task it names, then the learnings that match it."""
-    blocks = [prompt_task(db, payload), prompt_learnings(db, payload)]
-    return "\n\n".join(block for block in blocks if block) or None
+def note_attendance(db, payload: dict) -> None:
+    """Whether a person can be at this session, on the prompt's event:
+    publishing a task's instructions asks for it."""
+    prompt = payload.get("prompt")
+    present = presence.attended() if isinstance(prompt, str) else None
+    if present is not None:
+        event_id = append_event(db, str(payload.get("session_id") or ""), "UserPromptSubmit",
+                                build_event_props(payload))
+        db.execute_write(lambda tx: tx.run(presence.ATTENDED, event_id=event_id,
+                                           attended=present).consume())
 
 
 def failure_pitfalls(db, payload: dict) -> str | None:
@@ -267,14 +283,14 @@ def failure_pitfalls(db, payload: dict) -> str | None:
         return None
     name = str(payload.get("tool_name") or "")
     tool_input = learnings._input_text({"tool_input": payload.get("tool_input")})
-    vector = embed(f"{error}\n{tool_input}"[:4000])
-    if vector is None:
-        return None
     session_id = str(payload.get("session_id") or "")
     event_id = append_event(db, session_id, "PostToolUseFailure", build_event_props(payload))
     run = episodes.reader(db)
     state = episodes.session_state(run, session_id)
-    if not state or not state["project"]:
+    if not state or not state["project"] or not can_match(run, "pitfall"):
+        return None
+    vector = embed(f"{error}\n{tool_input}"[:4000])
+    if vector is None:
         return None
     tool = learnings.parse_tool(name)
     rows = serving.failure_pitfalls(run, vector, state["project"], session_id,
@@ -342,34 +358,56 @@ def tool_delivery(db, payload: dict) -> None:
     return None
 
 
-HANDLERS = {
-    "SessionStart": recap,
-    "PostToolUse": tool_delivery,
-    "UserPromptSubmit": prompt_context,
-    "PostToolUseFailure": failure_pitfalls,
+# ``notify.py`` stays a hook of its own although it costs a second Python: the
+# harness shows only a preview of hook output over 10,000 characters, and the
+# instructions with the answers of earlier runs could pass that together.
+# What runs at each event, in this order. A prompt's instructions come before
+# the learnings that match it, which wait for an embedding.
+STEPS = {
+    "SessionStart": (recap,),
+    "PostToolUse": (tool_delivery,),
+    "UserPromptSubmit": (prompt_task, note_attendance, prompt_learnings),
+    "PostToolUseFailure": (failure_pitfalls,),
 }
 
 
-def within(seconds: float, fn, *args):
-    """``fn(*args)``, or None when it fails or runs past ``seconds``."""
-    result: dict = {}
-
-    def target() -> None:
+def run_steps(db, steps, payload: dict, blocks: list[str]) -> None:
+    """Add what each step returns to ``blocks``. A step that fails costs its
+    own block only."""
+    for step in steps:
         try:
-            result["value"] = fn(*args)
+            block = step(db, payload)
         except Exception as exc:  # the session never waits on a broken store
-            result["error"] = exc
+            print(f"[recall] error: {exc!r}", file=sys.stderr)
+        else:
+            if block:
+                blocks.append(block)
 
-    worker = threading.Thread(target=target, daemon=True)
+
+def connect_and_run(steps, payload: dict, blocks: list[str]) -> None:
+    try:
+        with graph_driver() as driver:
+            with driver.session(database=neo4j_config()[3]) as db:
+                run_steps(db, steps, payload, blocks)
+    except Exception as exc:
+        print(f"[recall] error: {exc!r}", file=sys.stderr)
+
+
+def finished(seconds: float, fn, *args) -> bool:
+    """Whether ``fn`` ended within ``seconds``. If not, it still runs."""
+    worker = threading.Thread(target=fn, args=args, daemon=True)
     worker.start()
-    worker.join(seconds)
-    if worker.is_alive():
-        print(f"[recall] over the {seconds:.0f}s budget; delivering nothing",
-              file=sys.stderr)
-        return None, True
-    if "error" in result:
-        print(f"[recall] error: {result['error']!r}", file=sys.stderr)
-    return result.get("value"), False
+    worker.join(max(0.0, seconds))
+    return not worker.is_alive()
+
+
+def record_cut(payload: dict, delivered: int) -> None:
+    """One line in ``logs/recall.log``, so that hooks which ran out of time
+    can be counted. A file, because the store may be what is slow."""
+    with log_file("recall.log") as file:
+        file.write(f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ} cut short "
+                   f"event={payload['hook_event_name']} session={payload['session_id']} "
+                   f"blocks={delivered}\n".encode())
 
 
 def _abandon() -> None:
@@ -388,29 +426,29 @@ def main() -> int:
         load_env()
         payload = read_payload()
         event = str(payload.get("hook_event_name") or "")
-        handler = HANDLERS.get(event)
+        steps = STEPS.get(event)
         session_id = str(payload.get("session_id") or "")
-        if handler is None or not session_id or session_id == "unknown":
+        if not steps or not session_id or session_id == "unknown":
             return 0
-        driver = graph_driver()
-        db = driver.session(database=neo4j_config()[3])
-        block, hung = within(BUDGETS[event], handler, db, payload)
-        if hung:
-            _abandon()
-        if block:
+        ready: list[str] = []
+        in_time = finished(STARTED + BUDGET - time.monotonic(),
+                           connect_and_run, steps, payload, ready)
+        blocks = list(ready)
+        if blocks:
             print(
                 json.dumps(
                     {
                         "hookSpecificOutput": {
                             "hookEventName": event,
-                            "additionalContext": block,
+                            "additionalContext": "\n\n".join(blocks),
                         }
                     }
                 ),
                 flush=True,
             )
-        db.close()
-        driver.close()
+        if not in_time:
+            record_cut(payload, len(blocks))
+            _abandon()
     except Exception as exc:  # hook must never crash the session
         print(f"[recall] error: {exc!r}", file=sys.stderr)
     return 0

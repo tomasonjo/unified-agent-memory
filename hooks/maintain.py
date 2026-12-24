@@ -33,8 +33,8 @@ in ``hooks/maintenance.py``. A pass:
    call ends the pass and is recorded as a failed run, which the
    session-start warning reports. The next session start tries again.
 
-A project pass that completes then hands over to ``distill.run_after_pass``
-when that module is installed. Run by hand, ``--now`` runs both passes in
+A project pass that completes then hands over to ``distill.run_after_pass``,
+which drafts task instructions. Run by hand, ``--now`` runs both passes in
 the foreground whether they are due or not. ``UAM_MAINTENANCE=off`` turns
 the job off. Worker output goes to
 ``~/.unified-agent-memory/logs/maintain.log``.
@@ -43,11 +43,8 @@ the job off. Worker output goes to
 from __future__ import annotations
 
 import argparse
-import importlib
-import importlib.util
 import json
 import os
-import socket
 import sys
 import time
 import uuid
@@ -61,38 +58,28 @@ if str(HOOK_DIR) not in sys.path:
     sys.path.insert(0, str(HOOK_DIR))
 
 import episodes  # noqa: E402
+import distill  # noqa: E402
 import extract_memory as em  # noqa: E402
 import learnings  # noqa: E402
 import maintenance as mt  # noqa: E402
 from common import (  # noqa: E402
-    create_schema,
+    create_all,
     graph_driver,
     in_llm_subprocess,
     load_env,
     neo4j_config,
+    number_setting,
     project_id,
     read_payload,
+    turned_off,
     user_id,
+    worker_log,
 )
+from lease import Lease  # noqa: E402
 
-LEASE_SECONDS = 900
-OFF = ("off", "false", "0", "no")
-
-
-def log(message: str) -> None:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"{stamp} [maintain] {message}", file=sys.stderr, flush=True)
-
+log = worker_log("maintain")
 
 # --- queries ------------------------------------------------------------------
-
-# The episode job's lease statements, on the scope's node: the project, or
-# the person whose own learnings the pass reads.
-_SESSION_NODE = "(s:Session {session_id: $session_id})"
-LEASE = em.LEASE.replace("extraction_lease", "maintenance_lease").replace(
-    _SESSION_NODE, "__NODE__")
-RELEASE = em.RELEASE.replace("extraction_lease", "maintenance_lease").replace(
-    _SESSION_NODE, "__NODE__")
 
 DUE = """
 MATCH __NODE__
@@ -110,15 +97,6 @@ WHERE r.created_at >= datetime() - duration({days: 1})
 RETURN count(r) AS runs
 """
 MAX_FAILED = 3
-
-LOCK_AND_CHECK = """
-MATCH __NODE__
-SET s._uam_lock = true
-RETURN coalesce(s.maintenance_lease_owner = $owner
-                AND s.maintenance_lease_until > datetime(), false) AS leased
-"""
-
-UNLOCK = "MATCH __NODE__ REMOVE s._uam_lock"
 
 FINISH = """
 MATCH __NODE__
@@ -203,42 +181,24 @@ class Pass:
         self.lookup = lookup
         self.changes = changes or []
         self.session_id = session_id
-        self.owner = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
+        self.lease = Lease(db, "maintenance", "Project" if scope.kind == "project" else "User",
+                           scope.id)
         with _pass_model():
             self.model = em._completion_model()
         self.run_id = f"mrun:{scope.kind}:{scope.id}:{uuid.uuid4().hex[:12]}"
-        self.limit = mt.setting("UAM_MAINTENANCE_CALLS", mt.MAX_CALLS)
+        self.limit = number_setting("UAM_MAINTENANCE_CALLS", mt.MAX_CALLS)
         self.counts = mt.Counts()
         self.unreadable = 0
 
     def _query(self, cypher: str) -> str:
         return mt.scoped(cypher, self.scope)
 
-    # lease -------------------------------------------------------------------
-
-    def acquire(self) -> bool:
-        rows = em._write(self.db, self._query(LEASE), scope_id=self.scope.id,
-                         owner=self.owner, seconds=LEASE_SECONDS)
-        return bool(rows and rows[0]["free"])
-
-    def release(self) -> None:
-        try:
-            em._write(self.db, self._query(RELEASE), scope_id=self.scope.id,
-                      owner=self.owner)
-        except Exception as exc:
-            log(f"{self.scope.kind}={self.scope.id} lease release failed: {exc}")
-
     def write(self, fn, *args):
         """``fn(tx, *args)`` in a transaction that first checks the lease."""
 
         def work(tx):
-            head = tx.run(self._query(LOCK_AND_CHECK), scope_id=self.scope.id,
-                          owner=self.owner).single()
-            if not head or not head["leased"]:
-                raise em.Stale("the lease expired or passed to another worker")
-            result = fn(tx, *args)
-            tx.run(self._query(UNLOCK), scope_id=self.scope.id).consume()
-            return result
+            self.lease.check(tx)
+            return fn(tx, *args)
 
         return self.db.execute_write(work)
 
@@ -252,10 +212,10 @@ class Pass:
                     scope_id=self.scope.id)[0]["runs"] >= MAX_FAILED:
             return False
         last = episodes._native(rows[0]["last"])
-        if last is None or rows[0]["arrived"] >= mt.setting(
+        if last is None or rows[0]["arrived"] >= number_setting(
                 "UAM_MAINTENANCE_NEW", mt.NEW_LEARNINGS):
             return True
-        hours = mt.setting("UAM_MAINTENANCE_HOURS", mt.HOURS)
+        hours = number_setting("UAM_MAINTENANCE_HOURS", mt.HOURS)
         return self.now - last >= timedelta(hours=hours)
 
     # the steps ---------------------------------------------------------------
@@ -263,7 +223,7 @@ class Pass:
     def run(self, force: bool = False) -> Report:
         if not force and not self.due():
             return Report("not due")
-        if not self.acquire():
+        if not self.lease.acquire():
             return Report("held")
         try:
             # Another worker may have finished between the check and the lease.
@@ -276,7 +236,7 @@ class Pass:
             self.record("failed", str(exc))
             return Report("failed", self.counts, str(exc), self.run_id)
         finally:
-            self.release()
+            self.lease.release()
 
     def _run(self) -> Report:
         self.compare_groups()
@@ -301,7 +261,7 @@ class Pass:
 
     def ask(self, instructions: str, prompt: str, tokens: int):
         """One model call, parsed; None when the answer is not JSON."""
-        if not self.acquire():
+        if not self.lease.acquire():
             raise em.Stale("the lease passed to another worker")
         self.counts.calls += 1
         messages = [{"role": "system", "content": instructions},
@@ -404,21 +364,7 @@ def _prepare_schema(db) -> None:
     from llm import embeddings_ready
 
     learnings.ensure_learning_schema(db, embeddings_ready())
-    try:
-        create_schema(db, mt.COMPARISON_SCHEMA)
-    except Exception as exc:
-        log(f"schema: uam_comparison_id not created: {exc}")
-
-
-def after_pass(driver, project: str) -> None:
-    """Hand over to the task drafts, when that part is installed. Its
-    failure is its own: the pass has already completed."""
-    if importlib.util.find_spec("distill") is None:
-        return
-    try:
-        importlib.import_module("distill").run_after_pass(driver, project)
-    except Exception as exc:
-        log(f"project={project} distill failed: {exc!r}")
+    create_all(db, [("uam_comparison_id", mt.COMPARISON_SCHEMA)])
 
 
 def _team(fn, *args):
@@ -457,7 +403,7 @@ def maintain(project: str, user: str, force: bool = False,
                         f"{report.detail} seconds={time.monotonic() - started:.1f}")
                 reports.append(report)
         if reports[0].outcome == "completed":
-            after_pass(driver, project)
+            distill.run_after_pass(driver, project)
     return reports
 
 
@@ -478,7 +424,7 @@ def main() -> int:
                 print(json.dumps({"outcome": report.outcome, "detail": report.detail,
                                   **vars(report.counts)}))
             return 0
-        if (os.getenv("UAM_MAINTENANCE") or "").strip().lower() in OFF:
+        if turned_off("UAM_MAINTENANCE"):
             return 0
         payload = read_payload()
         if args.worker:

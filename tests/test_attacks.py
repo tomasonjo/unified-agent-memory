@@ -3,8 +3,6 @@ that slip into the store, answers that get lost, and calls without an end."""
 
 from __future__ import annotations
 
-import uuid
-
 import pytest
 
 import episodes
@@ -203,7 +201,7 @@ def test_an_answer_quotes_the_person_who_gives_it(graph, monkeypatch):
 ])
 def test_what_looks_like_a_password_is_left_out(text, secret):
     pytest.importorskip("detect_secrets")
-    assert secret not in questions.redact(text)
+    assert secret not in learnings.redact(text)
     assert learnings.credential(KEY)
 
 
@@ -212,7 +210,7 @@ def test_what_looks_like_a_password_is_left_out(text, secret):
     "The secret of a good brief is its length."])
 def test_talk_about_passwords_stays(text):
     pytest.importorskip("detect_secrets")
-    assert questions.redact(text) == text
+    assert learnings.redact(text) == text
 
 
 @pytest.mark.graph
@@ -340,6 +338,24 @@ def test_a_message_that_was_not_stored_is_said_so(monkeypatch, capsys):
 
 
 # --- calls without an end ------------------------------------------------------------------
+
+
+@pytest.mark.graph
+def test_a_window_the_model_always_fails_on_is_given_up_and_an_outage_is_waited_out(
+        report, learner):
+    def tries(times):
+        model = learner(*[RuntimeError("model unavailable")] * times)
+        for _ in range(times):
+            el.extract(["s1"])
+        return len(model.calls)
+
+    turn("s1", "Outreach starts 75 days before the term ends.", [], "Noted.")
+    assert tries(5) == 5  # nothing else got an answer either
+    turn("s2", "What is new?", [], "Nothing.")
+    learner(NOTHING)
+    el.extract(["s2"])
+    assert tries(5) == 0
+    assert report.value("MATCH (s:Session {session_id: 's1'}) RETURN s.learning_message_count") == 2
 
 
 @pytest.mark.graph

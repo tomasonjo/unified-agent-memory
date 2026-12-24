@@ -37,22 +37,25 @@ alone.
 
 from __future__ import annotations
 
-import os
 import re
+import sys
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 import episodes
 import extract_memory as em
-import feedback
-from common import create_schema
+from common import create_schema, number_setting
 
 # Statuses a learning is served in. ``merged``, ``archived``, and
 # ``retracted`` learnings stay on record. A match on a merged one returns
 # the learning it was merged into, and an archived one is served only for
 # a period its validity window covers.
 SERVED = ["candidate", "trusted", "stale"]
+HOLDS = ("candidate", "trusted")  # served, and nothing says it changed
+PERSON_ORIGINS = ("user_stated", "user_confirmed")
 MATCHED = SERVED + ["merged"]
+# The reason of a conflict that a colleague's unsettled correction opened.
+DIFFERS = "two people said different things"
 SEARCH_LIMIT = 10
 MAX_SEARCH_LIMIT = 30
 CANDIDATES = 25
@@ -118,13 +121,6 @@ NOTICE_FRAMING = (
 )
 
 
-def threshold(name: str, default: float) -> float:
-    try:
-        return float(os.getenv(name) or default)
-    except ValueError:
-        return default
-
-
 # --- schema -------------------------------------------------------------------
 
 # Five filter properties, so a search filters inside the index. A filter
@@ -157,14 +153,14 @@ def ensure_serving_indexes(session) -> None:
         if record and not set(FILTER_PROPERTIES) <= set(record["properties"]):
             session.run("DROP INDEX learning_embedding IF EXISTS").consume()
     except Exception as exc:
-        print(f"[uam] index learning_embedding not checked: {exc}", flush=True)
+        print(f"[uam] index learning_embedding not checked: {exc}", file=sys.stderr)
     for name, statement in (("learning_embedding", LEARNING_VECTOR_INDEX_QUERY),
                             (TASK_VECTOR_INDEX, TASK_VECTOR_INDEX_QUERY)):
         try:
             create_schema(session, statement)
             session.run("CALL db.awaitIndex($name, 30)", name=name).consume()
         except Exception as exc:
-            print(f"[uam] index {name} unavailable: {exc}", flush=True)
+            print(f"[uam] index {name} unavailable: {exc}", file=sys.stderr)
 
 
 # --- periods ------------------------------------------------------------------
@@ -436,7 +432,7 @@ def open_questions(rows: list[dict]) -> list[str]:
                 continue
             seen.add(pair)
             partner = shown.get(other["id"])
-            if partner and other.get("reason") == feedback.DIFFERS:
+            if partner and other.get("reason") == DIFFERS:
                 later, earlier = sorted((row, partner), key=_said, reverse=True)
                 lines.append(
                     f"#{later['l']['display_id']} was said after "
@@ -638,7 +634,7 @@ def search(run, query: str | None, vector, project: str, user: str,
             try:
                 hits += run(search_query([leg]), text=text, **params)
             except Exception as exc:
-                print(f"[uam] learning search leg skipped: {exc}", flush=True)
+                print(f"[uam] learning search leg skipped: {exc}", file=sys.stderr)
     hits = through_merges(run, hits)
     ids = list(dict.fromkeys(hit["id"] for hit in hits))
     if not ids:
@@ -734,7 +730,7 @@ RETURN l {.reasoning, .created_at, .stale_reason, .stale_at, .trusted_at} AS l, 
       at: f.created_at, by: f.user_id}] AS feedback,
   [(l)-[r:CONFLICTS_WITH]-(o) WHERE o.scope = l.scope OR l.scope = 'user' |
       {display_id: o.display_id, reason: r.reason, status: o.status}] AS conflicts,
-  [(f:Feedback)-[:PRODUCED]->(l) | f.verdict][0] AS produced_by_feedback
+  [(f:Feedback)-[:PRODUCED]->(l) | coalesce(f.requested, f.verdict)][0] AS produced_by_feedback
 """
 
 RECEIVED = """
@@ -1045,17 +1041,17 @@ def prompt_learnings(run, vector, project: str, user: str, session_id: str,
     params = dict(vector=vector, project=project, user=user, session_id=session_id,
                   served=SERVED, statuses=MATCHED, candidates=CANDIDATES,
                   kind=None, scope=None,
-                  threshold=threshold("UAM_LEARNING_INJECT_THRESHOLD", INJECT_THRESHOLD),
-                  task_threshold=threshold("UAM_TASK_INJECT_THRESHOLD",
+                  threshold=number_setting("UAM_LEARNING_INJECT_THRESHOLD", INJECT_THRESHOLD),
+                  task_threshold=number_setting("UAM_TASK_INJECT_THRESHOLD",
                                            TASK_INJECT_THRESHOLD),
-                  reported=threshold("UAM_REPORTED_INJECT_THRESHOLD",
+                  reported=number_setting("UAM_REPORTED_INJECT_THRESHOLD",
                                      REPORTED_THRESHOLD))
     hits = []
     for query in (PROMPT_QUERY, PROMPT_TASK_QUERY):
         try:
             hits += run(query, **params)
         except Exception as exc:
-            print(f"[uam] prompt leg skipped: {exc}", flush=True)
+            print(f"[uam] prompt leg skipped: {exc}", file=sys.stderr)
     return _pushed(run, hits, session_id, limit)
 
 
@@ -1076,7 +1072,7 @@ def failure_pitfalls(run, vector, project: str, session_id: str, server: str,
     hits = run(FAILURE_QUERY, vector=vector, project=project, session_id=session_id,
                statuses=MATCHED, candidates=CANDIDATES, server=server,
                tool=tool,
-               threshold=threshold("UAM_FAILURE_INJECT_THRESHOLD", FAILURE_THRESHOLD))
+               threshold=number_setting("UAM_FAILURE_INJECT_THRESHOLD", FAILURE_THRESHOLD))
     return _pushed(run, hits, session_id, limit, lambda hit: bool(hit["about_tool"]))[0]
 
 

@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import sys
 import threading
+import time
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -639,8 +641,9 @@ def test_another_persons_statement_is_not_retracted_after_the_turn(graph, learne
 
 @graph_test
 def test_a_confirmation_restores_a_stale_learning(graph, learner, monkeypatch):
-    seed(graph, 21, WORKAROUND, status="stale", status_before_stale="trusted",
-         stale_reason="change 2.4.1", stale_at=NOW)
+    """It is a candidate until a pass has compared it again: a conflict can
+    have opened while it was stale."""
+    seed(graph, 21, WORKAROUND, status="stale", stale_reason="change 2.4.1", stale_at=NOW)
     monkeypatch.setenv("UAM_USER_ID", MARIA)
     capture("s-maria", "SessionStart", source="startup")
     event = capture("s-maria", "UserPromptSubmit", prompt="l21 still holds.", prompt_id="p1")
@@ -651,7 +654,44 @@ def test_a_confirmation_restores_a_stale_learning(graph, learner, monkeypatch):
         {"target": "l21", "verdict": "confirm", "message": "m1"}]})
     el.extract(["s-maria"])
     assert graph.rows("MATCH (l:Learning) RETURN l.status AS s, l.origin AS o") == [
-        {"s": "trusted", "o": "user_confirmed"}]
+        {"s": "candidate", "o": "user_confirmed"}]
+
+
+def merged_meanwhile(graph, write) -> None:
+    """``write(tx)`` starts while a pass is merging l2 into l1, and ends
+    after the merge is committed."""
+    done = []
+
+    def target():
+        with graph.driver.session(database=TEST_DATABASE) as session:
+            done.append(session.execute_write(write))
+
+    with (graph.driver.session(database=TEST_DATABASE) as other,
+          other.begin_transaction() as tx):
+        tx.run("MATCH (l:Learning) SET l._uam_lock = true").consume()
+        tx.run(mt.MARK_MERGED, merged="learning:2", survivor="learning:1", reason="one idea",
+               run_id="r").consume()
+        thread = threading.Thread(target=target)
+        thread.start()
+        time.sleep(1.0)
+        tx.commit()
+    thread.join()
+    assert done
+
+
+@graph_test
+def test_evidence_found_during_a_merge_goes_to_the_survivor(graph):
+    seed(graph, 1, "The export leaves out paused accounts.")
+    seed(graph, 2, "Paused accounts are not in the export.")
+    message = learnings.Item("m1", "seed-2:e", "agent", "agent (final)", NOW, "x")
+    proposal = learnings.Proposal(1, "fact", "project", "Paused accounts are missing.", "",
+                                  None, None, [message], "agent_reported")
+    target = {"id": "learning:2", "status": "candidate", "origin": "agent_reported"}
+    merged_meanwhile(graph, lambda tx: learnings.write(
+        tx, [learnings.Decision("restate", proposal, target)], "r1", "s1", "k", PROJECT, MARIA,
+        {}, lambda count: range(3, 3 + count)))
+    assert graph.value("MATCH (:Learning {id: 'learning:1'})-[x:EVIDENCED_BY]->"
+                       "({event_id: 'seed-2:e'}) RETURN x.run_id") == "r1"
 
 
 # --- conflicts -------------------------------------------------------------------------------
@@ -1170,7 +1210,7 @@ def test_the_worker_reads_the_teams_files_and_hands_over(graph, scripted, monkey
     monkeypatch.setenv("UAM_RECORD_LOOKUP", f"{tmp_path}/team.py:lookup")
     monkeypatch.setenv("UAM_CHANGE_LOG", f"{tmp_path}/changes.jsonl")
     handed = []
-    monkeypatch.setattr(maintain, "after_pass", lambda driver, project: handed.append(project))
+    monkeypatch.setattr(maintain.distill, "run_after_pass", lambda driver, project: handed.append(project))
     scripted(answer(("l16", "restates", "l19")), {"stale": True, "reason": "Fixed."})
     reports = maintain.maintain(PROJECT, MARIA)
     assert [r.outcome for r in reports] == ["completed", "completed"]
@@ -1219,3 +1259,17 @@ def test_the_pass_can_use_a_model_of_its_own(monkeypatch, backend, name):
     assert seen[0] == ("claude-cli/sonnet" if backend == "claude-cli" else usual)
     assert seen[1].endswith("stronger")
     assert llm.completion_model() == usual and name not in os.environ
+
+
+def test_the_neighbors_in_a_large_store_are_found_fast():
+    """The pass looks for them again after every write."""
+    draw = random.Random(7)
+    items = [item(n) for n in range(300)]
+    vectors = {i.id: [draw.gauss(0, 1) for _ in range(384)] for i in items}
+    state = mt.State(items, [], vectors)
+    started = time.process_time()
+    found = {item.id: mt.neighbors(item, state) for item in items}
+    assert time.process_time() - started < 1.5
+    assert all(len(near) == mt.NEIGHBORS for near in found.values())
+    best = max(items[1:], key=lambda o: learnings.cosine(vectors[items[0].id], vectors[o.id]))
+    assert found[items[0].id][0] is best

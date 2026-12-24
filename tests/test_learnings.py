@@ -615,10 +615,10 @@ def test_the_sweep_finds_a_session_whose_last_run_failed(graph, learner):
     learner(RuntimeError("model unavailable"))
     el.extract(["s-sam"])
     payload = {"session_id": "s-next", "cwd": str(ROOT)}
-    assert el.sweep_sessions(payload) == ["s-sam"]
+    assert em.sweep_sessions(payload, "learning") == ["s-sam"]
     learner({"learnings": []})
     el.extract(["s-sam"])
-    assert el.sweep_sessions(payload) == []
+    assert em.sweep_sessions(payload, "learning") == []
 
 
 def test_the_default_local_model_embeds_statements(graph, learner, monkeypatch):
@@ -847,9 +847,9 @@ def test_the_sweep_runs_a_session_with_its_own_owner(graph, learner, monkeypatch
     ).consume()
     # Another person starting a session does not pick up Sam's window.
     monkeypatch.setenv("UAM_USER_ID", "alex@company.com")
-    assert el.sweep_sessions({"session_id": "s-alex", "cwd": str(ROOT)}) == []
+    assert em.sweep_sessions({"session_id": "s-alex", "cwd": str(ROOT)}, "learning") == []
     monkeypatch.setenv("UAM_USER_ID", SAM)
-    swept = el.sweep_sessions({"session_id": "s-sam-next", "cwd": str(ROOT)})
+    swept = em.sweep_sessions({"session_id": "s-sam-next", "cwd": str(ROOT)}, "learning")
     assert swept == ["s-sam"]
     scripted = learner({"learnings": []})
     el.extract(swept)

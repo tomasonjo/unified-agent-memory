@@ -92,8 +92,7 @@ def test_the_warning_reaches_the_model_without_a_prompt(unreachable, monkeypatch
 def test_a_working_graph_shows_no_warning(unreachable, monkeypatch, capsys):
     monkeypatch.setattr(isp, "fetch_prompt_from_neo4j", lambda name: "Team instructions.")
     monkeypatch.setattr(isp, "append_session_event", lambda *a, **k: "event-1")
-    monkeypatch.setattr(isp, "set_event_props", lambda *a, **k: None)
-    monkeypatch.setattr(isp, "link_event_to_prompt", lambda *a, **k: None)
+    monkeypatch.setattr(isp, "record_prompt", lambda *a, **k: None)
     output, _ = run_main(monkeypatch, capsys)
     assert "systemMessage" not in output
     assert output["hookSpecificOutput"]["additionalContext"] == "Team instructions."
@@ -127,8 +126,7 @@ def working_graph(unreachable, monkeypatch):
     """A graph the hook can read and write, stubbed."""
     monkeypatch.setattr(isp, "fetch_prompt_from_neo4j", lambda name: "Team instructions.")
     monkeypatch.setattr(isp, "append_session_event", lambda *args, **kwargs: "e1")
-    monkeypatch.setattr(isp, "set_event_props", lambda *args, **kwargs: None)
-    monkeypatch.setattr(isp, "link_event_to_prompt", lambda *args, **kwargs: None)
+    monkeypatch.setattr(isp, "record_prompt", lambda *args, **kwargs: None)
 
 
 def test_failing_background_jobs_are_reported(working_graph, monkeypatch, capsys):

@@ -15,6 +15,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from functools import cache
 from hashlib import sha1
 from pathlib import Path
 
@@ -77,6 +78,8 @@ def _claude_account_email() -> str:
     return ""
 
 
+# Asked for with every event, and one hook can append more than one.
+@cache
 def _git_email() -> str:
     try:
         out = subprocess.run(
@@ -106,6 +109,7 @@ def user_id() -> str:
     return override or _claude_account_email() or _git_email() or "unknown"
 
 
+@cache
 def _git_main_root(directory: Path) -> Path | None:
     """Root of the main checkout that ``directory`` belongs to, if any.
 
@@ -433,42 +437,64 @@ def create_schema(session, statement: str, attempts: int = 6) -> None:
             time.sleep(random.uniform(0.02, 0.1) * 2 ** attempt)
 
 
+def create_all(session, statements) -> None:
+    """Create what is missing of ``(name, statement)`` pairs, each in a
+    transaction of its own: schema statements do not compose into one. A
+    failure is reported and the others still run. A search skips an index
+    that is missing, and a write works without a constraint."""
+    for name, statement in statements:
+        try:
+            create_schema(session, statement)
+        except Exception as exc:
+            print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
+
+
+LOG_BYTES = 5_000_000
+
+
+def log_file(name: str = "extract.log"):
+    """``logs/<name>`` under the data directory, open to append. A file that
+    grew too long is put aside first."""
+    logs = data_dir() / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    path = logs / name
+    try:
+        if path.stat().st_size > LOG_BYTES:
+            path.replace(path.with_suffix(".log.1"))
+    except OSError:
+        pass
+    return open(path, "ab")
+
+
+def worker_log(job: str):
+    """The ``log`` of a background job: one line with a time on stderr,
+    which goes to the job's file in ``~/.unified-agent-memory/logs``."""
+    def log(message: str) -> None:
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        print(f"{stamp} [{job}] {message}", file=sys.stderr, flush=True)
+
+    return log
+
+
 def _ensure_session_schema(session) -> None:
-    """Create the uniqueness constraints and the range indexes, tolerating
-    pre-existing schema.
+    """Create the uniqueness constraints and the range indexes that are
+    missing.
 
     This runs on every captured event, so the common case, where all of
     them exist, costs one listing instead of one statement per constraint.
-    Each missing one gets its own transaction. Schema commands do not
-    compose into one atomic unit the way writes do, so folding them into
-    a single ``execute_write`` means a failure on a later one rolls back
-    the earlier ones and the graph ends up with none.
-
-    Failures are reported and swallowed rather than raised. ``IF NOT
-    EXISTS`` covers an existing constraint, but not a leftover backing
-    index whose owning constraint was dropped: the index keeps the
-    derived name, and the next create collides with it under a name
-    nothing here asked for. The constraints are a guard on the dedupe in
-    ``_append_event``, not the payload — that query already filters
-    duplicates on its own, so a missing constraint costs atomicity under
-    concurrent writes, never the event itself.
+    ``IF NOT EXISTS`` covers an existing constraint, but not a leftover
+    backing index whose owning constraint was dropped: the index keeps the
+    derived name, and the next create collides with it. The constraints are
+    a guard on the dedupe in ``_append_event``, which already filters
+    duplicates on its own, so a missing one costs atomicity under
+    concurrent writes and never the event itself.
     """
     existing = _unique_keys(session)
-    for name, label, prop, statement in SESSION_SCHEMA:
-        if existing is not None and (label, prop) in existing:
-            continue
-        try:
-            create_schema(session, statement)
-        except Exception as exc:
-            print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
+    create_all(session, [(name, statement) for name, label, prop, statement in SESSION_SCHEMA
+                         if existing is None or (label, prop) not in existing])
     indexed = _range_indexes(session)
-    for name, label, props, statement in SESSION_INDEXES:
-        if indexed is not None and (label, props) in indexed:
-            continue
-        try:
-            create_schema(session, statement)
-        except Exception as exc:
-            print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
+    create_all(session, [(name, statement) for name, label, props, statement in SESSION_INDEXES
+                         if indexed is None or (label, props) not in indexed])
 
 
 # The owner and project are written once, when the session is created, and
@@ -668,6 +694,9 @@ def event_record(session_id: str, event_name: str, props: dict) -> tuple[str, di
     return event_id, event_props
 
 
+_schema_checked = False
+
+
 def append_event(session, session_id: str, event_name: str, props: dict) -> str:
     """``append_session_event`` on a Neo4j session the caller already holds."""
     event_id, event_props = event_record(session_id, event_name, props)
@@ -679,7 +708,10 @@ def append_event(session, session_id: str, event_name: str, props: dict) -> str:
         or _transcript_model(event_props.get("transcript_path"))
         or None
     )
-    _ensure_session_schema(session)
+    global _schema_checked
+    if not _schema_checked:  # one hook can append its event more than once
+        _ensure_session_schema(session)
+        _schema_checked = True
     session.execute_write(_append_event, event_props, project, model)
     return event_id
 
@@ -725,7 +757,7 @@ def append_session_event(session_id: str, event_name: str, props: dict) -> str:
     Only harness lifecycle events become chain entries. The injection
     hook appends the same SessionStart event the capture hook does (the
     shared content hash collapses the two writes into one node) and then
-    records what it injected on that node via ``set_event_props``. The
+    records what it injected on that node (``record_prompt``). The
     graph shape mirrors the meta-knowledge-graph sister project::
 
         (:Session)-[:FIRST_EVENT]->(:SessionEvent)-[:NEXT]->(:SessionEvent)...
@@ -752,67 +784,28 @@ def append_session_event(session_id: str, event_name: str, props: dict) -> str:
             return append_event(session, session_id, event_name, props)
 
 
-def set_event_props(event_id: str, props: dict) -> None:
-    """Set additional properties on an already-appended :SessionEvent.
+RECORD_PROMPT = """
+MATCH (e:SessionEvent {event_id: $event_id})
+SET e.prompt_name = $name, e.prompt_source = $source
+WITH e
+MATCH (p:SystemPrompt {name: $name}) WHERE $source = 'neo4j'
+MERGE (e)-[:INJECTED_PROMPT]->(p)
+"""
 
-    The injection hook uses this to record what it injected on the
-    SessionStart event itself: the injection is not a lifecycle event,
-    the harness never announces one for it, so it must not appear in the
-    chain under a name of its own. It is something that happened at
-    session start, and the record keeps it there.
+
+def record_prompt(event_id: str, name: str, source: str) -> None:
+    """Note on a SessionStart event which system prompt it received.
+
+    The harness announces no event for the injection, so the record is on
+    the event it belongs to and the chain holds lifecycle events alone. A
+    prompt that came from the graph is linked: its node is never changed in
+    place, so the link says what the session was told. A bundled prompt
+    ships with the plugin and has no node.
     """
-    from neo4j import GraphDatabase
-
-    props = {k: v for k, v in props.items() if v is not None}
-    if not props:
-        return
-    uri, user, password, database = neo4j_config()
-    with GraphDatabase.driver(
-        uri,
-        auth=(user, password),
-        connection_timeout=2.0,
-        max_transaction_retry_time=5.0,
-    ) as driver:
-        with driver.session(database=database) as session:
-
-            def _set_props(tx):
-                tx.run(
-                    "MATCH (e:SessionEvent {event_id: $event_id}) "
-                    "SET e += $props",
-                    event_id=event_id,
-                    props=props,
-                ).consume()
-
-            session.execute_write(_set_props)
-
-
-def link_event_to_prompt(event_id: str, prompt_name: str) -> None:
-    """Link a SessionStart event to the SystemPrompt node it injected.
-
-    A prompt node is never changed in place, so the link alone says what
-    this session was told, and the event carries no copy of the text.
-    """
-    from neo4j import GraphDatabase
-
-    uri, user, password, database = neo4j_config()
-    with GraphDatabase.driver(
-        uri,
-        auth=(user, password),
-        connection_timeout=2.0,
-        max_transaction_retry_time=5.0,
-    ) as driver:
-        with driver.session(database=database) as session:
-
-            def _link(tx):
-                tx.run(
-                    "MATCH (e:SessionEvent {event_id: $event_id}) "
-                    "MATCH (p:SystemPrompt {name: $name}) "
-                    "MERGE (e)-[:INJECTED_PROMPT]->(p)",
-                    event_id=event_id,
-                    name=prompt_name,
-                ).consume()
-
-            session.execute_write(_link)
+    with graph_driver() as driver:
+        with driver.session(database=neo4j_config()[3]) as session:
+            session.execute_write(lambda tx: tx.run(
+                RECORD_PROMPT, event_id=event_id, name=name, source=source).consume())
 
 
 # The only keys ever copied out of the env file. Whatever else the file
@@ -828,9 +821,15 @@ ENV_KEYS = (
     "UAM_PROJECT_ID",
     "UAM_LLM_BACKEND",
     "UAM_LLM_MODEL",
+    "UAM_LLM_NUM_RETRIES",
     "UAM_CLAUDE_CLI_MODEL",
+    "UAM_CLAUDE_CLI_TIMEOUT",
     "UAM_EMBEDDING_MODEL",
     "UAM_TASK_MATCH_THRESHOLD",
+    "UAM_LEARNING_INJECT_THRESHOLD",
+    "UAM_TASK_INJECT_THRESHOLD",
+    "UAM_REPORTED_INJECT_THRESHOLD",
+    "UAM_FAILURE_INJECT_THRESHOLD",
     "UAM_PROFILE",
     "UAM_PROFILE_CHARS",
     "UAM_MAINTENANCE",
@@ -984,6 +983,22 @@ def load_env() -> None:
     for key in ENV_KEYS:
         if key in values:
             os.environ.setdefault(key, values[key])
+
+
+OFF = ("off", "none", "no", "false", "0")
+
+
+def turned_off(name: str) -> bool:
+    return (os.getenv(name) or "").strip().lower() in OFF
+
+
+def number_setting(name: str, default, least=0):
+    """A number from the environment, of the default's type. The default
+    stands in for a value that is missing or no number."""
+    try:
+        return max(least, type(default)(os.getenv(name) or default))
+    except ValueError:
+        return default
 
 
 def neo4j_config() -> tuple[str, str, str, str]:

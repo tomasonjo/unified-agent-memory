@@ -13,11 +13,15 @@ import pytest
 import episodes
 import extract_memory as em
 import recall
+import serving
+import tasks
 from conftest import (
     ANALYST,
     MARIA,
+    PROJECT,
     ROOT,
     TEST_DATABASE,
+    capture,
     observation,
     summary,
     turn,
@@ -196,3 +200,35 @@ def test_an_unreachable_store_costs_the_block_not_the_session(graph):
     done = run_hook(start("s-analyst"), NEO4J_URI="bolt://127.0.0.1:1")
     assert done.returncode == 0 and done.stdout == ""
     assert time.monotonic() - started < 10
+
+
+def test_a_late_hook_delivers_what_it_has_and_leaves_a_line(monkeypatch, tmp_path, capsys):
+    """The harness would end the hook and drop the instructions too."""
+    monkeypatch.setenv("UAM_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(recall, "BUDGET", time.monotonic() - recall.STARTED + 0.5)
+    monkeypatch.setattr(recall, "STEPS", {"UserPromptSubmit": (
+        lambda *_: "instructions", lambda *_: time.sleep(2) or "learnings")})
+    monkeypatch.setattr(recall, "read_payload", lambda: {
+        "session_id": "s1", "hook_event_name": "UserPromptSubmit", "prompt": "Run it."})
+    left = []
+    monkeypatch.setattr(recall, "_abandon", lambda: left.append(True))
+    assert recall.main() == 0 and left
+    printed = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert printed["additionalContext"] == "instructions"
+    lines = (tmp_path / "logs" / "recall.log").read_text().splitlines()
+    assert len(lines) == 1
+    assert lines[0].endswith("cut short event=UserPromptSubmit session=s1 blocks=1")
+
+
+def test_a_failed_match_does_not_lose_the_tasks_instructions(graph, monkeypatch, capsys):
+    tasks.publish(graph.session, PROJECT, {
+        "name": "renewal-brief", "title": "Renewal brief", "instructions": "1. Read the export."})
+    capture("s1", "SessionStart", source="startup")
+    monkeypatch.setattr(recall, "BUDGET", 1e6)
+    monkeypatch.setattr(serving, "prompt_learnings", lambda *_: 1 / 0)
+    monkeypatch.setattr(recall, "embed", lambda text: [0.1] * 384)
+    monkeypatch.setattr(recall, "read_payload", lambda: {
+        "session_id": "s1", "hook_event_name": "UserPromptSubmit", "cwd": str(ROOT),
+        "prompt": "Run the renewal-brief skill.", "prompt_id": "p1"})
+    assert recall.main() == 0
+    assert "1. Read the export." in capsys.readouterr().out

@@ -41,12 +41,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import socket
 import sys
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 
 HOOK_DIR = Path(__file__).resolve().parent
@@ -66,8 +63,12 @@ from common import (  # noqa: E402
     load_env,
     neo4j_config,
     project_id,
+    worker_log,
 )
 from instructions import Edit, Edited, Rejected  # noqa: E402
+from lease import Lease  # noqa: E402
+
+log = worker_log("distill")
 
 JOB = "distill"
 ATTEMPTS = 2
@@ -75,18 +76,12 @@ ATTEMPTS = 2
 # something about them or the text to change. By hand, they are tried again.
 MAX_REJECTED_RUNS = 3
 OUTPUT_TOKENS = 4_000
-LEASE_SECONDS = 900
 # One draft stays short enough to read. The oldest learnings go first, and
 # the next pass offers the rest.
 MAX_OFFERED = 15
 MAX_CHANGES = 4
 MAX_CHECK_CHARS = 200
 MAX_TURNED_DOWN = 8  # the newest ones the model is told about
-
-
-def log(message: str) -> None:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"{stamp} [distill] {message}", file=sys.stderr, flush=True)
 
 
 def _complete(messages, max_tokens: int) -> str:
@@ -125,7 +120,8 @@ RETURN DISTINCT m.id AS id
 CANDIDATES = """
 MATCH (l:Learning)
 WHERE l.id IN $ids AND l.status = 'trusted'
-  AND NOT EXISTS { MATCH (l)-[:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served }
+  AND NOT EXISTS { MATCH (l)-[:CONFLICTS_WITH]-(o:Learning)
+                   WHERE o.status IN $served AND o.scope = 'project' }
 RETURN l {.id, .display_id, .statement, .kind, .origin, .created_at} AS l
 ORDER BY l.created_at, l.id
 """
@@ -149,7 +145,7 @@ def qualifying(run, project: str, task_key: str) -> list[dict]:
     for row in rows:
         if supported(row["l"]["origin"], backing[row["l"]["id"]]["people"]):
             out.append({**row["l"],
-                        "person": row["l"]["origin"] in learnings.PERSON_ORIGINS})
+                        "person": row["l"]["origin"] in serving.PERSON_ORIGINS})
     return out
 
 
@@ -536,12 +532,6 @@ def _check_of(item: dict, basis: list[str]) -> str:
 
 # --- the job ----------------------------------------------------------------------------
 
-LEASE = em.LEASE.replace("(s:Session {session_id: $session_id})", "(s:Task {key: $session_id})"
-                         ).replace("extraction_lease", "distill_lease")
-RELEASE = em.RELEASE.replace("(s:Session {session_id: $session_id})", "(s:Task {key: $session_id})"
-                             ).replace("extraction_lease", "distill_lease")
-
-
 @dataclass
 class Outcome:
     task: str
@@ -602,11 +592,9 @@ def draft_task(db, project: str, task: dict, dry_run: bool = False,
                by_hand: bool = False) -> Outcome:
     """Draft one task's next version, when one is due."""
     run = episodes.reader(db)
-    name, owner = task["name"], f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
-    if not dry_run:
-        rows = em._write(db, LEASE, session_id=task["key"], owner=owner, seconds=LEASE_SECONDS)
-        if not rows or not rows[0]["free"]:
-            return Outcome(name, "skipped", "another job is drafting it")
+    name, lease = task["name"], Lease(db, "distill", "Task", task["key"])
+    if not dry_run and not lease.acquire():
+        return Outcome(name, "skipped", "another job is drafting it")
     try:
         found = plan(run, project, task)
         if not found.due:
@@ -644,7 +632,7 @@ def draft_task(db, project: str, task: dict, dry_run: bool = False,
         return outcome
     finally:
         if not dry_run:
-            em._write(db, RELEASE, session_id=task["key"], owner=owner)
+            lease.release()
 
 
 def _store(db, project: str, found: Plan, checked: Checked) -> str:

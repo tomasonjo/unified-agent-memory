@@ -46,18 +46,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import socket
-import sys
 import uuid
 from dataclasses import dataclass, field
+from datetime import timezone
 
 import episodes
 import extract_memory as em
 import learnings
 import serving
-from common import create_schema
+from common import create_schema, number_setting, turned_off, worker_log
+from lease import Lease
+
+log = worker_log("profile")
 
 JOB = "profile"
 CHANNEL = "profile"
@@ -70,12 +71,10 @@ ANSWERS = 2
 # After this many runs that ended without a profile in a day, the same set
 # of learnings waits: every turn of the person would try it again.
 MAX_FAILURES = 3
-LEASE_SECONDS = 900
 ROWS = serving.RECAP_PER_SCOPE
 
 # A stale learning waits for a confirmation, which a line cannot say and a
 # row can. A fact or a pitfall is no way of working, whoever it is about.
-STATUSES = ("candidate", "trusted")
 KINDS = ("preference", "procedure")
 # Why the model may leave a statement out, and the two reasons code gives.
 REASONS = ("opinion", "instruction", "not_about_work")
@@ -97,19 +96,7 @@ FRAMING = (
 
 
 def enabled() -> bool:
-    return (os.getenv("UAM_PROFILE") or "").strip().lower() not in (
-        "off", "none", "false", "0")
-
-
-def max_chars() -> int:
-    try:
-        return max(0, int(os.getenv("UAM_PROFILE_CHARS") or MAX_CHARS))
-    except ValueError:
-        return MAX_CHARS
-
-
-def log(message: str) -> None:
-    print(f"[profile] {message}", file=sys.stderr, flush=True)
+    return not turned_off("UAM_PROFILE")
 
 
 # --- the person's learnings -----------------------------------------------------
@@ -218,7 +205,7 @@ def classify(row: dict) -> str:
     """
     if row["pending"]:
         return "pending"
-    if (row["l"]["status"] not in STATUSES or row["l"]["kind"] not in KINDS
+    if (row["l"]["status"] not in serving.HOLDS or row["l"]["kind"] not in KINDS
             or row["project_conflicts"]):
         return "row"
     return "replaced" if row["newer"] else "source"
@@ -230,13 +217,13 @@ def last_used(row: dict) -> str:
               row["l"].get("created_at") if not row["l"].get("observed_at") else None,
               row.get("applied"), row.get("fetched")]
     natives = [episodes._native(stamp) for stamp in stamps if stamp is not None]
-    return max((n.astimezone(em.timezone.utc).isoformat() for n in natives if n), default="")
+    return max((n.astimezone(timezone.utc).isoformat() for n in natives if n), default="")
 
 
 def load(run, user: str) -> State:
     state = State(user)
     for row in run(OWN, user=user, served=serving.SERVED,
-                   person=list(learnings.PERSON_ORIGINS)):
+                   person=list(serving.PERSON_ORIGINS)):
         row["class"] = classify(row)
         state.rows[row["l"]["display_id"]] = row
     found = run(CURRENT, user=user)
@@ -474,13 +461,6 @@ ENSURE_SCHEMA = (
     "FOR (p:UserProfile) REQUIRE p.id IS UNIQUE"
 )
 
-# The jobs' lease statements, on the person: two of their sessions can end
-# at the same moment.
-LEASE, RELEASE = (
-    text.replace("extraction_lease", "profile_lease")
-    .replace("(s:Session {session_id: $session_id})", "(s:User {user_id: $user})")
-    for text in (em.LEASE, em.RELEASE))
-
 SESSION_OWNER = """
 MATCH (s:Session {session_id: $session_id}) RETURN s.user_id AS user
 """
@@ -489,13 +469,6 @@ FAILURES = """
 MATCH (r:ExtractionRun {job: 'profile', user_id: $user, source_key: $key})
 WHERE r.status IN ['failed', 'rejected'] AND r.created_at >= datetime() - duration('P1D')
 RETURN count(r) AS failures
-"""
-
-LOCK_AND_CHECK = """
-MATCH (u:User {user_id: $user})
-SET u._uam_lock = true
-RETURN coalesce(u.profile_lease_owner = $owner
-                AND u.profile_lease_until > datetime(), false) AS leased
 """
 
 CREATE = """
@@ -508,7 +481,6 @@ FOREACH (o IN CASE WHEN old IS NULL THEN [] ELSE [old] END |
   CREATE (p)-[:REPLACES]->(o)
   SET o.status = 'replaced', o.replaced_at = datetime()
 )
-REMOVE u._uam_lock
 """
 
 LINK_SOURCES = """
@@ -577,7 +549,7 @@ def draft(state: State) -> Draft:
                 {"role": "user", "content": f"That answer was not accepted: {exc}. "
                  "Return the whole JSON again with this corrected."}]
     result.left_out.update(left)
-    result.lines, lost = fit(lines, used, max_chars())
+    result.lines, lost = fit(lines, used, number_setting("UAM_PROFILE_CHARS", MAX_CHARS))
     result.left_out.update({ref: NO_ROOM for ref in lost})
     return result
 
@@ -601,7 +573,7 @@ def _record(db, state: State, session_id: str | None, status: str, error: str) -
     em._write(db, em.RECORD_RUN, props={k: v for k, v in props.items() if v is not None})
 
 
-def commit(db, state: State, result: Draft, owner: str, session_id: str | None) -> int:
+def commit(db, state: State, result: Draft, lease: Lease, session_id: str | None) -> int:
     """Store the profile as the next version, in one transaction.
 
     Raises ``Stale`` when the lease moved on or the person's learnings
@@ -621,9 +593,7 @@ def commit(db, state: State, result: Draft, owner: str, session_id: str | None) 
                                      for ref, reason in sorted(result.left_out.items())])}
 
     def work(tx) -> None:
-        head = tx.run(LOCK_AND_CHECK, user=state.user, owner=owner).single()
-        if not head or not head["leased"]:
-            raise em.Stale("the lease expired or passed to another worker")
+        lease.check(tx)
         latest = load(lambda cypher, **params: [r.data() for r in tx.run(cypher, **params)],
                       state.user)
         if latest.key != state.key:
@@ -650,24 +620,23 @@ def refresh(db, user: str | None, session_id: str | None = None) -> str:
     if not enabled() or not user or user == "unknown":
         return "off"
     run = episodes.reader(db)
-    owner = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
+    lease = Lease(db, "profile", "User", user)
     outcome = "unchanged"
     for _ in range(4):
         if not needed(load(run, user)):
             return outcome
-        rows = em._write(db, LEASE, user=user, owner=owner, seconds=LEASE_SECONDS)
-        if not rows or not rows[0]["free"]:
+        if not lease.acquire():
             return "held elsewhere"
         try:
-            outcome, again = _refresh(db, run, user, owner, session_id)
+            outcome, again = _refresh(db, run, user, lease, session_id)
         finally:
-            em._write(db, RELEASE, user=user, owner=owner)
+            lease.release()
         if not again:
             return outcome
     return outcome
 
 
-def _refresh(db, run, user: str, owner: str, session_id: str | None) -> tuple[str, bool]:
+def _refresh(db, run, user: str, lease: Lease, session_id: str | None) -> tuple[str, bool]:
     """One attempt under the lease: the outcome, and whether to look again."""
     state = load(run, user)
     what = needed(state)
@@ -687,7 +656,7 @@ def _refresh(db, run, user: str, owner: str, session_id: str | None) -> tuple[st
         result = pruned(state)
     create_schema(db, ENSURE_SCHEMA)
     try:
-        version = commit(db, state, result, owner, session_id)
+        version = commit(db, state, result, lease, session_id)
     except em.Stale as exc:
         return f"stale: {exc}", True
     return (f"version {version} · {what} · {len(result.lines)} lines · "

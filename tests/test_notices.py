@@ -33,7 +33,7 @@ def mail(monkeypatch):
     for name, value in {"HOST": "127.0.0.1", "PORT": str(server.port), "USER": SENDER,
                         "PASSWORD": "for-this-test", "FROM": SENDER, "TO": MARIA}.items():
         monkeypatch.setenv(f"UAM_MAIL_{name}", value)
-    monkeypatch.setenv("UAM_MAIL_RETRIES", "")
+    monkeypatch.setattr(notify, "RETRY_WAITS", ())
     monkeypatch.setattr(notify, "LEARNING_WAIT", 0)
     monkeypatch.setattr(notify, "APPROVAL_WAIT", 0)
     yield server
@@ -156,6 +156,24 @@ def test_a_result_with_a_sentence_after_it_is_the_path_alone(graph, mail, tmp_pa
     run.end()
     assert "Result: briefs/2026-08-24.md (project" in mail.bodies()[0]
     assert "version 1" not in mail.bodies()[0]
+
+
+@pytest.mark.graph
+def test_a_run_does_not_ask_whether_to_publish_a_draft(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    said = run.report("Should draft-1 be published?", "Publish draft-1?",
+                      "Do you approve the draft letter to Greywell?", result=run.write())
+    assert said.count("was left out") == 2
+    assert graph.value("MATCH (q:Question) RETURN collect(q.text)") == [
+        "Do you approve the draft letter to Greywell?"]
+
+
+@pytest.mark.graph
+def test_a_path_keeps_its_underscores(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    run.report(result=run.write("_drafts_/brief_.md"))
+    run.end()
+    assert "Result: _drafts_/brief_.md (project" in mail.bodies()[0]
 
 
 @pytest.mark.graph
@@ -518,7 +536,7 @@ def test_an_answer_given_meanwhile_is_not_asked_in_the_late_mail(graph, mail, tm
 @pytest.mark.graph
 def test_the_worker_tries_again_while_it_lives(graph, mail, tmp_path, monkeypatch):
     mail.mode = "busy"
-    monkeypatch.setenv("UAM_MAIL_RETRIES", "1,1")
+    monkeypatch.setattr(notify, "RETRY_WAITS", (1, 1))
     monkeypatch.setattr(notify, "pause", lambda s: setattr(mail, "mode", "take"))
     run = Brief(graph, tmp_path)
     run.report(result=run.write())
@@ -531,7 +549,7 @@ def test_the_worker_tries_again_while_it_lives(graph, mail, tmp_path, monkeypatc
                                          ("refuse", "refused the recipient")])
 def test_a_lasting_error_is_shown_at_the_next_session(graph, mail, tmp_path, monkeypatch, mode, words):
     mail.mode = mode
-    monkeypatch.setenv("UAM_MAIL_RETRIES", "1,1,1")
+    monkeypatch.setattr(notify, "RETRY_WAITS", (1, 1, 1))
     monkeypatch.setattr(notify, "pause", lambda s: pytest.fail("no use in waiting"))
     run = Brief(graph, tmp_path)
     run.report(SIGNER, summary="Two customers need action.", result=run.write())
@@ -613,6 +631,17 @@ def test_without_an_account_the_next_session_shows_the_report(graph, tmp_path, m
     assert "has not received by mail" in block and block.count(SIGNER) == 1
     assert "Two customers need action." in screen and f"q1. {SIGNER}" in screen
     assert notice(graph)["status"] == "shown"
+
+
+@pytest.mark.graph
+def test_the_newest_reports_come_first(graph):
+    for day in (3, 1, 4, 2, 5):
+        graph.session.run(
+            "CREATE (:Notice {id: $day, user_id: $user, status: 'waiting', subject: $day, "
+            "created_at: datetime() - duration({days: toInteger($day)})})",
+            day=str(day), user=MARIA).consume()
+    found = notices.to_show(episodes.reader(graph.session), MARIA)
+    assert [n["subject"] for n in found] == ["1", "2", "3", "4", "5"]
 
 
 @pytest.mark.graph

@@ -76,7 +76,7 @@ HOOK_DIR = Path(__file__).resolve().parent
 if str(HOOK_DIR) not in sys.path:
     sys.path.insert(0, str(HOOK_DIR))
 
-from common import LLM_SUBPROCESS_SENTINEL  # noqa: E402
+from common import LLM_SUBPROCESS_SENTINEL, number_setting  # noqa: E402
 
 DEFAULT_LLM_MODEL = "anthropic/claude-haiku-4-5"
 DEFAULT_CLAUDE_CLI_MODEL = "haiku"
@@ -106,13 +106,6 @@ def llm_backend() -> str:
 
 def llm_model() -> str:
     return os.getenv("UAM_LLM_MODEL") or DEFAULT_LLM_MODEL
-
-
-def num_retries() -> int:
-    try:
-        return max(0, int(os.getenv("UAM_LLM_NUM_RETRIES", DEFAULT_NUM_RETRIES)))
-    except ValueError:
-        return DEFAULT_NUM_RETRIES
 
 
 def embedding_model() -> str:
@@ -244,7 +237,7 @@ def _complete_litellm(
     kwargs: dict = {
         "model": model_name,
         "messages": messages,
-        "num_retries": num_retries(),
+        "num_retries": number_setting("UAM_LLM_NUM_RETRIES", DEFAULT_NUM_RETRIES),
     }
     if api_key:
         kwargs["api_key"] = api_key
@@ -502,7 +495,7 @@ def _complete_claude_cli_once(messages: list[dict[str, str]]) -> str:
 
 def _complete_claude_cli(messages: list[dict[str, str]]) -> str:
     """:func:`_complete_claude_cli_once` with retries and backoff."""
-    retries = num_retries()
+    retries = number_setting("UAM_LLM_NUM_RETRIES", DEFAULT_NUM_RETRIES)
     last_exc: Exception | None = None
     for attempt in range(retries + 1):
         try:

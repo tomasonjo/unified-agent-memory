@@ -39,7 +39,7 @@ and the module imports with the standard library alone.
 from __future__ import annotations
 
 import json
-import os
+import math
 import re
 import sys
 from dataclasses import dataclass, field
@@ -48,14 +48,13 @@ from difflib import SequenceMatcher
 
 import episodes
 import serving
-from common import create_schema
+from common import create_all, number_setting
 from extract_memory import Message, _cut, window_messages
 
 KINDS = ("fact", "preference", "procedure", "pitfall")
 SCOPES = ("user", "project")
 # ``user_confirmed`` is set when a person confirms a statement as worded.
 # Nothing here writes it, but it counts as a person's words.
-PERSON_ORIGINS = ("user_stated", "user_confirmed")
 MIN_WORDS = 3
 TASK_CHARS = 120
 # How many stored learnings the safety and consistency check is shown.
@@ -136,26 +135,10 @@ VECTOR_INDEX_QUERY = serving.LEARNING_VECTOR_INDEX_QUERY
 
 
 def ensure_learning_schema(session, vectors: bool = False) -> None:
-    """Create the constraints and retrieval indexes that are missing.
-
-    One statement per transaction, failures reported rather than raised,
-    as for the episode schema: the search skips a leg whose index is
-    missing.
-    """
-    for name, statement in LEARNING_SCHEMA:
-        try:
-            create_schema(session, statement)
-        except Exception as exc:
-            print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
-    indexes = [(FULLTEXT_INDEX, FULLTEXT_INDEX_QUERY)]
+    """Create the constraints and retrieval indexes that are missing."""
+    create_all(session, LEARNING_SCHEMA + ((FULLTEXT_INDEX, FULLTEXT_INDEX_QUERY),))
     if vectors:
         serving.ensure_serving_indexes(session)
-    for name, statement in indexes:
-        try:
-            create_schema(session, statement)
-            session.run("CALL db.awaitIndex($name, 30)", name=name).consume()
-        except Exception as exc:
-            print(f"[uam] index {name} unavailable: {exc}", file=sys.stderr)
 
 
 # --- the window ---------------------------------------------------------------
@@ -659,19 +642,21 @@ def task_key(name: str) -> str:
     return " ".join(name.lower().split())
 
 
-def task_threshold() -> float:
-    try:
-        return float(os.getenv("UAM_TASK_MATCH_THRESHOLD") or TASK_MATCH_THRESHOLD)
-    except ValueError:
-        return TASK_MATCH_THRESHOLD
+# In C from Python 3.12 on. A pass over a large store compares every pair.
+dot = getattr(math, "sumprod", None) or (lambda a, b: sum(x * y for x, y in zip(a, b)))
+
+
+def unit(vector: list[float]) -> list[float]:
+    """``vector`` at length 1: the ``dot`` of two such is their cosine."""
+    length = math.sqrt(dot(vector, vector))
+    return [x / length for x in vector] if length else []
 
 
 def cosine(a: list[float], b: list[float]) -> float:
     if not a or not b or len(a) != len(b):
         return -1.0
-    dot = sum(x * y for x, y in zip(a, b))
-    norm = (sum(x * x for x in a) ** 0.5) * (sum(y * y for y in b) ** 0.5)
-    return dot / norm if norm else -1.0
+    norm = math.sqrt(dot(a, a) * dot(b, b))
+    return dot(a, b) / norm if norm else -1.0
 
 
 TASK_PATTERNS = """
@@ -684,8 +669,6 @@ RETURN t.key AS key, t.name AS name, t.name_embedding AS embedding,
 def add_request(pattern: dict, request: str | None, embed) -> None:
     """Keep the session's request on the pattern, the five most recent, and
     embed the pattern's name together with them for the task leg."""
-    from questions import redact
-
     request = redact(" ".join(str(request or "").split()))[:500]
     if not request:
         return
@@ -710,7 +693,8 @@ class TaskResolver:
     def __init__(self, run, embed, threshold: float | None = None):
         self.patterns = {row["key"]: row for row in run(TASK_PATTERNS)}
         self.embed = embed
-        self.threshold = task_threshold() if threshold is None else threshold
+        self.threshold = threshold if threshold is not None else number_setting(
+            "UAM_TASK_MATCH_THRESHOLD", TASK_MATCH_THRESHOLD)
 
     def resolve(self, name: str) -> dict:
         """``{key, name, embedding}`` of the pattern ``name`` belongs to."""
@@ -767,6 +751,30 @@ def credential(text: str) -> str | None:
             for secret in scan_line(line):
                 return secret.type
     return None
+
+
+_SPOKEN = re.compile(
+    r"\b(pass(?:word|wd|code|phrase)|api[ _-]?key|secret|(?:access|auth|bearer)[ _-]?token|pin)"
+    r"(?:(\s*(?:is|was|:|=)\s*)(?!(?:not|missing|expired|wrong|needed|required|unknown|set)\b)\S+"
+    # "The CRM password for Ethan is Spring2027!": letters and digits in one word.
+    r"|(?:[^\w\n]+\w+){0,5}?[^\w\n]+(?=[^\s\d]*\d)(?=[^\sa-z]*[a-z])[^\s,;]{6,})",
+    re.I)
+REMOVED = "[left out: it looked like a password or key]"
+
+
+def redact(text: str) -> str:
+    """``text`` with anything that looks like a credential left out."""
+    text = _SPOKEN.sub(lambda m: f"{m.group(1)} {REMOVED}", text or "")
+    try:
+        found = credential(text)
+    except ImportError:
+        found = None
+    if not found:
+        return text
+    text = " ".join(REMOVED if credential(word) else word
+                    for word in text.split(" "))
+    # A key that only its surroundings give away: nothing of the text stays.
+    return REMOVED if credential(text) else text
 
 
 def origin(roles) -> str:
@@ -1085,8 +1093,8 @@ class Decision:
 
 def _protected(target: dict, proposal: Proposal) -> bool:
     """True when a newer ``proposal`` may not replace the stored target."""
-    return target.get("origin") in PERSON_ORIGINS or (
-        target.get("status") == "trusted" and proposal.origin not in PERSON_ORIGINS)
+    return target.get("origin") in serving.PERSON_ORIGINS or (
+        target.get("status") == "trusted" and proposal.origin not in serving.PERSON_ORIGINS)
 
 
 def decide(proposal: Proposal, verdict: Verdict, stored: list[dict], owner: str) -> Decision:
@@ -1117,7 +1125,7 @@ def decide(proposal: Proposal, verdict: Verdict, stored: list[dict], owner: str)
         return Decision("new", proposal)
     seen, stored_seen = proposal.observed_at, episodes._native(target.get("observed_at"))
     newer = not (seen and stored_seen and seen < stored_seen)
-    protected = _protected(target, proposal) if newer else proposal.origin in PERSON_ORIGINS
+    protected = _protected(target, proposal) if newer else proposal.origin in serving.PERSON_ORIGINS
     if same_scope and not protected:
         action = "supersede" if newer else "superseded"
         return Decision(action, proposal, target, verdict.date, verdict.reason, newer)
@@ -1125,6 +1133,22 @@ def decide(proposal: Proposal, verdict: Verdict, stored: list[dict], owner: str)
 
 
 # --- the learning writer --------------------------------------------------------
+
+# Learnings, and what they were merged into, held until the transaction
+# ends. The lock is taken by the write and outlives the property. Without
+# it, a maintenance pass can merge a learning between the moment a writer
+# reads it and the moment it writes to it.
+LOCK = """
+MATCH (t:Learning)-[:MERGED_INTO*0..20]->(l:Learning) WHERE t.id IN $ids
+SET l._uam_lock = true
+REMOVE l._uam_lock
+"""
+
+
+def lock(tx, ids: list[str]) -> None:
+    if ids:
+        tx.run(LOCK, ids=ids).consume()
+
 
 # A target that the maintenance pass merged since the judge saw it counts
 # as the learning it was merged into.
@@ -1175,12 +1199,13 @@ SET l.observed_at = coalesce(newest, l.observed_at),
 """.replace("__INDEPENDENT__", serving.INDEPENDENT)
 
 # A person who states a stale learning again says that it still holds, and
-# so does a session that finds it again without having received it.
+# so does a session that finds it again without having received it. It is a
+# candidate until the next maintenance pass has compared it again.
 HOLDS_AGAIN = """
 MATCH (l:Learning) WHERE l.id IN $ids AND l.status = 'stale'
   AND EXISTS { MATCH (l)-[x:EVIDENCED_BY {run_id: $run_id}]->(e:SessionEvent)
                WHERE x.role = 'user' OR __INDEPENDENT__ }
-SET l.status = coalesce(l.status_before_stale, 'candidate')
+SET l.status = 'candidate'
 """.replace("__INDEPENDENT__", serving.INDEPENDENT)
 
 LINK_TASKS = """
@@ -1277,6 +1302,7 @@ def write(tx, decisions: list[Decision], run_id: str, session_id: str, key: str,
     written = Written()
     live = [d for d in decisions if d.action != "drop"]
     targets = sorted({d.target["id"] for d in live if d.target})
+    lock(tx, targets)
     status = {
         row["id"]: row
         for row in tx.run(TARGET_STATUS, ids=targets).data()

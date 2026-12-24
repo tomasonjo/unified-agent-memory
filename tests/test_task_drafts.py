@@ -17,9 +17,8 @@ import common
 import episodes
 import instructions as text_of
 import presence
-import recall
 import tasks
-from conftest import MARIA, PROJECT, ROOT, TEST_DATABASE, capture
+from conftest import MARIA, PROJECT, ROOT, TEST_DATABASE, beside_prompt, capture
 
 ETHAN = "ethan@company.com"
 KEY = tasks.key(PROJECT, "renewal-brief")
@@ -239,7 +238,7 @@ def test_a_scheduled_run_cannot_decide(brief):
 @graph_test
 def test_a_person_who_answers_in_the_runs_own_session_decides(brief):
     name = drafted(brief)
-    block = recall.prompt_context(brief.session, {
+    block = beside_prompt(brief.session, {
         "session_id": "s-run", "hook_event_name": "UserPromptSubmit", "cwd": str(ROOT),
         "prompt": SCHEDULED, "prompt_id": "p0"})
     assert "draft-1" in block
@@ -283,7 +282,7 @@ def test_a_headless_session_cannot_approve_by_prompt(brief, monkeypatch):
     name = drafted(brief)
     shown(brief, "s1")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ATTENDED", "0")
-    recall.prompt_context(brief.session, {
+    beside_prompt(brief.session, {
         "session_id": "s1", "hook_event_name": "UserPromptSubmit", "cwd": str(ROOT),
         "prompt": "publish draft-1", "prompt_id": "p9"})
     assert brief.value("MATCH (e:SessionEvent {prompt_id: 'p9'}) RETURN e.attended") is False
@@ -669,7 +668,7 @@ def test_showing_a_task_without_a_draft_or_without_a_node(brief):
 
 def deliver(graph, session_id: str = "s-brief") -> str:
     capture(session_id, "SessionStart", source="startup")
-    return recall.prompt_context(graph.session, {
+    return beside_prompt(graph.session, {
         "session_id": session_id, "hook_event_name": "UserPromptSubmit", "cwd": str(ROOT),
         "prompt": "Run the renewal-brief skill."})
 
@@ -729,11 +728,20 @@ def test_an_agents_replacement_does_not_override_an_approved_line(brief):
     ("SET l.status = 'stale', l.stale_reason = 'The term list moved.'",
      "may no longer hold: The term list moved."),
     ("CREATE (l)-[:CONFLICTS_WITH]->(:Learning {id: 'x', display_id: 'l77', status: 'candidate', "
+     "scope: 'project', "
      "statement: 'List payers only.'})", "open conflict with #l77: “List payers only.”"),
 ])
 def test_other_changes_of_a_source_are_told(brief, change, said):
     brief.session.run(f"MATCH (l:Learning {{display_id: 'l1'}}) {change}").consume()
     assert said in deliver(brief)
+
+
+@graph_test
+def test_a_private_preference_stays_out_of_the_notice_about_a_source(brief):
+    learned(brief, "l77", "I want payers only.", scope="user")
+    brief.session.run("MATCH (a:Learning {display_id: 'l1'}), (b:Learning {display_id: 'l77'}) "
+                      "CREATE (b)-[:CONFLICTS_WITH]->(a)").consume()
+    assert "payers only" not in deliver(brief)
 
 
 @graph_test

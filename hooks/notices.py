@@ -16,9 +16,9 @@ nothing here reads a mailbox, and the person answers in a session.
 
 A notice is sent when there is news a person can act on: a result, a
 question, a proposed change to the task, or trouble. What the run learned
-is not in it: later sessions get that where it applies. Trouble includes a run that waits for an approval,
-one that stopped halfway, and one that never started, which only a later
-session or run can notice (``sweep``).
+is not in it: later sessions get that where it applies. Trouble includes a
+run that waits for an approval, one that stopped halfway, and one that never
+started, which only a later session or run can notice (``sweep``).
 
 Statuses of a notice:
 
@@ -33,6 +33,7 @@ Statuses of a notice:
 - ``waiting``: no mail account is set, so the next session shows it.
 - ``shown``: a session showed it instead of a mail.
 - ``quiet``: the same trouble as a mail of the last day.
+- ``superseded``: the mail of the task's next run went out first and names it.
 
 Text that a run or a stored learning supplies can come from a web page or
 a customer record. It is flattened to one line, clipped, scanned for
@@ -55,10 +56,12 @@ from email.utils import format_datetime, formataddr
 from pathlib import Path
 
 import episodes
+import learnings
 import presence
 import questions
 import serving
 import tasks
+from common import create_all, number_setting
 
 SUMMARY_CHARS = 280
 RESULT_CHARS = 160
@@ -86,18 +89,11 @@ ENSURE_SCHEMA = (
 
 
 def ensure_schema(session) -> None:
-    questions.create_schema(session, ENSURE_SCHEMA + questions.ENSURE_SCHEMA)
+    create_all(session, ENSURE_SCHEMA + questions.ENSURE_SCHEMA)
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
-
-
-def question_days() -> int:
-    try:
-        return max(1, int(os.getenv("UAM_QUESTION_DAYS") or QUESTION_DAYS))
-    except ValueError:
-        return QUESTION_DAYS
 
 
 # --- the mail account --------------------------------------------------------------
@@ -261,10 +257,13 @@ def unlinked(text: str) -> str:
     return _LINK.sub("[link left out]", text)
 
 
-def safe(value, limit: int) -> str:
-    """Text from a run or a record as it may stand in a mail."""
-    text = questions.redact(unlinked(_MARKS.sub("", questions.plain(value))))
-    return shorten(text, limit)
+def safe(value, limit: int, markdown: bool = True) -> str:
+    """Text from a run or a record as it may stand in a mail. A path is not
+    ``markdown``: the underscores of ``_drafts_/brief.md`` belong to its name."""
+    text = questions.plain(value)
+    if markdown:
+        text = _MARKS.sub("", text)
+    return shorten(learnings.redact(unlinked(text)), limit)
 
 
 ABBREVIATED = re.compile(
@@ -280,6 +279,10 @@ def shorten(text: str, limit: int) -> str:
             if not ABBREVIATED.search(text[:m.end()])]
     if ends and ends[-1] >= limit // 2:
         return text[:ends[-1]]
+    return _cut(text, limit)
+
+
+def _cut(text: str, limit: int) -> str:
     return text[:limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
 
 
@@ -288,8 +291,7 @@ def _topic(text: str) -> str:
     more than the one that leads up to it."""
     asks = [s for s in re.split(r"(?<=[.!?])\s+", text) if s.endswith("?")]
     text = asks[-1] if asks else text
-    return text if len(text) <= SHORT_CHARS else (
-        text[:SHORT_CHARS - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…")
+    return text if len(text) <= SHORT_CHARS else _cut(text, SHORT_CHARS)
 
 
 def _sentence(text: str) -> str:
@@ -340,6 +342,10 @@ def task_key(state: dict) -> str | None:
             if state.get("scheduled_task") else None)
 
 
+# "Publish draft-1?": the mail and the person's next session show the draft.
+_ABOUT_A_DRAFT = re.compile(r"(?=.*\b(?:publish|approv|accept|reject))(?=.*\bdraft-\d)", re.I)
+
+
 def report(run, write, *, user: str, outcome: str, summary: str, result: str | None = None,
            asked: list | None = None, applied: list | None = None,
            tool_use_id: str | None = None, embed=None) -> str:
@@ -370,6 +376,10 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
     for number, entry in enumerate(asked or [], start=1):
         entry = entry if isinstance(entry, dict) else {"text": str(entry)}
         full = safe(entry.get("text"), 4000)
+        if _ABOUT_A_DRAFT.search(full):
+            notes.append(f"Question {number} was left out. The person hears of a proposed change "
+                         "to the instructions without it.")
+            continue
         text = shorten(full, questions.TEXT_CHARS)
         if text != full and "?" in text:  # half a question cannot be answered
             text = text[:text.rindex("?") + 1]
@@ -399,7 +409,7 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
 
     def store(tx):
         tx.run(STORE_REPORT, session_id=state["session_id"], id=notice_id(state["session_id"]),
-               outcome=outcome, summary=said, result=safe(result, RESULT_CHARS) or None,
+               outcome=outcome, summary=said, result=safe(result, RESULT_CHARS, markdown=False) or None,
                applied=names).consume()
         return questions.ask(tx, session_id=state["session_id"], event_id=call["event_id"],
                              project=state["project"], user=user, task_key=task_key(state),
@@ -646,7 +656,7 @@ def _list(items: list[str]) -> str:
 
 def _task_draft(run, key: str | None) -> dict | None:
     """The open draft of the task that no notice has listed yet."""
-    if not key or not hasattr(tasks, "open_draft"):
+    if not key:
         return None
     draft = tasks.open_draft(run, key)
     return None if not draft or run(DRAFT_LISTED, id=draft["id"])[0]["listed"] else draft
@@ -761,7 +771,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
         parts.append("\n".join(lines))
         brief += f" {draft['id']} proposes a change to the task's instructions."
     old = [q for q in older if (_now() - episodes._native(q["created_at"])).days
-           >= question_days()]
+           >= number_setting("UAM_QUESTION_DAYS", QUESTION_DAYS, least=1)]
     if older:
         # A number alone says nothing to someone who has slept since, so the
         # first words come with it. The whole question is in a session.
@@ -845,13 +855,12 @@ RETURN count(n) > 0 AS told
 
 CLAIM = """
 MATCH (n:Notice {id: $id})
-SET n._uam_lock = true
+SET n._uam_lock = true REMOVE n._uam_lock
 WITH n, n.status AS was, coalesce(n.attempts, 0) AS attempts,
      (n.status = 'pending' OR (n.status = 'sending' AND n.claimed_until < $now)) AS free
 FOREACH (_ IN CASE WHEN free THEN [1] ELSE [] END |
     SET n.status = 'sending', n.claimed_until = $until, n.attempts = attempts + 1
 )
-REMOVE n._uam_lock
 RETURN free, was = 'sending' AS unsure, n {.*} AS n
 """
 
@@ -889,10 +898,6 @@ def _trouble(state: dict, draft: Draft) -> str | None:
 
 def _retry_at(attempts: int, now: datetime) -> datetime:
     return now + timedelta(minutes=min(15 * 2 ** max(0, attempts - 1), 360))
-
-
-def _rows(session, cypher: str, **params) -> list[dict]:
-    return episodes.reader(session)(cypher, **params)
 
 
 def prepare(session, session_id: str, *, blocked: bool = False,
@@ -1142,7 +1147,7 @@ TO_SHOW = """
 MATCH (n:Notice {user_id: $user})
 WHERE n.shown_at IS NULL AND n.created_at >= $since
   AND (n.status = 'waiting' OR (n.status IN ['pending', 'sending'] AND n.error IS NOT NULL))
-RETURN n {.id, .subject, .brief, .status, .error, .outcome} AS n
+RETURN n {.id, .subject, .brief, .status, .error, .created_at} AS n
 ORDER BY n.created_at DESC
 """
 

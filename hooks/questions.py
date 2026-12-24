@@ -39,14 +39,14 @@ imports with the standard library alone.
 from __future__ import annotations
 
 import re
-import sys
-import time
 import unicodedata
 import uuid
 
 import episodes
+import learnings
 import presence
 import serving
+from common import create_all
 
 TEXT_CHARS = 300
 MEANWHILE_CHARS = 200
@@ -67,63 +67,13 @@ ENSURE_SCHEMA = (
     ("uam_question_for", "CREATE INDEX uam_question_for IF NOT EXISTS "
                          "FOR (q:Question) ON (q.for_user, q.status)"),
 )
-SCHEMA_TRIES = 4
-
-
-def create_schema(session, statements) -> None:
-    """Create constraints and indexes that other hooks may be creating too.
-
-    Several hooks start at once, and on an empty database they race. A
-    schema statement runs outside the driver's managed transactions, so a
-    deadlock is retried here. One that exists by then is what was wanted.
-    """
-    for name, statement in statements:
-        for attempt in range(1, SCHEMA_TRIES + 1):
-            try:
-                session.run(statement).consume()
-                break
-            except Exception as exc:
-                code = str(getattr(exc, "code", "") or "")
-                if "AlreadyExists" in code:
-                    break
-                if attempt < SCHEMA_TRIES and "TransientError" in code:
-                    time.sleep(0.15 * attempt)
-                    continue
-                print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
-                break
 
 
 def ensure_schema(session) -> None:
-    create_schema(session, ENSURE_SCHEMA)
+    create_all(session, ENSURE_SCHEMA)
 
 
 # --- text -----------------------------------------------------------------------
-
-_SPOKEN = re.compile(
-    r"\b(pass(?:word|wd|code|phrase)|api[ _-]?key|secret|(?:access|auth|bearer)[ _-]?token|pin)"
-    r"(?:(\s*(?:is|was|:|=)\s*)(?!(?:not|missing|expired|wrong|needed|required|unknown|set)\b)\S+"
-    # "The CRM password for Ethan is Spring2027!": letters and digits in one word.
-    r"|(?:[^\w\n]+\w+){0,5}?[^\w\n]+(?=[^\s\d]*\d)(?=[^\sa-z]*[a-z])[^\s,;]{6,})",
-    re.I)
-REMOVED = "[left out: it looked like a password or key]"
-
-
-def redact(text: str) -> str:
-    """``text`` with anything that looks like a credential left out."""
-    import learnings
-
-    text = _SPOKEN.sub(lambda m: f"{m.group(1)} {REMOVED}", text or "")
-    try:
-        found = learnings.credential(text)
-    except ImportError:
-        found = None
-    if not found:
-        return text
-    text = " ".join(REMOVED if learnings.credential(word) else word
-                    for word in text.split(" "))
-    # A key that only its surroundings give away: nothing of the text stays.
-    return REMOVED if learnings.credential(text) else text
-
 
 def plain(value) -> str:
     """One line of text without control, zero-width, or direction marks."""
@@ -134,7 +84,7 @@ def plain(value) -> str:
 
 
 def clean(value, limit: int) -> str:
-    return episodes.clip(redact(plain(value)), limit)
+    return episodes.clip(learnings.redact(plain(value)), limit)
 
 
 # --- telling questions apart --------------------------------------------------------
@@ -198,8 +148,11 @@ SAME_MEANING = 0.8  # cosine on the default local model; the run has the last wo
 
 # --- asking ---------------------------------------------------------------------
 
-LOCK_PROJECT = "MATCH (p:Project {id: $project}) SET p._uam_lock = true"
-UNLOCK_PROJECT = "MATCH (p:Project {id: $project}) REMOVE p._uam_lock"
+# The lock is held until the transaction ends, so two runs that ask the same
+# thing at once are compared with each other.
+LOCK_PROJECT = """
+MATCH (p:Project {id: $project}) SET p._uam_lock = true REMOVE p._uam_lock
+"""
 
 ROW = """
 OPTIONAL MATCH (q)<-[:ASKED]-(by:Session)
@@ -230,9 +183,12 @@ MATCH (l:Learning {id: id})
 MERGE (q)-[:ABOUT]->(l)
 """
 
+# The question goes to the project's people, so a person's own preference
+# that conflicts with a project learning stays out of it.
 IN_CONFLICT = """
 MATCH (a:Learning)-[:CONFLICTS_WITH]-(b:Learning)
 WHERE a.id IN $ids AND a.status IN $served AND b.status IN $served
+  AND (b.scope = a.scope OR a.scope = 'user')
 RETURN collect(DISTINCT a.id) + collect(DISTINCT b.id) AS ids
 """
 
@@ -307,8 +263,6 @@ def ask(tx, *, session_id: str, event_id: str, project: str, user: str, task_key
     later call of the same run adds to the first; a question it was asked
     about and leaves out is withdrawn.
     """
-    import learnings
-
     tx.run(LOCK_PROJECT, project=project).consume()
     earlier = [_row(r) for r in tx.run(EARLIER, project=project, user=user,
                                        limit=COMPARED).data()]
@@ -408,7 +362,6 @@ def ask(tx, *, session_id: str, event_id: str, project: str, user: str, task_key
         tx.run(SET_STATUS, ids=sorted(held), status="withdrawn").consume()
     mine = [_row(r) for r in tx.run(ASKED_BY, session_id=session_id).data()]
     record_shown(tx, event_id, list({q["id"]: q for q in shown + mine}.values()), "ask")
-    tx.run(UNLOCK_PROJECT, project=project).consume()
     return lines
 
 
@@ -768,10 +721,9 @@ SET q.put_off_at = datetime(), q.reminded_at = datetime(),
 """
 
 LOCK = """
-MATCH (q:Question {id: $id}) SET q._uam_lock = true
+MATCH (q:Question {id: $id}) SET q._uam_lock = true REMOVE q._uam_lock
 RETURN q.status AS status, q.answer AS answer
 """
-UNLOCK = "MATCH (q:Question {id: $id}) REMOVE q._uam_lock"
 
 # A message that opens like this leaves the question open.
 _UNDECIDED = re.compile(
@@ -845,7 +797,6 @@ def store_answer(tx, q: dict, *, by: str, event_id: str, answer: str, quote: str
         if own:
             tx.run(CLOSE, id=q["id"], status=outcome, answer=answer, quote=quote,
                    by=by).consume()
-    tx.run(UNLOCK, id=q["id"]).consume()
     return how
 
 

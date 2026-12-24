@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import json
 import math
 import re
 import uuid
@@ -26,10 +25,8 @@ import feedback as fb
 import recall
 import serving
 import tasks
-from conftest import PROJECT, ROOT, capture, learning, turn, verdict
+from conftest import PROJECT, ROOT, beside_prompt, capture, learning, turn, verdict
 from test_learnings import (
-    AUGUST_FACT,
-    PO_PITFALL,
     READ_CYPHER,
     SAM_OUTPUT,
     TABLE_PREFERENCE,
@@ -575,6 +572,52 @@ def test_correcting_another_persons_statement_asks_through_a_form(
         {"status": "accepted", "answer": "accept", "verdict": "correct"}]
 
 
+def test_the_second_correction_in_a_turn_changes_the_first(graph, learner, monkeypatch):
+    rule = marias_rule(graph, learner, monkeypatch)
+    graph.session.run("MATCH (l:Learning) SET l.valid_until = date('2026-12-31')").consume()
+    use = alex_disputes(graph, monkeypatch, rule)
+    for text in (NEW_RULE, NEW_RULE.replace("Finance", "The finance team") + " Always."):
+        revise(graph, ALEX, f"#{rule}", "correct",
+               Form("accept", {"applies_to": "project", "statement": text}), statement=text,
+               reason="outdated", tool_use_id=use)
+    apply_after_the_turn(graph, learner)
+    assert graph.rows("MATCH (l:Learning) WHERE l.status IN ['candidate', 'trusted'] "
+                      "RETURN l.statement ENDS WITH 'Always.' AS latest") == [{"latest": True}]
+    # Without a date in the correction, the old window keeps the end it had.
+    assert graph.value("MATCH (l:Learning {display_id: $id}) RETURN toString(l.valid_until)",
+                       id=rule) == "2026-12-31"
+
+
+@pytest.mark.parametrize("who", ["a subagent", "a schedule"])
+def test_only_a_persons_prompt_can_revise(graph, learner, monkeypatch, who):
+    rule = marias_rule(graph, learner, monkeypatch)
+    start("s-run", ALEX, monkeypatch)
+    prompt = capture("s-run", "UserPromptSubmit", prompt="Write the report.", prompt_id="p1")
+    graph.session.execute_write(serving.record_delivery, prompt, "block", "prompt",
+                                [_id(graph, rule)])
+    if who == "a schedule":  # one that submits its prompt without a tag
+        graph.session.run("MATCH (s:Session {session_id: 's-run'}) SET s.scheduled = true")
+    capture("s-run", "PreToolUse", tool_name=REVISE, tool_input={"id": rule}, tool_use_id="t-1",
+            prompt_id="p1", **({"agent_id": "a1"} if who == "a subagent" else {}))
+    outcome = revise(graph, ALEX, rule, "exception", tool_use_id="t-1")
+    assert "Nothing changed." in outcome.text and outcome.item is None
+
+
+def test_a_missing_index_stays_out_of_what_a_hook_prints(graph, capsys):
+    """The harness reads a hook's stdout as JSON, and the memory server
+    speaks its protocol there."""
+
+    def run(cypher, **params):
+        if "db.index" in cypher or "SEARCH" in cypher:
+            raise RuntimeError("no such index")
+        return episodes.reader(graph.session)(cypher, **params)
+
+    serving.search(run, "renewal", [0.1] * 384, PROJECT, ALEX)
+    serving.prompt_learnings(run, [0.1] * 384, PROJECT, ALEX, "s-alex")
+    out = capsys.readouterr()
+    assert out.out == "" and "no such index" in out.err
+
+
 def apply_after_the_turn(graph, learner) -> None:
     """The learning job runs after the turn and applies the correction."""
     learner({"learnings": [], "applied": [], "feedback": []})
@@ -682,6 +725,8 @@ def test_a_correction_no_form_settled_stands_beside_the_other_statement(
     new = graph.value("MATCH (n:Learning)-[:CONFLICTS_WITH]->() RETURN n.display_id")
     assert f"#{new} was said after #{rule}: follow #{new}" in text
     assert "Open question" not in text
+    second = graph.value("MATCH (l:Learning {display_id: $id}) RETURN l.id", id=new)
+    assert "stored as the correction of a person" in serving.render_expand(run(graph), second)
 
 
 def test_a_learning_drawn_from_a_feedback_message_is_dropped(graph, learner, monkeypatch):
@@ -916,7 +961,7 @@ def a_corrected_run(graph, learner, monkeypatch) -> None:
         "name": "renewal-brief", "title": "weekly renewal brief", "description": "",
         "instructions": "1. List the renewals."})
     start("s-run", ALEX, monkeypatch)
-    recall.prompt_context(graph.session, prompt_payload("s-run", RUN.format(day="Monday")))
+    beside_prompt(graph.session, prompt_payload("s-run", RUN.format(day="Monday")))
     turn("s-run", "Our outreach starts 75 days before the term ends.", [], "I moved the dates.")
     learner({"learnings": [
         learning("fact", "project", LEAD, ["m2"], task="renewal outreach dates"),
@@ -933,7 +978,7 @@ def a_corrected_run(graph, learner, monkeypatch) -> None:
 def test_a_scheduled_run_receives_what_people_said_about_its_task(graph, learner, monkeypatch):
     a_corrected_run(graph, learner, monkeypatch)
     start("s-next", SAM, monkeypatch)
-    block = recall.prompt_context(graph.session, prompt_payload("s-next", RUN.format(day="Tuesday")))
+    block = beside_prompt(graph.session, prompt_payload("s-next", RUN.format(day="Tuesday")))
     assert "What people said about this task in earlier sessions:" in block
     assert LEAD in block and f"{ALEX} said this on " in block and block.endswith(
         serving.SAID + "\n" + serving.FRAMING)
@@ -949,5 +994,5 @@ def test_the_rule_that_replaced_one_of_a_task_reaches_its_next_run(graph, learne
         "  statement: $new, status: 'candidate'} "
         "CREATE (n)-[:SUPERSEDES {reason: 'outdated'}]->(o)", old=LEAD, new=LEAD_NOW).consume()
     start("s-next", SAM, monkeypatch)
-    block = recall.prompt_context(graph.session, prompt_payload("s-next", RUN.format(day="Tuesday")))
+    block = beside_prompt(graph.session, prompt_payload("s-next", RUN.format(day="Tuesday")))
     assert LEAD_NOW in block and LEAD not in block
