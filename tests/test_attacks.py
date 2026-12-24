@@ -299,9 +299,13 @@ def test_a_second_correction_is_about_the_new_version(report, learner, monkeypat
     capture("s2", "Stop", last_assistant_message="Noted.", prompt_id="p2")
     learner(corrects(june) if by == "job" else NOTHING)
     el.extract(["s2"])
-    served = report.rows("MATCH (l:Learning {status: 'candidate'}) RETURN l.statement AS s")
-    # Nobody can ask Maria, so what Alex says holds for his task only.
-    assert served == [{"s": june if second == MARIA else "Tessel Print renews in May."}]
+    served = report.rows("MATCH (l:Learning {status: 'candidate'}) "
+                         "OPTIONAL MATCH (l)-[:CONFLICTS_WITH]->(o) "
+                         "RETURN l.statement AS s, o.statement AS beside ORDER BY s")
+    # No form settled it, so what Alex says stands beside what Maria says.
+    may = "Tessel Print renews in May."
+    assert served == ([{"s": june, "beside": None}] if second == MARIA else
+                      [{"s": june, "beside": may}, {"s": may, "beside": None}])
     assert report.rows("MATCH (f:Feedback {session_id: 's2'}) RETURN f.status AS status, "
                        "f.statement AS said") == [
         {"status": "applied" if second == MARIA else "exception", "said": june}]
