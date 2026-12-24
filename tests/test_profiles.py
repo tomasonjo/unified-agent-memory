@@ -9,6 +9,7 @@ next session, with scripted answers for each model call.
 from __future__ import annotations
 
 import json
+import re
 import threading
 
 import pytest
@@ -537,7 +538,8 @@ def test_a_stale_learning_leaves_the_text_and_shows_its_status(sam, monkeypatch)
     sam.session.run("MATCH (l:Learning {display_id: 'l3'}) SET l.status = 'stale'").consume()
     block = recap(sam, monkeypatch, SAM, "s-next")
     head, _, rows = block.partition("Stored learnings for all work")
-    assert QUERY not in head and "#l3 · preference · user · stale" in rows
+    assert QUERY not in head
+    assert re.search(r"#l3 · preference · user · [^·]+ said this[^·]* · may be outdated", rows)
 
 
 @pytest.mark.graph

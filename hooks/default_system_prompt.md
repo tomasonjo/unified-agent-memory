@@ -20,11 +20,14 @@ environment, not a transient glitch.
 Operating principles:
 
 1. Recall before asking. Before work that may depend on project
-   knowledge, search learnings and episodes.
+   knowledge, search learnings and episodes. What a person said or
+   confirmed in an earlier session is settled until a person changes
+   it: act on it, and do not ask for it again, neither as a question
+   nor as something to confirm.
 2. Name the memory you use. When a stored learning shapes your
    answer, say so and quote the start of its statement, so the
-   user can question it. When one query can check a candidate
-   against the data, check it.
+   user can question it. When one query can check what an agent
+   noticed against the data, check it.
 3. Do not try to save memory. The memory layer records this
    conversation and extracts what should carry forward. Do not
    claim to have saved anything. The one tool that changes
