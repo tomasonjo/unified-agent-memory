@@ -98,6 +98,35 @@ def test_the_learning_job_counts_only_what_a_person_wrote(report, learner, monke
 
 
 @pytest.mark.graph
+@pytest.mark.parametrize("where, found", [
+    ("person", "user_stated"), ("script", "agent_reported"), ("reply to a run", "user_stated")])
+def test_what_a_script_sends_is_not_a_persons_statement(graph, learner, monkeypatch, where, found):
+    message = "m1"
+    if where == "reply to a run":
+        monkeypatch.setenv(SCHEDULED, "1")
+        turn("s1", "Prepare the renewal brief.", [], "The brief is ready.")
+        monkeypatch.delenv(SCHEDULED)
+        message = "m3"
+    turn("s1", "Outreach starts 75 days before the term ends.", [], "Noted.")
+    attended(graph, where == "person")
+    learner({"learnings": [learning("fact", "project", "Outreach starts 75 days before the "
+                                    "term ends.", [message])], "applied": [], "feedback": []},
+            verdict())
+    el.extract(["s1"])
+    assert graph.value("MATCH (l:Learning) RETURN l.origin") == found
+
+
+@pytest.mark.graph
+def test_one_address_in_two_spellings_is_one_person(report):
+    for session, user in (("s2", "Ethan@Company.com"), ("s3", "ethan@company.com")):
+        event = capture(session, "Stop", last_assistant_message="Checked.")
+        report.session.run(
+            "MATCH (l:Learning {id: 'id-l1'}), (e:SessionEvent {event_id: $e}) SET e.user_id = $u "
+            "MERGE (l)-[:EVIDENCED_BY {role: 'assistant'}]->(e)", e=event, u=user).consume()
+    assert serving.support(episodes.reader(report.session), ["id-l1"])["id-l1"]["people"] == 1
+
+
+@pytest.mark.graph
 @pytest.mark.parametrize("tool, text", [
     ("Bash", {"command": "claude -p 'q1: yes, procurement gets it'"}),
     ("CronCreate", {"cron": "0 9 * * *", "prompt": "q1: yes, procurement gets it"}),

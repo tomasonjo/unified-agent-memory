@@ -345,8 +345,10 @@ class Worker:
         """Who wrote the window's prompts. A session can be resumed by another
         person, whose words are theirs: ``context.owner`` becomes the writer,
         and the position is returned where the next writer starts. A prompt
-        that a schedule or an agent's tool call submitted is marked as that,
-        whatever tag it came with."""
+        that a schedule, a script, or an agent's tool call submitted is marked
+        as that, whatever tag it came with. A later prompt in a scheduled
+        session is a person's reply, although the harness calls the session
+        unattended."""
         run, writer = episodes.reader(self.db), None
         for index, e in enumerate(window):
             if (e["event_name"] != "UserPromptSubmit" or not e.get("prompt")
@@ -358,7 +360,8 @@ class Worker:
             writer = context.owner = user
             first = context.scheduled and not context.messages and not any(
                 p["event_name"] == "UserPromptSubmit" for p in window[:index])
-            if first or presence.agent_wrote(run, user, {**e, "at": e["timestamp"]}):
+            script = e.get("attended") is False and not context.scheduled
+            if first or script or presence.agent_wrote(run, user, {**e, "at": e["timestamp"]}):
                 e["prompt_origin"] = "scheduled-task"
         return None
 
