@@ -633,15 +633,15 @@ def test_an_opinion_and_a_hidden_instruction_reach_no_session(
 
 
 @pytest.mark.graph
-def test_a_correction_that_holds_a_credential_is_not_offered(
+def test_a_correction_loses_its_credential_before_it_is_stored(
         sam, learner, drafter, monkeypatch):
-    # The gate scans what it stores; a correction's statement is not scanned.
     token = "Use token ghp_16C7e42F292c6912E7710c838347Ae178B4a for exports."
-    scripted = drafter(answer((TABLE, ["l1"]), (QUERY, ["l3"])))
+    scripted = drafter(answer((TABLE, ["l1"]), (QUERY, ["l3"]), left_out=[("l4", "opinion")]))
     feedback(sam, learner, "s-sam-2", "Use the token.",
              {"target": "l2", "verdict": "correct", "statement": token})
     assert "ghp_" not in scripted.calls[0][1]["content"]
-    assert json.loads(current(sam)["left_out"]) == [{"id": "l4", "reason": "credential"}]
+    assert sam.value("MATCH (l:Learning {display_id: 'l4'}) RETURN l.statement").endswith(
+        "looked like a password or key] for exports.")
     assert "ghp_" not in recap(sam, monkeypatch, SAM, "s-next")
 
 

@@ -376,7 +376,8 @@ def test_a_long_sentence_that_asks_at_its_end_is_kept_whole(graph, mail, tmp_pat
             + "should outreach go to the customer or to the payer?")
     said = run.report(asks, result=run.write())
     run.end()
-    assert f"{len(asks)} characters" in said and "customer or to the payer?" in mail.bodies()[0]
+    assert "q1" in said and "again" not in said  # a shorter wording would become q2
+    assert "customer or to the payer?" in mail.bodies()[0]
 
 
 @pytest.mark.graph

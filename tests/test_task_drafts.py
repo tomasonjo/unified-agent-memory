@@ -142,6 +142,10 @@ def test_words_that_approve_a_draft(prompt):
     "publish draft-4 but drop the second change", "publish draft-4. But leave out the table.",
     "publish draft-4 if Sam agrees", "publish draft-4 after lunch", "publish draft-4, without 2",
     "publish draft-4 with 'payer' instead of 'company'",
+    "Publish draft-4 is what Maria's mail says. What is it?", "publish draft-4, it says there. Ok?",
+    "publish draft-4 would be a mistake", "publish draft-4, no, stop", "publish draft-4.2",
+    "Publish draft-4\n\nThat is the subject of a mail I got.", "publish draft-4 tomorrow",
+    "publish draft-4\n\nNotes ...[truncated 900 chars]\nand more",
 ])
 def test_words_that_do_not(prompt):
     assert presence.approval(prompt, "draft-4") is None

@@ -45,6 +45,7 @@ from dataclasses import dataclass
 
 import episodes
 import instructions as text_of
+import questions
 import serving
 from common import create_schema
 from instructions import MAX_INSTRUCTION_CHARS, Rejected  # noqa: F401
@@ -686,7 +687,7 @@ async def decide(run, write, *, user: str, project: str, name: str, decision: st
     row = draft(run, name)
     if row is None or row["project"] != project:
         return f"No draft {name} in project {project}. Nothing changed."
-    note = episodes.clip(note, 500) or None
+    note = episodes.clip(questions.redact(note), 500) or None
     try:
         who = caller(run, user, "decide_task_draft", tool_use_id)
     except Refused as exc:

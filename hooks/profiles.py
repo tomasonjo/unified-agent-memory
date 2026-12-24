@@ -551,7 +551,7 @@ def draft(state: State) -> Draft:
     ordered = sorted(state.sources, key=lambda ref: (used[ref], ref), reverse=True)
     left_out = {}
     for ref in ordered:
-        # The gate checks what it stores, and a correction is not checked.
+        # The gate checks what it stores, and a correction only loses what looks like a key.
         if learnings.credential(state.sources[ref]["l"]["statement"]):
             left_out[ref] = CREDENTIAL
     ordered = [ref for ref in ordered if ref not in left_out]
