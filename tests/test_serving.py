@@ -583,6 +583,21 @@ def test_only_a_persons_prompt_can_revise(graph, learner, monkeypatch, who):
     assert "Nothing changed." in outcome.text and outcome.item is None
 
 
+def test_a_missing_index_stays_out_of_what_a_hook_prints(graph, capsys):
+    """The harness reads a hook's stdout as JSON, and the memory server
+    speaks its protocol there."""
+
+    def run(cypher, **params):
+        if "db.index" in cypher or "SEARCH" in cypher:
+            raise RuntimeError("no such index")
+        return episodes.reader(graph.session)(cypher, **params)
+
+    serving.search(run, "renewal", [0.1] * 384, PROJECT, ALEX)
+    serving.prompt_learnings(run, [0.1] * 384, PROJECT, ALEX, "s-alex")
+    out = capsys.readouterr()
+    assert out.out == "" and "no such index" in out.err
+
+
 def apply_after_the_turn(graph, learner) -> None:
     """The learning job runs after the turn and applies the correction."""
     learner({"learnings": [], "applied": [], "feedback": []})

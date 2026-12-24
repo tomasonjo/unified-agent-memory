@@ -46,18 +46,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import sys
 import uuid
 from dataclasses import dataclass, field
+from datetime import timezone
 
 import episodes
 import extract_memory as em
 import learnings
 import serving
-from common import create_schema
+from common import create_schema, number_setting, turned_off, worker_log
 from lease import Lease
+
+log = worker_log("profile")
 
 JOB = "profile"
 CHANNEL = "profile"
@@ -95,19 +96,7 @@ FRAMING = (
 
 
 def enabled() -> bool:
-    return (os.getenv("UAM_PROFILE") or "").strip().lower() not in (
-        "off", "none", "false", "0")
-
-
-def max_chars() -> int:
-    try:
-        return max(0, int(os.getenv("UAM_PROFILE_CHARS") or MAX_CHARS))
-    except ValueError:
-        return MAX_CHARS
-
-
-def log(message: str) -> None:
-    print(f"[profile] {message}", file=sys.stderr, flush=True)
+    return not turned_off("UAM_PROFILE")
 
 
 # --- the person's learnings -----------------------------------------------------
@@ -228,7 +217,7 @@ def last_used(row: dict) -> str:
               row["l"].get("created_at") if not row["l"].get("observed_at") else None,
               row.get("applied"), row.get("fetched")]
     natives = [episodes._native(stamp) for stamp in stamps if stamp is not None]
-    return max((n.astimezone(em.timezone.utc).isoformat() for n in natives if n), default="")
+    return max((n.astimezone(timezone.utc).isoformat() for n in natives if n), default="")
 
 
 def load(run, user: str) -> State:
@@ -560,7 +549,7 @@ def draft(state: State) -> Draft:
                 {"role": "user", "content": f"That answer was not accepted: {exc}. "
                  "Return the whole JSON again with this corrected."}]
     result.left_out.update(left)
-    result.lines, lost = fit(lines, used, max_chars())
+    result.lines, lost = fit(lines, used, number_setting("UAM_PROFILE_CHARS", MAX_CHARS))
     result.left_out.update({ref: NO_ROOM for ref in lost})
     return result
 

@@ -433,42 +433,47 @@ def create_schema(session, statement: str, attempts: int = 6) -> None:
             time.sleep(random.uniform(0.02, 0.1) * 2 ** attempt)
 
 
+def create_all(session, statements) -> None:
+    """Create what is missing of ``(name, statement)`` pairs, each in a
+    transaction of its own: schema statements do not compose into one. A
+    failure is reported and the others still run. A search skips an index
+    that is missing, and a write works without a constraint."""
+    for name, statement in statements:
+        try:
+            create_schema(session, statement)
+        except Exception as exc:
+            print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
+
+
+def worker_log(job: str):
+    """The ``log`` of a background job: one line with a time on stderr,
+    which goes to the job's file in ``~/.unified-agent-memory/logs``."""
+    def log(message: str) -> None:
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        print(f"{stamp} [{job}] {message}", file=sys.stderr, flush=True)
+
+    return log
+
+
 def _ensure_session_schema(session) -> None:
-    """Create the uniqueness constraints and the range indexes, tolerating
-    pre-existing schema.
+    """Create the uniqueness constraints and the range indexes that are
+    missing.
 
     This runs on every captured event, so the common case, where all of
     them exist, costs one listing instead of one statement per constraint.
-    Each missing one gets its own transaction. Schema commands do not
-    compose into one atomic unit the way writes do, so folding them into
-    a single ``execute_write`` means a failure on a later one rolls back
-    the earlier ones and the graph ends up with none.
-
-    Failures are reported and swallowed rather than raised. ``IF NOT
-    EXISTS`` covers an existing constraint, but not a leftover backing
-    index whose owning constraint was dropped: the index keeps the
-    derived name, and the next create collides with it under a name
-    nothing here asked for. The constraints are a guard on the dedupe in
-    ``_append_event``, not the payload — that query already filters
-    duplicates on its own, so a missing constraint costs atomicity under
-    concurrent writes, never the event itself.
+    ``IF NOT EXISTS`` covers an existing constraint, but not a leftover
+    backing index whose owning constraint was dropped: the index keeps the
+    derived name, and the next create collides with it. The constraints are
+    a guard on the dedupe in ``_append_event``, which already filters
+    duplicates on its own, so a missing one costs atomicity under
+    concurrent writes and never the event itself.
     """
     existing = _unique_keys(session)
-    for name, label, prop, statement in SESSION_SCHEMA:
-        if existing is not None and (label, prop) in existing:
-            continue
-        try:
-            create_schema(session, statement)
-        except Exception as exc:
-            print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
+    create_all(session, [(name, statement) for name, label, prop, statement in SESSION_SCHEMA
+                         if existing is None or (label, prop) not in existing])
     indexed = _range_indexes(session)
-    for name, label, props, statement in SESSION_INDEXES:
-        if indexed is not None and (label, props) in indexed:
-            continue
-        try:
-            create_schema(session, statement)
-        except Exception as exc:
-            print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
+    create_all(session, [(name, statement) for name, label, props, statement in SESSION_INDEXES
+                         if indexed is None or (label, props) not in indexed])
 
 
 # The owner and project are written once, when the session is created, and
@@ -828,9 +833,15 @@ ENV_KEYS = (
     "UAM_PROJECT_ID",
     "UAM_LLM_BACKEND",
     "UAM_LLM_MODEL",
+    "UAM_LLM_NUM_RETRIES",
     "UAM_CLAUDE_CLI_MODEL",
+    "UAM_CLAUDE_CLI_TIMEOUT",
     "UAM_EMBEDDING_MODEL",
     "UAM_TASK_MATCH_THRESHOLD",
+    "UAM_LEARNING_INJECT_THRESHOLD",
+    "UAM_TASK_INJECT_THRESHOLD",
+    "UAM_REPORTED_INJECT_THRESHOLD",
+    "UAM_FAILURE_INJECT_THRESHOLD",
     "UAM_PROFILE",
     "UAM_PROFILE_CHARS",
     "UAM_MAINTENANCE",
@@ -984,6 +995,22 @@ def load_env() -> None:
     for key in ENV_KEYS:
         if key in values:
             os.environ.setdefault(key, values[key])
+
+
+OFF = ("off", "none", "no", "false", "0")
+
+
+def turned_off(name: str) -> bool:
+    return (os.getenv(name) or "").strip().lower() in OFF
+
+
+def number_setting(name: str, default, least=0):
+    """A number from the environment, of the default's type. The default
+    stands in for a value that is missing or no number."""
+    try:
+        return max(least, type(default)(os.getenv(name) or default))
+    except ValueError:
+        return default
 
 
 def neo4j_config() -> tuple[str, str, str, str]:

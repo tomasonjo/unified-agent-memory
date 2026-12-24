@@ -69,7 +69,6 @@ import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from hashlib import sha1
 from pathlib import Path
 
@@ -90,8 +89,11 @@ from common import (  # noqa: E402
     prompt_origin,
     read_payload,
     user_id,
+    worker_log,
 )
 from lease import Lease, Stale  # noqa: E402
+
+log = worker_log("extract")
 
 CLOSING_EVENTS = ("Stop", "SessionEnd")
 # One flush of a response streaming to the screen; see hooks/log_event.py.
@@ -190,11 +192,6 @@ Return JSON only, with no prose and no code fence:
 "cites": []}], "summary": {"headline": "...",
 "request": "...", "progress": "...", "outcome": "..."}}
 """
-
-
-def log(message: str) -> None:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"{stamp} [extract] {message}", file=sys.stderr, flush=True)
 
 
 # --- queries ------------------------------------------------------------------

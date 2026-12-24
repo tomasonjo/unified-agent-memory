@@ -33,7 +33,7 @@ def mail(monkeypatch):
     for name, value in {"HOST": "127.0.0.1", "PORT": str(server.port), "USER": SENDER,
                         "PASSWORD": "for-this-test", "FROM": SENDER, "TO": MARIA}.items():
         monkeypatch.setenv(f"UAM_MAIL_{name}", value)
-    monkeypatch.setenv("UAM_MAIL_RETRIES", "")
+    monkeypatch.setattr(notify, "RETRY_WAITS", ())
     monkeypatch.setattr(notify, "LEARNING_WAIT", 0)
     monkeypatch.setattr(notify, "APPROVAL_WAIT", 0)
     yield server
@@ -517,7 +517,7 @@ def test_an_answer_given_meanwhile_is_not_asked_in_the_late_mail(graph, mail, tm
 @pytest.mark.graph
 def test_the_worker_tries_again_while_it_lives(graph, mail, tmp_path, monkeypatch):
     mail.mode = "busy"
-    monkeypatch.setenv("UAM_MAIL_RETRIES", "1,1")
+    monkeypatch.setattr(notify, "RETRY_WAITS", (1, 1))
     monkeypatch.setattr(notify, "pause", lambda s: setattr(mail, "mode", "take"))
     run = Brief(graph, tmp_path)
     run.report(result=run.write())
@@ -530,7 +530,7 @@ def test_the_worker_tries_again_while_it_lives(graph, mail, tmp_path, monkeypatc
                                          ("refuse", "refused the recipient")])
 def test_a_lasting_error_is_shown_at_the_next_session(graph, mail, tmp_path, monkeypatch, mode, words):
     mail.mode = mode
-    monkeypatch.setenv("UAM_MAIL_RETRIES", "1,1,1")
+    monkeypatch.setattr(notify, "RETRY_WAITS", (1, 1, 1))
     monkeypatch.setattr(notify, "pause", lambda s: pytest.fail("no use in waiting"))
     run = Brief(graph, tmp_path)
     run.report(SIGNER, summary="Two customers need action.", result=run.write())

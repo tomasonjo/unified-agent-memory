@@ -72,6 +72,9 @@ import learnings  # noqa: E402
 import profiles  # noqa: E402
 import questions  # noqa: E402
 import serving  # noqa: E402
+from common import worker_log  # noqa: E402
+
+log = worker_log("learn")
 
 JOB = "learning"
 
@@ -83,11 +86,6 @@ OUTPUT_TOKENS = 8_000
 JUDGE_TOKENS = 1_000
 
 BUNDLED_PROMPT = HOOK_DIR / "default_system_prompt.md"
-
-
-def log(message: str) -> None:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"{stamp} [learn] {message}", file=sys.stderr, flush=True)
 
 
 # --- queries ------------------------------------------------------------------

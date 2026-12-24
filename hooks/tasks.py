@@ -119,13 +119,10 @@ def current(run, project: str, name: str) -> dict | None:
     return rows[0] if rows else None
 
 
-LOCK = "MATCH (p:Task {key: $key}) SET p._uam_lock = true"
+# Held until the transaction ends.
+LOCK = "MATCH (p:Task {key: $key}) SET p._uam_lock = true REMOVE p._uam_lock"
 
-UNLOCK = """
-MATCH (p:Task {key: $key})
-SET p.published_by = coalesce($by, p.published_by)
-REMOVE p._uam_lock
-"""
+PUBLISHED_BY = "MATCH (p:Task {key: $key}) SET p.published_by = $by"
 
 # The replaced version keeps the citations and the publisher it had.
 KEEP_SOURCES = """
@@ -171,7 +168,6 @@ def _publish(tx, project: str, task: dict, by: str | None = None, over: int | No
     if over is not None and over != version:
         raise Changed(f"{task['name']} is at version {version} now, not {over}")
     if held and held["instructions"] == task["instructions"] and held["title"] == task["title"]:
-        tx.run(UNLOCK, key=task_key, by=None).consume()
         return version
     version = tx.run(
         PUBLISH, project=project, key=task_key, name=task["name"], title=task["title"],
@@ -180,7 +176,7 @@ def _publish(tx, project: str, task: dict, by: str | None = None, over: int | No
     tx.run(KEEP_SOURCES, key=task_key).consume()
     tx.run(LINK_SOURCES, key=task_key, refs=text_of.citations(task["instructions"])).consume()
     tx.run(OUTDATE_DRAFTS, key=task_key, published=draft).consume()
-    tx.run(UNLOCK, key=task_key, by=by).consume()
+    tx.run(PUBLISHED_BY, key=task_key, by=by).consume()
     return version
 
 
@@ -460,7 +456,6 @@ def store_draft(tx, task_key: str, base_version: int, props: dict, source_ids: l
                   "base_version": base_version}).consume()
     if replaces:
         tx.run(REPLACE_DRAFT, new=name, old=replaces, by=by, note=note).consume()
-    tx.run(UNLOCK, key=task_key, by=None).consume()
     return name
 
 
@@ -589,7 +584,6 @@ def _settle(tx, row: dict, decision: str, by: str, event_id: str, note: str | No
         }, by, over=now["base_version"], draft=now["id"])
     tx.run(DECIDE, id=row["id"], status="published" if version else "rejected", by=by,
            note=note, how=how, event_id=event_id).consume()
-    tx.run(UNLOCK, key=task_key, by=None).consume()
     return version
 
 

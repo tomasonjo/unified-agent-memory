@@ -20,6 +20,7 @@ import profiles
 import recall
 import serving
 from conftest import PROJECT, ROOT, TEST_DATABASE, ScriptedModel, capture, learning, turn, verdict
+from common import number_setting
 from lease import Lease
 
 SAM = "sam@company.com"
@@ -180,9 +181,9 @@ def test_profiles_are_on_unless_turned_off(monkeypatch, value, on):
 
 def test_the_size_is_a_setting(monkeypatch):
     monkeypatch.setenv("UAM_PROFILE_CHARS", "250")
-    assert profiles.max_chars() == 250
+    assert number_setting("UAM_PROFILE_CHARS", profiles.MAX_CHARS) == 250
     monkeypatch.setenv("UAM_PROFILE_CHARS", "many")
-    assert profiles.max_chars() == 600
+    assert number_setting("UAM_PROFILE_CHARS", profiles.MAX_CHARS) == 600
 
 
 # --- in the graph ---------------------------------------------------------------

@@ -63,24 +63,21 @@ import extract_memory as em  # noqa: E402
 import learnings  # noqa: E402
 import maintenance as mt  # noqa: E402
 from common import (  # noqa: E402
-    create_schema,
+    create_all,
     graph_driver,
     in_llm_subprocess,
     load_env,
     neo4j_config,
+    number_setting,
     project_id,
     read_payload,
+    turned_off,
     user_id,
+    worker_log,
 )
 from lease import Lease  # noqa: E402
 
-OFF = ("off", "false", "0", "no")
-
-
-def log(message: str) -> None:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"{stamp} [maintain] {message}", file=sys.stderr, flush=True)
-
+log = worker_log("maintain")
 
 # --- queries ------------------------------------------------------------------
 
@@ -181,7 +178,7 @@ class Pass:
         with _pass_model():
             self.model = em._completion_model()
         self.run_id = f"mrun:{scope.kind}:{scope.id}:{uuid.uuid4().hex[:12]}"
-        self.limit = mt.setting("UAM_MAINTENANCE_CALLS", mt.MAX_CALLS)
+        self.limit = number_setting("UAM_MAINTENANCE_CALLS", mt.MAX_CALLS)
         self.counts = mt.Counts()
         self.unreadable = 0
 
@@ -204,10 +201,10 @@ class Pass:
         if not rows or not rows[0]["learnings"]:
             return False
         last = episodes._native(rows[0]["last"])
-        if last is None or rows[0]["arrived"] >= mt.setting(
+        if last is None or rows[0]["arrived"] >= number_setting(
                 "UAM_MAINTENANCE_NEW", mt.NEW_LEARNINGS):
             return True
-        hours = mt.setting("UAM_MAINTENANCE_HOURS", mt.HOURS)
+        hours = number_setting("UAM_MAINTENANCE_HOURS", mt.HOURS)
         return self.now - last >= timedelta(hours=hours)
 
     # the steps ---------------------------------------------------------------
@@ -356,10 +353,7 @@ def _prepare_schema(db) -> None:
     from llm import embeddings_ready
 
     learnings.ensure_learning_schema(db, embeddings_ready())
-    try:
-        create_schema(db, mt.COMPARISON_SCHEMA)
-    except Exception as exc:
-        log(f"schema: uam_comparison_id not created: {exc}")
+    create_all(db, [("uam_comparison_id", mt.COMPARISON_SCHEMA)])
 
 
 def _team(fn, *args):
@@ -419,7 +413,7 @@ def main() -> int:
                 print(json.dumps({"outcome": report.outcome, "detail": report.detail,
                                   **vars(report.counts)}))
             return 0
-        if (os.getenv("UAM_MAINTENANCE") or "").strip().lower() in OFF:
+        if turned_off("UAM_MAINTENANCE"):
             return 0
         payload = read_payload()
         if args.worker:

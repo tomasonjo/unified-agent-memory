@@ -59,6 +59,7 @@ import presence
 import questions
 import serving
 import tasks
+from common import create_all, number_setting
 
 SUMMARY_CHARS = 280
 RESULT_CHARS = 160
@@ -86,18 +87,11 @@ ENSURE_SCHEMA = (
 
 
 def ensure_schema(session) -> None:
-    questions.create_schema(session, ENSURE_SCHEMA + questions.ENSURE_SCHEMA)
+    create_all(session, ENSURE_SCHEMA + questions.ENSURE_SCHEMA)
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
-
-
-def question_days() -> int:
-    try:
-        return max(1, int(os.getenv("UAM_QUESTION_DAYS") or QUESTION_DAYS))
-    except ValueError:
-        return QUESTION_DAYS
 
 
 # --- the mail account --------------------------------------------------------------
@@ -757,7 +751,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
         parts.append("\n".join(lines))
         brief += f" {draft['id']} proposes a change to the task's instructions."
     old = [q for q in older if (_now() - episodes._native(q["created_at"])).days
-           >= question_days()]
+           >= number_setting("UAM_QUESTION_DAYS", QUESTION_DAYS, least=1)]
     if older:
         # A number alone says nothing to someone who has slept since, so the
         # first words come with it. The whole question is in a session.
@@ -841,13 +835,12 @@ RETURN count(n) > 0 AS told
 
 CLAIM = """
 MATCH (n:Notice {id: $id})
-SET n._uam_lock = true
+SET n._uam_lock = true REMOVE n._uam_lock
 WITH n, n.status AS was, coalesce(n.attempts, 0) AS attempts,
      (n.status = 'pending' OR (n.status = 'sending' AND n.claimed_until < $now)) AS free
 FOREACH (_ IN CASE WHEN free THEN [1] ELSE [] END |
     SET n.status = 'sending', n.claimed_until = $until, n.attempts = attempts + 1
 )
-REMOVE n._uam_lock
 RETURN free, was = 'sending' AS unsure, n {.*} AS n
 """
 

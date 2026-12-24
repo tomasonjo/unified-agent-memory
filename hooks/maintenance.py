@@ -48,6 +48,7 @@ from pathlib import Path
 import episodes
 import learnings
 import serving
+from common import number_setting
 
 JOB = "maintenance"
 RELATIONS = ("restates", "conflicts", "differs")
@@ -78,13 +79,6 @@ RECORD_CHARS = 600
 REASON_CHARS = 300
 
 SERVED = serving.SERVED
-
-
-def setting(name: str, default: int) -> int:
-    try:
-        return max(0, int(os.getenv(name) or default))
-    except ValueError:
-        return default
 
 
 # --- schema and scopes ----------------------------------------------------------
@@ -1160,10 +1154,10 @@ def write_age(tx, project: str, now: datetime) -> Counts:
     """The two steps that need no model: a learning nobody confirmed or
     found again turns stale, and one that stayed stale is archived."""
     counts = Counts()
-    days = setting("UAM_ARCHIVE_DAYS", ARCHIVE_DAYS)
+    days = number_setting("UAM_ARCHIVE_DAYS", ARCHIVE_DAYS)
     counts.archived = len(_run(tx, ARCHIVE_STALE, project=project, now=now.isoformat(),
                                cutoff=(now - timedelta(days=days)).isoformat()))
-    days = setting("UAM_STALE_DAYS", STALE_DAYS)
+    days = number_setting("UAM_STALE_DAYS", STALE_DAYS)
     cutoff = now - timedelta(days=days)
     counts.stale = len(_run(
         tx, MARK_UNCONFIRMED, project=project, now=now.isoformat(), cutoff=cutoff.isoformat(),

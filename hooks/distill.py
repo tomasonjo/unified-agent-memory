@@ -44,7 +44,6 @@ import json
 import sys
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 
 HOOK_DIR = Path(__file__).resolve().parent
@@ -64,9 +63,12 @@ from common import (  # noqa: E402
     load_env,
     neo4j_config,
     project_id,
+    worker_log,
 )
 from instructions import Edit, Edited, Rejected  # noqa: E402
 from lease import Lease  # noqa: E402
+
+log = worker_log("distill")
 
 JOB = "distill"
 ATTEMPTS = 2
@@ -80,11 +82,6 @@ MAX_OFFERED = 15
 MAX_CHANGES = 4
 MAX_CHECK_CHARS = 200
 MAX_TURNED_DOWN = 8  # the newest ones the model is told about
-
-
-def log(message: str) -> None:
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print(f"{stamp} [distill] {message}", file=sys.stderr, flush=True)
 
 
 def _complete(messages, max_tokens: int) -> str:

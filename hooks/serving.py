@@ -32,14 +32,14 @@ alone.
 
 from __future__ import annotations
 
-import os
 import re
+import sys
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 import episodes
 import extract_memory as em
-from common import create_schema
+from common import create_schema, number_setting
 
 # Statuses a learning is served in. ``merged``, ``archived``, and
 # ``retracted`` learnings stay on record. A match on a merged one returns
@@ -111,13 +111,6 @@ NOTICE_FRAMING = (
 )
 
 
-def threshold(name: str, default: float) -> float:
-    try:
-        return float(os.getenv(name) or default)
-    except ValueError:
-        return default
-
-
 # --- schema -------------------------------------------------------------------
 
 # Five filter properties, so a search filters inside the index. A filter
@@ -150,14 +143,14 @@ def ensure_serving_indexes(session) -> None:
         if record and not set(FILTER_PROPERTIES) <= set(record["properties"]):
             session.run("DROP INDEX learning_embedding IF EXISTS").consume()
     except Exception as exc:
-        print(f"[uam] index learning_embedding not checked: {exc}", flush=True)
+        print(f"[uam] index learning_embedding not checked: {exc}", file=sys.stderr)
     for name, statement in (("learning_embedding", LEARNING_VECTOR_INDEX_QUERY),
                             (TASK_VECTOR_INDEX, TASK_VECTOR_INDEX_QUERY)):
         try:
             create_schema(session, statement)
             session.run("CALL db.awaitIndex($name, 30)", name=name).consume()
         except Exception as exc:
-            print(f"[uam] index {name} unavailable: {exc}", flush=True)
+            print(f"[uam] index {name} unavailable: {exc}", file=sys.stderr)
 
 
 # --- periods ------------------------------------------------------------------
@@ -587,7 +580,7 @@ def search(run, query: str | None, vector, project: str, user: str,
             try:
                 hits += run(search_query([leg]), text=text, **params)
             except Exception as exc:
-                print(f"[uam] learning search leg skipped: {exc}", flush=True)
+                print(f"[uam] learning search leg skipped: {exc}", file=sys.stderr)
     hits = through_merges(run, hits)
     ids = list(dict.fromkeys(hit["id"] for hit in hits))
     if not ids:
@@ -967,17 +960,17 @@ def prompt_learnings(run, vector, project: str, user: str, session_id: str,
     params = dict(vector=vector, project=project, user=user, session_id=session_id,
                   served=SERVED, statuses=MATCHED, candidates=CANDIDATES,
                   kind=None, scope=None,
-                  threshold=threshold("UAM_LEARNING_INJECT_THRESHOLD", INJECT_THRESHOLD),
-                  task_threshold=threshold("UAM_TASK_INJECT_THRESHOLD",
+                  threshold=number_setting("UAM_LEARNING_INJECT_THRESHOLD", INJECT_THRESHOLD),
+                  task_threshold=number_setting("UAM_TASK_INJECT_THRESHOLD",
                                            TASK_INJECT_THRESHOLD),
-                  reported=threshold("UAM_REPORTED_INJECT_THRESHOLD",
+                  reported=number_setting("UAM_REPORTED_INJECT_THRESHOLD",
                                      REPORTED_THRESHOLD))
     hits = []
     for query in (PROMPT_QUERY, PROMPT_TASK_QUERY):
         try:
             hits += run(query, **params)
         except Exception as exc:
-            print(f"[uam] prompt leg skipped: {exc}", flush=True)
+            print(f"[uam] prompt leg skipped: {exc}", file=sys.stderr)
     return _pushed(run, hits, session_id, limit)
 
 
@@ -986,7 +979,7 @@ def failure_pitfalls(run, vector, project: str, session_id: str, server: str,
     hits = run(FAILURE_QUERY, vector=vector, project=project, session_id=session_id,
                statuses=MATCHED, candidates=CANDIDATES, server=server,
                tool=tool,
-               threshold=threshold("UAM_FAILURE_INJECT_THRESHOLD", FAILURE_THRESHOLD))
+               threshold=number_setting("UAM_FAILURE_INJECT_THRESHOLD", FAILURE_THRESHOLD))
     return _pushed(run, hits, session_id, limit, lambda hit: bool(hit["about_tool"]))[0]
 
 

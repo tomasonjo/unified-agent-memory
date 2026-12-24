@@ -33,7 +33,7 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 
-from common import create_schema
+from common import create_all, create_schema
 
 KINDS = ("observation", "session", "both")
 
@@ -147,11 +147,7 @@ EPISODE_SCHEMA = (
 
 def ensure_episode_schema(session) -> None:
     """Create the episode constraints and recency indexes that are missing."""
-    for name, statement in EPISODE_SCHEMA:
-        try:
-            create_schema(session, statement)
-        except Exception as exc:
-            print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
+    create_all(session, EPISODE_SCHEMA)
 
 
 def ensure_retrieval_indexes(session, vectors: bool = False) -> None:

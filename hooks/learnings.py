@@ -39,7 +39,6 @@ and the module imports with the standard library alone.
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -48,7 +47,7 @@ from difflib import SequenceMatcher
 
 import episodes
 import serving
-from common import create_schema
+from common import create_all, number_setting
 from extract_memory import Message, _cut, window_messages
 
 KINDS = ("fact", "preference", "procedure", "pitfall")
@@ -135,26 +134,10 @@ VECTOR_INDEX_QUERY = serving.LEARNING_VECTOR_INDEX_QUERY
 
 
 def ensure_learning_schema(session, vectors: bool = False) -> None:
-    """Create the constraints and retrieval indexes that are missing.
-
-    One statement per transaction, failures reported rather than raised,
-    as for the episode schema: the search skips a leg whose index is
-    missing.
-    """
-    for name, statement in LEARNING_SCHEMA:
-        try:
-            create_schema(session, statement)
-        except Exception as exc:
-            print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
-    indexes = [(FULLTEXT_INDEX, FULLTEXT_INDEX_QUERY)]
+    """Create the constraints and retrieval indexes that are missing."""
+    create_all(session, LEARNING_SCHEMA + ((FULLTEXT_INDEX, FULLTEXT_INDEX_QUERY),))
     if vectors:
         serving.ensure_serving_indexes(session)
-    for name, statement in indexes:
-        try:
-            create_schema(session, statement)
-            session.run("CALL db.awaitIndex($name, 30)", name=name).consume()
-        except Exception as exc:
-            print(f"[uam] index {name} unavailable: {exc}", file=sys.stderr)
 
 
 # --- the window ---------------------------------------------------------------
@@ -646,13 +629,6 @@ def task_key(name: str) -> str:
     return " ".join(name.lower().split())
 
 
-def task_threshold() -> float:
-    try:
-        return float(os.getenv("UAM_TASK_MATCH_THRESHOLD") or TASK_MATCH_THRESHOLD)
-    except ValueError:
-        return TASK_MATCH_THRESHOLD
-
-
 def cosine(a: list[float], b: list[float]) -> float:
     if not a or not b or len(a) != len(b):
         return -1.0
@@ -695,7 +671,8 @@ class TaskResolver:
     def __init__(self, run, embed, threshold: float | None = None):
         self.patterns = {row["key"]: row for row in run(TASK_PATTERNS)}
         self.embed = embed
-        self.threshold = task_threshold() if threshold is None else threshold
+        self.threshold = threshold if threshold is not None else number_setting(
+            "UAM_TASK_MATCH_THRESHOLD", TASK_MATCH_THRESHOLD)
 
     def resolve(self, name: str) -> dict:
         """``{key, name, embedding}`` of the pattern ``name`` belongs to."""

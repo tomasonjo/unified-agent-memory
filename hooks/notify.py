@@ -29,8 +29,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import re
 import socket
 import sys
 import time
@@ -57,8 +55,11 @@ from common import (  # noqa: E402
     scheduled_run,
     scheduled_task_name,
     user_id,
+    worker_log,
 )
 from log_event import build_event_props  # noqa: E402
+
+log = worker_log("notify")
 
 LOG = "notify.log"
 END_EVENTS = ("Stop", "StopFailure", "SessionEnd")
@@ -67,17 +68,6 @@ APPROVAL_WAIT = 120.0
 POLL = 2.0
 # Seconds between tries while the worker lives; a sweep takes over after that.
 RETRY_WAITS = (60, 300, 900, 1800, 3600)
-
-
-def log(text: str) -> None:
-    print(f"[notify] {text}", file=sys.stderr, flush=True)
-
-
-def retry_waits() -> tuple:
-    value = os.getenv("UAM_MAIL_RETRIES")
-    if value is None:
-        return RETRY_WAITS
-    return tuple(int(n) for n in re.findall(r"\d+", value))
 
 
 # --- in the session ---------------------------------------------------------------------
@@ -225,7 +215,7 @@ pause = time.sleep  # a name of its own, so that a test can stand in for it
 
 def deliver(db, keys: list[str]) -> None:
     """Send what is due, and try again for as long as waiting can help."""
-    waits = list(retry_waits())
+    waits = list(RETRY_WAITS)
     while keys:
         left = []
         for key in keys:

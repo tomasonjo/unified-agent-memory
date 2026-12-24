@@ -39,14 +39,13 @@ imports with the standard library alone.
 from __future__ import annotations
 
 import re
-import sys
-import time
 import unicodedata
 import uuid
 
 import episodes
 import presence
 import serving
+from common import create_all
 
 TEXT_CHARS = 300
 MEANWHILE_CHARS = 200
@@ -67,34 +66,10 @@ ENSURE_SCHEMA = (
     ("uam_question_for", "CREATE INDEX uam_question_for IF NOT EXISTS "
                          "FOR (q:Question) ON (q.for_user, q.status)"),
 )
-SCHEMA_TRIES = 4
-
-
-def create_schema(session, statements) -> None:
-    """Create constraints and indexes that other hooks may be creating too.
-
-    Several hooks start at once, and on an empty database they race. A
-    schema statement runs outside the driver's managed transactions, so a
-    deadlock is retried here. One that exists by then is what was wanted.
-    """
-    for name, statement in statements:
-        for attempt in range(1, SCHEMA_TRIES + 1):
-            try:
-                session.run(statement).consume()
-                break
-            except Exception as exc:
-                code = str(getattr(exc, "code", "") or "")
-                if "AlreadyExists" in code:
-                    break
-                if attempt < SCHEMA_TRIES and "TransientError" in code:
-                    time.sleep(0.15 * attempt)
-                    continue
-                print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
-                break
 
 
 def ensure_schema(session) -> None:
-    create_schema(session, ENSURE_SCHEMA)
+    create_all(session, ENSURE_SCHEMA)
 
 
 # --- text -----------------------------------------------------------------------
@@ -196,8 +171,11 @@ SAME_MEANING = 0.8  # cosine on the default local model; the run has the last wo
 
 # --- asking ---------------------------------------------------------------------
 
-LOCK_PROJECT = "MATCH (p:Project {id: $project}) SET p._uam_lock = true"
-UNLOCK_PROJECT = "MATCH (p:Project {id: $project}) REMOVE p._uam_lock"
+# The lock is held until the transaction ends, so two runs that ask the same
+# thing at once are compared with each other.
+LOCK_PROJECT = """
+MATCH (p:Project {id: $project}) SET p._uam_lock = true REMOVE p._uam_lock
+"""
 
 ROW = """
 OPTIONAL MATCH (q)<-[:ASKED]-(by:Session)
@@ -409,7 +387,6 @@ def ask(tx, *, session_id: str, event_id: str, project: str, user: str, task_key
         tx.run(SET_STATUS, ids=sorted(held), status="withdrawn").consume()
     mine = [_row(r) for r in tx.run(ASKED_BY, session_id=session_id).data()]
     record_shown(tx, event_id, list({q["id"]: q for q in shown + mine}.values()), "ask")
-    tx.run(UNLOCK_PROJECT, project=project).consume()
     return lines
 
 
@@ -768,10 +745,9 @@ SET q.put_off_at = datetime(), q.reminded_at = datetime(),
 """
 
 LOCK = """
-MATCH (q:Question {id: $id}) SET q._uam_lock = true
+MATCH (q:Question {id: $id}) SET q._uam_lock = true REMOVE q._uam_lock
 RETURN q.status AS status, q.answer AS answer
 """
-UNLOCK = "MATCH (q:Question {id: $id}) REMOVE q._uam_lock"
 
 # A message that opens like this leaves the question open.
 _UNDECIDED = re.compile(
@@ -841,7 +817,6 @@ def store_answer(tx, q: dict, *, by: str, event_id: str, answer: str, quote: str
         if own:
             tx.run(CLOSE, id=q["id"], status=outcome, answer=answer, quote=quote,
                    by=by).consume()
-    tx.run(UNLOCK, id=q["id"]).consume()
     return how
 
 

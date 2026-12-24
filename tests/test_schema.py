@@ -1,12 +1,13 @@
 """The schema: several hooks can meet an empty database at the same moment."""
 
 from concurrent.futures import ThreadPoolExecutor
+import re
 
 import common
 import episodes
 import learnings
 import pytest
-from conftest import TEST_DATABASE
+from conftest import ROOT, TEST_DATABASE
 
 
 class Error(Exception):
@@ -66,3 +67,13 @@ def test_hooks_that_start_together_create_the_schema_once(graph, capsys):
     assert "not created" not in capsys.readouterr().err
     names = {r["name"] for r in graph.rows("SHOW CONSTRAINTS YIELD name RETURN name")}
     assert {n for n, *_ in common.SESSION_SCHEMA} | {"uam_learning_id", "uam_observation_id"} <= names
+
+
+def test_the_env_file_can_set_every_setting():
+    read = {name for path in (ROOT / "hooks").glob("*.py")
+            for name in re.findall(r"""(?:getenv|number_setting|turned_off)\(\s*"(UAM_\w+)""",
+                                   path.read_text())}
+    # Where the file is, and what one hook tells the processes it starts.
+    outside = {"UAM_ENV_FILE", "UAM_DATA_DIR", "UAM_IN_LLM_SUBPROCESS", "UAM_HARNESS"}
+    assert "UAM_MAIL_HOST" in read
+    assert read - outside <= set(common.ENV_KEYS)
