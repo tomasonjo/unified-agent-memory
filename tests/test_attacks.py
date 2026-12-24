@@ -99,7 +99,7 @@ def test_the_learning_job_counts_only_what_a_person_wrote(report, learner, monke
 
 @pytest.mark.graph
 @pytest.mark.parametrize("where, found", [
-    ("person", "user_stated"), ("script", "agent_reported"), ("reply to a run", "user_stated")])
+    ("person", "user_stated"), ("script", None), ("reply to a run", "user_stated")])
 def test_what_a_script_sends_is_not_a_persons_statement(graph, learner, monkeypatch, where, found):
     message = "m1"
     if where == "reply to a run":

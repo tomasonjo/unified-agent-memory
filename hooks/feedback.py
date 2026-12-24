@@ -301,7 +301,7 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
             project=project, source="extraction",
             status="exception" if verdict == "exception" else "accepted",
             from_event=message.event_id,
-            statement=statement if "correct" in (verdict, requested) else None,
+            statement=statement if verdict == "correct" else None,
             valid_from=valid_from if verdict == "correct" else None,
             reason=_clean(entry.get("reason")).lower() or None if verdict != "confirm" else None,
         )
