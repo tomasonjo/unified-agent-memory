@@ -615,6 +615,17 @@ def test_without_an_account_the_next_session_shows_the_report(graph, tmp_path, m
 
 
 @pytest.mark.graph
+def test_the_newest_reports_come_first(graph):
+    for day in (3, 1, 4, 2, 5):
+        graph.session.run(
+            "CREATE (:Notice {id: $day, user_id: $user, status: 'waiting', subject: $day, "
+            "created_at: datetime() - duration({days: toInteger($day)})})",
+            day=str(day), user=MARIA).consume()
+    found = notices.to_show(episodes.reader(graph.session), MARIA)
+    assert [n["subject"] for n in found] == ["1", "2", "3", "4", "5"]
+
+
+@pytest.mark.graph
 def test_another_persons_report_is_not_shown(graph, tmp_path, monkeypatch):
     monkeypatch.setattr(notify, "LEARNING_WAIT", 0)
     run = Brief(graph, tmp_path)

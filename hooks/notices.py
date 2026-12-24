@@ -1138,7 +1138,7 @@ TO_SHOW = """
 MATCH (n:Notice {user_id: $user})
 WHERE n.shown_at IS NULL AND n.created_at >= $since
   AND (n.status = 'waiting' OR (n.status IN ['pending', 'sending'] AND n.error IS NOT NULL))
-RETURN n {.id, .subject, .brief, .status, .error, .outcome} AS n
+RETURN n {.id, .subject, .brief, .status, .error, .created_at} AS n
 ORDER BY n.created_at DESC
 """
 
