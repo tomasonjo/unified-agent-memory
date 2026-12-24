@@ -757,7 +757,7 @@ def append_session_event(session_id: str, event_name: str, props: dict) -> str:
     Only harness lifecycle events become chain entries. The injection
     hook appends the same SessionStart event the capture hook does (the
     shared content hash collapses the two writes into one node) and then
-    records what it injected on that node via ``set_event_props``. The
+    records what it injected on that node (``record_prompt``). The
     graph shape mirrors the meta-knowledge-graph sister project::
 
         (:Session)-[:FIRST_EVENT]->(:SessionEvent)-[:NEXT]->(:SessionEvent)...
@@ -784,67 +784,28 @@ def append_session_event(session_id: str, event_name: str, props: dict) -> str:
             return append_event(session, session_id, event_name, props)
 
 
-def set_event_props(event_id: str, props: dict) -> None:
-    """Set additional properties on an already-appended :SessionEvent.
+RECORD_PROMPT = """
+MATCH (e:SessionEvent {event_id: $event_id})
+SET e.prompt_name = $name, e.prompt_source = $source
+WITH e
+MATCH (p:SystemPrompt {name: $name}) WHERE $source = 'neo4j'
+MERGE (e)-[:INJECTED_PROMPT]->(p)
+"""
 
-    The injection hook uses this to record what it injected on the
-    SessionStart event itself: the injection is not a lifecycle event,
-    the harness never announces one for it, so it must not appear in the
-    chain under a name of its own. It is something that happened at
-    session start, and the record keeps it there.
+
+def record_prompt(event_id: str, name: str, source: str) -> None:
+    """Note on a SessionStart event which system prompt it received.
+
+    The harness announces no event for the injection, so the record is on
+    the event it belongs to and the chain holds lifecycle events alone. A
+    prompt that came from the graph is linked: its node is never changed in
+    place, so the link says what the session was told. A bundled prompt
+    ships with the plugin and has no node.
     """
-    from neo4j import GraphDatabase
-
-    props = {k: v for k, v in props.items() if v is not None}
-    if not props:
-        return
-    uri, user, password, database = neo4j_config()
-    with GraphDatabase.driver(
-        uri,
-        auth=(user, password),
-        connection_timeout=2.0,
-        max_transaction_retry_time=5.0,
-    ) as driver:
-        with driver.session(database=database) as session:
-
-            def _set_props(tx):
-                tx.run(
-                    "MATCH (e:SessionEvent {event_id: $event_id}) "
-                    "SET e += $props",
-                    event_id=event_id,
-                    props=props,
-                ).consume()
-
-            session.execute_write(_set_props)
-
-
-def link_event_to_prompt(event_id: str, prompt_name: str) -> None:
-    """Link a SessionStart event to the SystemPrompt node it injected.
-
-    A prompt node is never changed in place, so the link alone says what
-    this session was told, and the event carries no copy of the text.
-    """
-    from neo4j import GraphDatabase
-
-    uri, user, password, database = neo4j_config()
-    with GraphDatabase.driver(
-        uri,
-        auth=(user, password),
-        connection_timeout=2.0,
-        max_transaction_retry_time=5.0,
-    ) as driver:
-        with driver.session(database=database) as session:
-
-            def _link(tx):
-                tx.run(
-                    "MATCH (e:SessionEvent {event_id: $event_id}) "
-                    "MATCH (p:SystemPrompt {name: $name}) "
-                    "MERGE (e)-[:INJECTED_PROMPT]->(p)",
-                    event_id=event_id,
-                    name=prompt_name,
-                ).consume()
-
-            session.execute_write(_link)
+    with graph_driver() as driver:
+        with driver.session(database=neo4j_config()[3]) as session:
+            session.execute_write(lambda tx: tx.run(
+                RECORD_PROMPT, event_id=event_id, name=name, source=source).consume())
 
 
 # The only keys ever copied out of the env file. Whatever else the file

@@ -16,11 +16,12 @@ One script, five entry points, chosen by the hook event:
   because it lands beside the standing instructions from another hook and
   must stand alone.
 - ``UserPromptSubmit``, for a typed prompt or a scheduled task's stored
-  prompt: the instructions of the task the prompt names, when the project has one.
+  prompt: the instructions of the task the prompt names, when the project
+  has one.
 - ``UserPromptSubmit``, for a prompt a person typed: up to three learnings
   whose statement, or whose task pattern's requests, is close to the
   prompt, skipping any the main agent already received.
-- ``PostToolUseFailure``: up to two of the project's pitfalls close to the
+- ``PostToolUseFailure``: the project's pitfall closest to the
   error and the failed input, placed beside the error.
 - ``PostToolUse`` on the memory server's search and expand tools: records
   what they returned, so the delivery record covers what the agent opened
@@ -346,6 +347,9 @@ def tool_delivery(db, payload: dict) -> None:
     return None
 
 
+# ``notify.py`` stays a hook of its own although it costs a second Python: the
+# harness shows only a preview of hook output over 10,000 characters, and the
+# instructions with the answers of earlier runs could pass that together.
 # What runs at each event, in this order. A prompt's instructions come before
 # the learnings that match it, which wait for an embedding.
 STEPS = {

@@ -16,9 +16,9 @@ nothing here reads a mailbox, and the person answers in a session.
 
 A notice is sent when there is news a person can act on: a result, a
 question, a proposed change to the task, or trouble. What the run learned
-is not in it: later sessions get that where it applies. Trouble includes a run that waits for an approval,
-one that stopped halfway, and one that never started, which only a later
-session or run can notice (``sweep``).
+is not in it: later sessions get that where it applies. Trouble includes a
+run that waits for an approval, one that stopped halfway, and one that never
+started, which only a later session or run can notice (``sweep``).
 
 Statuses of a notice:
 
@@ -33,6 +33,7 @@ Statuses of a notice:
 - ``waiting``: no mail account is set, so the next session shows it.
 - ``shown``: a session showed it instead of a mail.
 - ``quiet``: the same trouble as a mail of the last day.
+- ``superseded``: the mail of the task's next run went out first and names it.
 
 Text that a run or a stored learning supplies can come from a web page or
 a customer record. It is flattened to one line, clipped, scanned for
@@ -269,6 +270,10 @@ def shorten(text: str, limit: int) -> str:
             if not ABBREVIATED.search(text[:m.end()])]
     if ends and ends[-1] >= limit // 2:
         return text[:ends[-1]]
+    return _cut(text, limit)
+
+
+def _cut(text: str, limit: int) -> str:
     return text[:limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
 
 
@@ -277,8 +282,7 @@ def _topic(text: str) -> str:
     more than the one that leads up to it."""
     asks = [s for s in re.split(r"(?<=[.!?])\s+", text) if s.endswith("?")]
     text = asks[-1] if asks else text
-    return text if len(text) <= SHORT_CHARS else (
-        text[:SHORT_CHARS - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…")
+    return text if len(text) <= SHORT_CHARS else _cut(text, SHORT_CHARS)
 
 
 def _sentence(text: str) -> str:
@@ -636,7 +640,7 @@ def _list(items: list[str]) -> str:
 
 def _task_draft(run, key: str | None) -> dict | None:
     """The open draft of the task that no notice has listed yet."""
-    if not key or not hasattr(tasks, "open_draft"):
+    if not key:
         return None
     draft = tasks.open_draft(run, key)
     return None if not draft or run(DRAFT_LISTED, id=draft["id"])[0]["listed"] else draft
@@ -878,10 +882,6 @@ def _trouble(state: dict, draft: Draft) -> str | None:
 
 def _retry_at(attempts: int, now: datetime) -> datetime:
     return now + timedelta(minutes=min(15 * 2 ** max(0, attempts - 1), 360))
-
-
-def _rows(session, cypher: str, **params) -> list[dict]:
-    return episodes.reader(session)(cypher, **params)
 
 
 def prepare(session, session_id: str, *, blocked: bool = False,

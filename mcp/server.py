@@ -155,6 +155,21 @@ def _query_vector(query: str | None):
         return None
 
 
+async def embed_text(text: str):
+    return await asyncio.to_thread(_query_vector, text)
+
+
+async def hybrid_search(driver, query, vector, project, kind, since, until, limit):
+    """The retrieval helper, off the event loop and on the server's driver."""
+    def search():
+        _ensure_indexes()
+        with driver.session(database=database) as session:
+            return episodes.hybrid_search(episodes.reader(session), query, vector, project,
+                                          kind, since, until, limit)
+
+    return await asyncio.to_thread(search)
+
+
 @mcp.tool()
 async def search_episodic(
     query: str | None = None,
@@ -175,28 +190,29 @@ async def search_episodic(
     except ValueError as exc:
         return str(exc)
     scope = project or default_project()
-
-    def search(run, _):
-        _ensure_indexes()
-        rows, older = episodes.hybrid_search(
-            run, query, _query_vector(query), scope, kind, since_iso, until_iso, limit)
-        if not rows:
-            if since_iso or until_iso:
-                return f"No episodes in project {scope!r} in that time range."
-            found = "matched" if episodes.lucene_query(query) else "recorded yet"
-            return f"No episodes {found} in project {scope!r}."
-        if older:
-            older = episodes.older_call(
-                older,
-                project=project,
-                kind=None if kind == "both" else kind,
-                since=since_iso,
-                limit=None if limit == 20 else limit,
-            )
-        return episodes.bound(
-            episodes.render_rows(rows, older), episodes.SEARCH_OUTPUT_CHARS)
-
-    return await _call(search)
+    try:
+        vector = await embed_text(query) if query else None
+        rows, older = await hybrid_search(
+            driver, query, vector, scope, kind, since_iso, until_iso, limit
+        )
+    except Exception as exc:
+        return f"Memory store unavailable: {exc}"
+    if not rows:
+        if since_iso or until_iso:
+            return f"No episodes in project {scope!r} in that time range."
+        found = "matched" if episodes.lucene_query(query) else "recorded yet"
+        return f"No episodes {found} in project {scope!r}."
+    if older:
+        older = episodes.older_call(
+            older,
+            project=project,
+            kind=None if kind == "both" else kind,
+            since=since_iso,
+            limit=None if limit == 20 else limit,
+        )
+    return episodes.bound(
+        episodes.render_rows(rows, older), episodes.SEARCH_OUTPUT_CHARS
+    )
 
 
 @mcp.tool()
