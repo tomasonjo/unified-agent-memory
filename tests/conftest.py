@@ -182,6 +182,15 @@ def summary(headline: str, progress: str, outcome: str = "") -> dict:
     }
 
 
+def beside_prompt(db, payload: dict) -> str:
+    """What the recall hook places beside a prompt."""
+    import recall
+
+    blocks: list[str] = []
+    recall.run_steps(db, recall.STEPS["UserPromptSubmit"], payload, blocks)
+    return "\n\n".join(blocks)
+
+
 @pytest.fixture
 def learner(monkeypatch):
     """Scripts the learning job's model: the extraction call, then one

@@ -15,6 +15,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from functools import cache
 from hashlib import sha1
 from pathlib import Path
 
@@ -77,6 +78,8 @@ def _claude_account_email() -> str:
     return ""
 
 
+# Asked for with every event, and one hook can append more than one.
+@cache
 def _git_email() -> str:
     try:
         out = subprocess.run(
@@ -106,6 +109,7 @@ def user_id() -> str:
     return override or _claude_account_email() or _git_email() or "unknown"
 
 
+@cache
 def _git_main_root(directory: Path) -> Path | None:
     """Root of the main checkout that ``directory`` belongs to, if any.
 
@@ -445,6 +449,23 @@ def create_all(session, statements) -> None:
             print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
 
 
+LOG_BYTES = 5_000_000
+
+
+def log_file(name: str = "extract.log"):
+    """``logs/<name>`` under the data directory, open to append. A file that
+    grew too long is put aside first."""
+    logs = data_dir() / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    path = logs / name
+    try:
+        if path.stat().st_size > LOG_BYTES:
+            path.replace(path.with_suffix(".log.1"))
+    except OSError:
+        pass
+    return open(path, "ab")
+
+
 def worker_log(job: str):
     """The ``log`` of a background job: one line with a time on stderr,
     which goes to the job's file in ``~/.unified-agent-memory/logs``."""
@@ -673,6 +694,9 @@ def event_record(session_id: str, event_name: str, props: dict) -> tuple[str, di
     return event_id, event_props
 
 
+_schema_checked = False
+
+
 def append_event(session, session_id: str, event_name: str, props: dict) -> str:
     """``append_session_event`` on a Neo4j session the caller already holds."""
     event_id, event_props = event_record(session_id, event_name, props)
@@ -684,7 +708,10 @@ def append_event(session, session_id: str, event_name: str, props: dict) -> str:
         or _transcript_model(event_props.get("transcript_path"))
         or None
     )
-    _ensure_session_schema(session)
+    global _schema_checked
+    if not _schema_checked:  # one hook can append its event more than once
+        _ensure_session_schema(session)
+        _schema_checked = True
     session.execute_write(_append_event, event_props, project, model)
     return event_id
 

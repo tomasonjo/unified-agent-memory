@@ -5,8 +5,7 @@ from __future__ import annotations
 import pytest
 
 import tasks
-import recall
-from conftest import PROJECT, ROOT, capture
+from conftest import PROJECT, ROOT, beside_prompt, capture
 
 ROLE = ROOT / "plugins" / "renewal-analysis"
 BUNDLED = ROLE / "tasks" / "renewal-brief.md"
@@ -101,7 +100,7 @@ def test_the_prompt_hook_delivers_the_current_version(graph, prompt):
     tasks.publish(graph.session, PROJECT, BRIEF)
     tasks.publish(graph.session, PROJECT, {**BRIEF, "instructions": "1. Start with payers."})
     capture("s-brief", "SessionStart", source="startup")
-    block = recall.prompt_context(graph.session, submit("s-brief", prompt))
+    block = beside_prompt(graph.session, submit("s-brief", prompt))
     assert block.startswith(
         f"Task instructions, from {PROJECT}: renewal-brief, version 2.")
     assert block.endswith("1. Start with payers.")
@@ -120,13 +119,13 @@ def test_the_prompt_hook_delivers_the_current_version(graph, prompt):
 def test_a_prompt_about_other_work_gets_no_task(graph):
     tasks.publish(graph.session, PROJECT, BRIEF)
     capture("s-other", "SessionStart", source="startup")
-    assert recall.prompt_context(
-        graph.session, submit("s-other", "Why did renewals drop in March?")) is None
+    assert beside_prompt(
+        graph.session, submit("s-other", "Why did renewals drop in March?")) == ""
 
 
 @pytest.mark.graph
 def test_another_projects_task_is_not_delivered(graph):
     tasks.publish(graph.session, "another-project", BRIEF)
     capture("s-here", "SessionStart", source="startup")
-    assert recall.prompt_context(
-        graph.session, submit("s-here", "Run the renewal-brief skill.")) is None
+    assert beside_prompt(
+        graph.session, submit("s-here", "Run the renewal-brief skill.")) == ""

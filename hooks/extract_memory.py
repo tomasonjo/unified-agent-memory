@@ -79,10 +79,10 @@ if str(HOOK_DIR) not in sys.path:
 import episodes  # noqa: E402
 from common import (  # noqa: E402
     append_event,
-    data_dir,
     graph_driver,
     in_llm_subprocess,
     load_env,
+    log_file,
     neo4j_config,
     plugin_root,
     project_id,
@@ -143,7 +143,6 @@ SUMMARY_FIELD_CHARS = 1_500
 # The sweep catches up interrupted work; it is not a backfill of history.
 SWEEP_DAYS = 7
 SWEEP_SESSIONS = 5
-LOG_BYTES = 5_000_000
 
 INSTRUCTIONS = """\
 You consolidate one completed window of a coding-agent session into
@@ -1218,18 +1217,6 @@ def sweep_sessions(payload: dict, job: str = JOB) -> list[str]:
 # --- entry points ---------------------------------------------------------------
 
 
-def _log_file(name: str = "extract.log"):
-    logs = data_dir() / "logs"
-    logs.mkdir(parents=True, exist_ok=True)
-    path = logs / name
-    try:
-        if path.stat().st_size > LOG_BYTES:
-            path.replace(path.with_suffix(".log.1"))
-    except OSError:
-        pass
-    return open(path, "ab")
-
-
 def spawn(mode: str, payload: dict, script: Path | None = None,
           log_name: str = "extract.log") -> None:
     """Start a detached worker with the hook payload on its stdin, and return.
@@ -1240,12 +1227,12 @@ def spawn(mode: str, payload: dict, script: Path | None = None,
     script, dependencies included. ``script`` and ``log_name`` let the
     learning job start its own worker the same way.
     """
-    with _log_file(log_name) as log_file:
+    with log_file(log_name) as log:
         proc = subprocess.Popen(
             [sys.executable, str((script or Path(__file__)).resolve()), mode],
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
-            stderr=log_file,
+            stderr=log,
             cwd=str(plugin_root()),
             start_new_session=True,
             close_fds=True,

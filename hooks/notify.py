@@ -152,10 +152,6 @@ def prompt_submit(db, payload: dict) -> tuple[str, str]:
     session_id, event_id, run, state = _state(db, payload, "UserPromptSubmit")
     if not state or not state["project"]:
         return "", ""
-    present = presence.attended()
-    if present is not None:
-        db.execute_write(lambda tx: tx.run(presence.ATTENDED, event_id=event_id,
-                                           attended=present).consume())
     user, project = user_id(), state["project"]
     first = run(FIRST_PROMPT, session_id=session_id)[0]
     if first["scheduled"] and (origin == "scheduled-task" or first["prompts"] <= 1):

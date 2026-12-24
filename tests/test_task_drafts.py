@@ -17,9 +17,8 @@ import common
 import episodes
 import instructions as text_of
 import presence
-import recall
 import tasks
-from conftest import MARIA, PROJECT, ROOT, TEST_DATABASE, capture
+from conftest import MARIA, PROJECT, ROOT, TEST_DATABASE, beside_prompt, capture
 
 ETHAN = "ethan@company.com"
 KEY = tasks.key(PROJECT, "renewal-brief")
@@ -235,7 +234,7 @@ def test_a_scheduled_run_cannot_decide(brief):
 @graph_test
 def test_a_person_who_answers_in_the_runs_own_session_decides(brief):
     name = drafted(brief)
-    block = recall.prompt_context(brief.session, {
+    block = beside_prompt(brief.session, {
         "session_id": "s-run", "hook_event_name": "UserPromptSubmit", "cwd": str(ROOT),
         "prompt": SCHEDULED, "prompt_id": "p0"})
     assert "draft-1" in block
@@ -279,7 +278,7 @@ def test_a_headless_session_cannot_approve_by_prompt(brief, monkeypatch):
     name = drafted(brief)
     shown(brief, "s1")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ATTENDED", "0")
-    recall.prompt_context(brief.session, {
+    beside_prompt(brief.session, {
         "session_id": "s1", "hook_event_name": "UserPromptSubmit", "cwd": str(ROOT),
         "prompt": "publish draft-1", "prompt_id": "p9"})
     assert brief.value("MATCH (e:SessionEvent {prompt_id: 'p9'}) RETURN e.attended") is False
@@ -665,7 +664,7 @@ def test_showing_a_task_without_a_draft_or_without_a_node(brief):
 
 def deliver(graph, session_id: str = "s-brief") -> str:
     capture(session_id, "SessionStart", source="startup")
-    return recall.prompt_context(graph.session, {
+    return beside_prompt(graph.session, {
         "session_id": session_id, "hook_event_name": "UserPromptSubmit", "cwd": str(ROOT),
         "prompt": "Run the renewal-brief skill."})
 

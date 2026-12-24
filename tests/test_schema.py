@@ -69,6 +69,17 @@ def test_hooks_that_start_together_create_the_schema_once(graph, capsys):
     assert {n for n, *_ in common.SESSION_SCHEMA} | {"uam_learning_id", "uam_observation_id"} <= names
 
 
+def test_a_hook_looks_at_the_schema_once(monkeypatch):
+    """Recall appends the prompt's event for each of its steps."""
+    looked = []
+    monkeypatch.setattr(common, "_ensure_session_schema", looked.append)
+    monkeypatch.setattr(common, "_schema_checked", False)
+    session = type("Session", (), {"execute_write": lambda *a, **k: None})()
+    for _ in range(2):
+        common.append_event(session, "s1", "UserPromptSubmit", {"prompt": "Go on."})
+    assert len(looked) == 1
+
+
 def test_the_env_file_can_set_every_setting():
     read = {name for path in (ROOT / "hooks").glob("*.py")
             for name in re.findall(r"""(?:getenv|number_setting|turned_off)\(\s*"(UAM_\w+)""",
