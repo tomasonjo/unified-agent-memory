@@ -26,8 +26,7 @@ date, use today's.
 ## What the brief says about memory
 
 - Name the version of the task instructions you followed.
-- For each line that a stored learning shaped, quote the start of the
-  learning's statement and give its id.
+- For each line that a stored learning shaped, give the learning's id.
 - When two learnings you received are in an open conflict, show both and
   say which one the brief follows. When one query can give the result under
   the other, give that too.
@@ -39,4 +38,4 @@ date, use today's.
 
 A scheduled run has no person to answer. Ask no questions and do not call
 `revise_learning`. Put what you would have asked under "Needs your
-decision".
+decision", and leave out what a person already said.

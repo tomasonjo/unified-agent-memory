@@ -141,7 +141,7 @@ def test_a_search_row_says_who_stands_behind_the_learning(graph, learner, monkey
     assert text.splitlines()[0].startswith(
         f"#{fact} · fact · project · noticed by an agent, not checked by a person · "
         "Renewal emails sent to French and Spanish")
-    assert serving.USE in text and "candidate" not in text and "unconfirmed" not in text
+    assert serving.NOTICED in text and serving.SAID not in text and "candidate" not in text and "unconfirmed" not in text
     assert text.endswith("expand_learning(id) opens one with its evidence.")
 
 
@@ -219,7 +219,7 @@ def test_the_prompt_hook_delivers_a_matching_learning_once(
     lines = block.splitlines()
     assert lines[0] == f"Stored learnings that match this prompt, from {PROJECT}:"
     assert lines[1].startswith(f"- #{fact} · fact · project · noticed by an agent")
-    assert "\n".join(lines[-5:]) == serving.FRAMING
+    assert "\n".join(lines[-4:]) == serving.NOTICED + "\n" + serving.FRAMING
     assert delivered(graph, "s-alex") == [fact]
     event = graph.rows("MATCH (l:Learning)-[x:INJECTED_AT]->(e:SessionEvent) "
                        "RETURN e.event_name AS name, x.channel AS channel, "
@@ -905,7 +905,8 @@ def test_a_scheduled_run_receives_what_people_said_about_its_task(graph, learner
     start("s-next", SAM, monkeypatch)
     block = recall.prompt_context(graph.session, prompt_payload("s-next", RUN.format(day="Tuesday")))
     assert "What people said about this task in earlier sessions:" in block
-    assert LEAD in block and f"{ALEX} said this on " in block and block.endswith(serving.FRAMING)
+    assert LEAD in block and f"{ALEX} said this on " in block and block.endswith(
+        serving.SAID + "\n" + serving.FRAMING)
     assert "178 customers" not in block and "Trial accounts" not in block
     assert delivered(graph, "s-next") == [display(graph, LEAD)]
 
