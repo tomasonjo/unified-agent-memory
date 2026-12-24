@@ -361,6 +361,8 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
         entry = entry if isinstance(entry, dict) else {"text": str(entry)}
         full = safe(entry.get("text"), 4000)
         text = shorten(full, questions.TEXT_CHARS)
+        if text.endswith("…") and "?" in text:  # half a question cannot be answered
+            text = text[:text.rindex("?") + 1]
         if not text:
             notes.append(f"Question {number} has no text and was left out.")
             continue
@@ -779,13 +781,17 @@ def _clock(value) -> str:
 
 
 def _opening(reply: str) -> str:
-    """The first paragraph of a final reply that says something."""
+    """The start of a final reply that says something about the work: no
+    heading, no table, and nothing about the reporting itself."""
+    said = []
     for block in re.split(r"\n\s*\n", reply):
-        text = " ".join(line for line in block.splitlines()
-                        if not re.match(r"\s*(#|\||```|---)", line)).strip()
-        if len(text) > 20:
-            return text
-    return reply
+        lines = [re.sub(r"^\s*(?:[-*]|\d+\.)\s+", "", line) for line in block.splitlines()
+                 if not re.match(r"\s*(#|\||```|---)", line)]
+        lines = [line for line in lines if line and "report_run" not in line]
+        said += [line.strip() for line in lines if len(line) > 20]
+        if len(" ".join(said)) >= SUMMARY_CHARS // 2:
+            break
+    return " ".join(said) or reply
 
 
 def _how(waiting: list, project: str, url: str | None, went: Course) -> str:

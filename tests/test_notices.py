@@ -344,6 +344,24 @@ def test_a_question_has_a_title_for_later_mails(graph, mail, tmp_path):
     assert "Your answer to q1 was used: who signs for Greywell Care\n" in mail.bodies()[2]
 
 
+def test_a_reply_stands_in_for_a_report():
+    reply = ("## Done\n\nI couldn't call report_run, which is not available here.\n\n"
+             "- **First:** Davis Renewables ends August 25.\n- Then Ndlovu Supply, August 27.\n\n"
+             "| a | b |\n|---|---|")
+    assert notices._opening(reply) == (
+        "**First:** Davis Renewables ends August 25. Then Ndlovu Supply, August 27.")
+
+
+@pytest.mark.graph
+def test_a_question_that_is_too_long_ends_with_a_question(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    said = run.report("Is Briarwood Couriers a brand of Wadebridge Group? And are " + "all of the "
+                      "other companies in the list " * 12 + "brands too?", result=run.write())
+    run.end()
+    assert "was cut" in said
+    assert "q1. Is Briarwood Couriers a brand of Wadebridge Group?\n" in mail.bodies()[0]
+
+
 def test_the_short_form_of_a_question_is_what_it_asks():
     assert notices._topic("No customer is paid by another company. Should the check stay?") == (
         "Should the check stay?")
