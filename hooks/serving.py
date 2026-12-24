@@ -44,7 +44,6 @@ from datetime import date, datetime, timedelta, timezone
 
 import episodes
 import extract_memory as em
-import feedback
 from common import create_schema
 
 # Statuses a learning is served in. ``merged``, ``archived``, and
@@ -416,18 +415,10 @@ def render_row(row: dict, via: str | None = None) -> str:
         text, max(STATEMENT_MIN, ROW_CHARS - len(labels) - 3))
 
 
-def _said(row: dict) -> str:
-    """When a person last stood behind a learning, for sorting."""
-    l = row["l"]
-    return max(str(at or "") for at in (row.get("said_at"), l.get("confirmed_at"),
-                                        l.get("observed_at")))
-
-
 def open_questions(rows: list[dict]) -> list[str]:
     """One line per open conflict among ``rows``: the question the gate
     recorded, and which side rests on a person's words."""
     seen, lines = set(), []
-    shown = {row["l"]["id"]: row for row in rows}
     for row in rows:
         own = row["l"]
         for other in row.get("conflicts") or []:
@@ -435,14 +426,6 @@ def open_questions(rows: list[dict]) -> list[str]:
             if pair in seen:
                 continue
             seen.add(pair)
-            partner = shown.get(other["id"])
-            if partner and other.get("reason") == feedback.DIFFERS:
-                later, earlier = sorted((row, partner), key=_said, reverse=True)
-                lines.append(
-                    f"#{later['l']['display_id']} was said after "
-                    f"#{earlier['l']['display_id']}: follow #{later['l']['display_id']}, "
-                    "name the person in the result, and do not ask which one holds.")
-                continue
             people = [f"#{side['display_id']}" for side in (own, other)
                       if side.get("origin") in ("user_stated", "user_confirmed")]
             who = (f" {' and '.join(people)} rest{'s' if len(people) == 1 else ''} "
