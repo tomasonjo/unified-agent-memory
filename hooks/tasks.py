@@ -628,7 +628,8 @@ def reword(row: dict, item: int | None, text: str | None, by: str,
             if number == item:
                 if not (text or "").strip():
                     continue
-                words = text
+                words = (text_of.in_place(text, c["was"], c["now"])
+                         if c["op"] == "replace" else text)
             kind = c.get("kind") or "text"
             mark = {"step": "1. ", "bullet": "- "}.get(kind, "") if c["op"] == "add" else ""
             if words and not text_of.marked(words):

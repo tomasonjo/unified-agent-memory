@@ -622,6 +622,22 @@ def addresses(text: str) -> list[str]:
     return [found.rstrip(".,;:)") for found in _ADDRESS.findall(text)]
 
 
+def in_place(text: str, was: str, now: str) -> str:
+    """A person's wording for a change from ``was`` to ``now``. A draft
+    shows only the sentences that differ, so the words take their place, and
+    the sentences around them stay unless the person wrote those too."""
+    a, b = _sentences(was), _sentences(now)
+    start = end = 0
+    while start < min(len(a), len(b)) and a[start] == b[start]:
+        start += 1
+    while end < min(len(a), len(b)) - start and a[-1 - end] == b[-1 - end]:
+        end += 1
+    around = b[:start], b[len(b) - end:]
+    if not (start or end) or set(_sentences(text)) & {*around[0], *around[1]}:
+        return text
+    return " ".join([*around[0], body(text)[1], *around[1]])
+
+
 def differing(was: str, now: str) -> tuple[str, str]:
     """The sentences of two versions of a line that differ, with "…" for the
     ones before and after them that are the same."""

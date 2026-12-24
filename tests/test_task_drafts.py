@@ -621,6 +621,19 @@ def test_one_sentence_of_a_draft_can_be_reworded(brief):
 
 
 @graph_test
+@pytest.mark.parametrize("words", ["Call the payer.", "Outreach. Call the payer."])
+def test_a_persons_wording_leaves_the_sentences_around_it(brief, words):
+    """Seen in a trial: the rest of the step went with the sentence shown."""
+    name = drafted(brief, text_of.Edit("replace", 3, "Outreach. Write to the payer.", ["l12"], "w"))
+    seen(brief)
+    said = decide(brief, name, "change", calls("s1", says("s1", "Say 'call'.")),
+                  item=1, text=words)
+    assert "from “… Say whom to contact first.” to “… Call the payer. [l12]”" in said
+    assert "2. Outreach. Call the payer. [l12]" in brief.value(
+        "MATCH (d:TaskDraft {status: 'open'}) RETURN d.instructions")
+
+
+@graph_test
 def test_a_whole_text_shows_its_changed_lines(brief):
     whole = TEXT.replace("Say whom to contact first.", "Call the payer. [l12]")
     name = drafted(brief)
