@@ -417,9 +417,9 @@ def test_the_lease_admits_one_worker_at_a_time(graph):
     maria_first_turn()
     first = em.Worker(graph.session, "s-maria")
     second = em.Worker(graph.session, "s-maria")
-    assert first.acquire() and not second.acquire()
-    first.release()
-    assert second.acquire()
+    assert first.lease.acquire() and not second.lease.acquire()
+    first.lease.release()
+    assert second.lease.acquire()
 
 
 def test_two_workers_racing_for_the_lease_get_one_between_them(graph):
@@ -438,7 +438,7 @@ def test_two_workers_racing_for_the_lease_get_one_between_them(graph):
                 with driver.session(database=TEST_DATABASE) as db:
                     worker = em.Worker(db, "s-maria")
                     barrier.wait()
-                    results.append(worker.acquire())
+                    results.append(worker.lease.acquire())
 
         threads = [threading.Thread(target=contend) for _ in range(2)]
         for thread in threads:
@@ -451,7 +451,7 @@ def test_two_workers_racing_for_the_lease_get_one_between_them(graph):
 def test_a_worker_whose_lease_expired_cannot_commit(graph, model):
     maria_first_turn()
     stale = em.Worker(graph.session, "s-maria")
-    assert stale.acquire()
+    assert stale.lease.acquire()
     window = stale.pending_window()
     key = em.window_key(window)
     context = stale.context(window)
@@ -474,7 +474,7 @@ def test_a_worker_whose_lease_expired_cannot_commit(graph, model):
 def test_a_worker_that_read_an_older_summary_cannot_commit(graph, model):
     maria_first_turn()
     worker = em.Worker(graph.session, "s-maria")
-    assert worker.acquire()
+    assert worker.lease.acquire()
     window = worker.pending_window()
     context = worker.context(window)
     graph.session.run(
@@ -497,7 +497,7 @@ def test_the_worker_commits_the_closing_event_it_was_started_for(graph, model):
             "prompt_id": "p1", "last_assistant_message": FINAL_RESPONSE,
             "stop_hook_active": False}
     model(FIRST_PASS)
-    em.run_worker(stop)
+    em.consolidate(em.closed_session(stop))
     assert graph.value("MATCH (o:Observation) RETURN count(o)") == 2
     capture("s-maria", "Stop", prompt_id="p1", last_assistant_message=FINAL_RESPONSE,
             stop_hook_active=False)

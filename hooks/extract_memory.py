@@ -62,13 +62,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
-import socket
 import subprocess
 import sys
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from hashlib import sha1
@@ -92,6 +91,7 @@ from common import (  # noqa: E402
     read_payload,
     user_id,
 )
+from lease import Lease, Stale  # noqa: E402
 
 CLOSING_EVENTS = ("Stop", "SessionEnd")
 # One flush of a response streaming to the screen; see hooks/log_event.py.
@@ -199,31 +199,6 @@ def log(message: str) -> None:
 
 # --- queries ------------------------------------------------------------------
 
-LEASE = """
-MATCH (s:Session {session_id: $session_id})
-SET s._uam_lock = true
-WITH s, (s.extraction_lease_owner IS NULL
-         OR s.extraction_lease_owner = $owner
-         OR s.extraction_lease_until IS NULL
-         OR s.extraction_lease_until < datetime()) AS free
-FOREACH (_ IN CASE WHEN free THEN [1] ELSE [] END |
-    SET s.extraction_lease_owner = $owner,
-        s.extraction_lease_until = datetime() + duration({seconds: $seconds})
-)
-REMOVE s._uam_lock
-RETURN free
-"""
-
-RELEASE = """
-MATCH (s:Session {session_id: $session_id})
-SET s._uam_lock = true
-WITH s
-FOREACH (_ IN CASE WHEN s.extraction_lease_owner = $owner THEN [1] ELSE [] END |
-    REMOVE s.extraction_lease_owner, s.extraction_lease_until
-)
-REMOVE s._uam_lock
-"""
-
 # Node references are collected first and only the window's events are
 # projected, so a long backlog costs ids, not text.
 PENDING_WINDOW = """
@@ -310,14 +285,10 @@ OPTIONAL MATCH (s:Session)-[:HAS_SUMMARY]->(m)
 RETURN CASE WHEN m:Observation THEN m.display_id ELSE s.display_id END AS display_id
 """
 
-LOCK_AND_CHECK = """
+SUMMARY_VERSION = """
 MATCH (s:Session {session_id: $session_id})
-SET s._uam_lock = true
-WITH s
 OPTIONAL MATCH (s)-[:HAS_SUMMARY]->(sum:SessionSummary)
-RETURN coalesce(s.extraction_lease_owner = $owner
-                AND s.extraction_lease_until > datetime(), false) AS leased,
-       sum.version AS version
+RETURN sum.version AS version
 """
 
 ALREADY_PROCESSED = """
@@ -347,6 +318,7 @@ SET r = $props, r.created_at = datetime()
 LOCK_PROJECT = """
 MATCH (p:Project {id: $project})
 SET p._uam_lock = true
+REMOVE p._uam_lock
 WITH p
 OPTIONAL MATCH (p)-[:LATEST_OBSERVATION]->(tail:Observation)
 RETURN tail.id AS tail
@@ -428,19 +400,10 @@ SET c.value = c.value + 1
 SET s.display_id = 's' + toString(c.value)
 """
 
-UNLOCK = """
-MATCH (s:Session {session_id: $session_id})
-REMOVE s._uam_lock
-WITH s
-OPTIONAL MATCH (p:Project {id: $project})
-REMOVE p._uam_lock
-"""
-
 SWEEP_CANDIDATES = """
 MATCH (:User {user_id: $user})-[:HAS_SESSION]->(s:Session)
       <-[:HAS_SESSION]-(:Project {id: $project})
 WHERE s.session_id <> $current
-  AND (s.extraction_lease_until IS NULL OR s.extraction_lease_until < datetime())
 MATCH (s)-[:LATEST_EVENT]->(last:SessionEvent)
 WHERE last.timestamp >= datetime() - duration({days: $days})
   AND EXISTS {
@@ -448,7 +411,7 @@ WHERE last.timestamp >= datetime() - duration({days: $days})
     WHERE e.event_name IN $closing
       AND NOT EXISTS {
         MATCH (r:ExtractionRun {status: 'completed'})-[:PROCESSED_EVENT]->(e)
-        WHERE coalesce(r.job, 'episode') = 'episode'
+        WHERE coalesce(r.job, 'episode') = $job
       }
   }
 RETURN s.session_id AS session_id
@@ -869,39 +832,29 @@ class Outcome:
     at: int | None = None  # split: where the first part ends
 
 
-class Stale(RuntimeError):
-    """Another worker made progress; this result must not be committed."""
-
-
 class Worker:
-    """Consolidates one session's ready windows while it holds the lease."""
+    """Consolidates one session's ready windows while it holds the lease.
+
+    The learning job's worker extends it: ``process`` is its own, and so
+    are the four attributes below.
+    """
+
+    job = JOB
+    lease_name = "extraction"
+    pending = PENDING_WINDOW
+    log = staticmethod(log)
 
     def __init__(self, db, session_id: str):
         self.db = db
         self.session_id = session_id
-        self.owner = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
+        self.lease = Lease(db, self.lease_name, "Session", session_id, LEASE_SECONDS)
         self.model = _completion_model()
         self.committed = 0
-
-    # lease -------------------------------------------------------------------
-
-    def acquire(self) -> bool:
-        rows = _write(
-            self.db, LEASE, session_id=self.session_id, owner=self.owner,
-            seconds=LEASE_SECONDS,
-        )
-        return bool(rows and rows[0]["free"])
-
-    def release(self) -> None:
-        try:
-            _write(self.db, RELEASE, session_id=self.session_id, owner=self.owner)
-        except Exception as exc:
-            log(f"session={self.session_id} lease release failed: {exc}")
 
     # selection ---------------------------------------------------------------
 
     def pending_window(self) -> list[dict]:
-        rows = _rows(self.db, PENDING_WINDOW, session_id=self.session_id,
+        rows = _rows(self.db, self.pending, session_id=self.session_id,
                      closing=list(CLOSING_EVENTS))
         events = [row["e"] for row in rows]
         shown = [e for e in events if e["event_name"] == DISPLAY_EVENT and e.get("prompt_id")]
@@ -951,8 +904,8 @@ class Worker:
     # the loop ----------------------------------------------------------------
 
     def run(self) -> None:
-        if not self.acquire():
-            log(f"session={self.session_id} lease held elsewhere; leaving it")
+        if not self.lease.acquire():
+            self.log(f"session={self.session_id} lease held elsewhere; leaving it")
             return
         try:
             self.ensure_anchors()
@@ -961,19 +914,19 @@ class Worker:
                 # while this worker was finishing is not stranded, because
                 # its trigger either saw this lease and gave up before the
                 # release, or finds the lease free after it.
-                self.release()
-                if not self.pending_window() or not self.acquire():
+                self.lease.release()
+                if not self.pending_window() or not self.lease.acquire():
                     return
         finally:
-            self.release()
+            self.lease.release()
 
     def _loop(self) -> bool:
         """Process windows until none is ready; True when it ran dry."""
         failures, feedback = 0, None
         cut: tuple[str, int] | None = None
         while True:
-            if not self.acquire():
-                log(f"session={self.session_id} lease lost; stopping")
+            if not self.lease.acquire():
+                self.log(f"session={self.session_id} lease lost; stopping")
                 return False
             window = self.pending_window()
             if not window:
@@ -984,8 +937,8 @@ class Worker:
                 cut = None
             key = window_key(window)
             outcome = self.process(window, key, feedback)
-            log(f"session={self.session_id} window={key} events={len(window)} "
-                f"outcome={outcome.kind} {outcome.detail}".rstrip())
+            self.log(f"session={self.session_id} window={key} events={len(window)} "
+                     f"outcome={outcome.kind} {outcome.detail}".rstrip())
             if outcome.kind in ("committed", "lifecycle"):
                 failures, feedback, cut = 0, None, None
                 self.committed += 1
@@ -998,7 +951,7 @@ class Worker:
                 failures += 1
                 feedback = outcome.detail
                 if failures >= MAX_FAILURES:
-                    log(f"session={self.session_id} {failures} invalid responses in a "
+                    self.log(f"session={self.session_id} {failures} invalid responses in a "
                         "row; leaving the window for the next trigger")
                     return False
             else:  # failed call, or stale
@@ -1067,8 +1020,8 @@ class Worker:
                input_chars: int) -> None:
         """A failed or truncated run: diagnostics only, no edges."""
         props = {
-            "id": f"run:{self.session_id}:{key}:{status}:{uuid.uuid4().hex[:8]}",
-            "job": JOB,
+            "id": f"run:{self.job}:{self.session_id}:{key}:{status}:{uuid.uuid4().hex[:8]}",
+            "job": self.job,
             "status": status,
             "session_id": self.session_id,
             "window_key": key,
@@ -1080,7 +1033,7 @@ class Worker:
         try:
             _write(self.db, RECORD_RUN, props=props)
         except Exception as exc:
-            log(f"session={self.session_id} could not record the {status} run: {exc}")
+            self.log(f"session={self.session_id} could not record the {status} run: {exc}")
 
     def commit(self, window, key, context: Context, rendered: Rendered,
                extraction: Extraction, model, input_chars: int) -> None:
@@ -1145,11 +1098,9 @@ class Worker:
         event_ids = [e["event_id"] for e in window]
 
         def work(tx):
-            head = tx.run(LOCK_AND_CHECK, session_id=self.session_id,
-                          owner=self.owner).single()
-            if not head or not head["leased"]:
-                raise Stale("the lease expired or passed to another worker")
-            if head["version"] != context.summary_version:
+            self.lease.check(tx)
+            if tx.run(SUMMARY_VERSION, session_id=self.session_id
+                      ).single()["version"] != context.summary_version:
                 raise Stale("the summary changed since selection")
             if tx.run(ALREADY_PROCESSED, event_ids=event_ids, job=JOB).single()["processed"]:
                 raise Stale("part of the window was processed meanwhile")
@@ -1180,7 +1131,6 @@ class Worker:
                        source_start=context.session_start or first, source_end=last,
                        embedding=summary_embedding).consume()
             tx.run(SESSION_DISPLAY_ID, session_id=self.session_id).consume()
-            tx.run(UNLOCK, session_id=self.session_id, project=project).consume()
 
         self.db.execute_write(work)
 
@@ -1230,10 +1180,18 @@ def _prepare_schema(db) -> None:
     episodes.ensure_retrieval_indexes(db, embeddings_ready())
 
 
-def consolidate(session_ids: list[str]) -> None:
-    database = neo4j_config()[3]
+@contextmanager
+def worker_session():
+    """A session on the configured database for a detached worker, which can
+    wait longer than a hook."""
     with graph_driver(connection_timeout=5.0, max_retry_time=15.0) as driver:
-        with driver.session(database=database) as db:
+        with driver.session(database=neo4j_config()[3]) as db:
+            yield db
+
+
+def consolidate(session_ids: list[str]) -> None:
+    if session_ids:
+        with worker_session() as db:
             _prepare_schema(db)
             for session_id in session_ids:
                 try:
@@ -1242,22 +1200,21 @@ def consolidate(session_ids: list[str]) -> None:
                     log(f"session={session_id} worker error: {exc!r}")
 
 
-def sweep_sessions(payload: dict) -> list[str]:
-    """This user's recent sessions in the project that still hold ready,
-    unprocessed windows and no live lease."""
-    database = neo4j_config()[3]
-    with graph_driver(connection_timeout=5.0) as driver:
-        with driver.session(database=database) as db:
-            rows = _rows(
-                db,
-                SWEEP_CANDIDATES,
-                user=user_id(),
-                project=project_id(payload.get("cwd")),
-                current=str(payload.get("session_id") or ""),
-                days=SWEEP_DAYS,
-                closing=list(CLOSING_EVENTS),
-                limit=SWEEP_SESSIONS,
-            )
+def sweep_sessions(payload: dict, job: str = JOB) -> list[str]:
+    """This user's recent sessions in the project that hold a closing event
+    which no completed run of ``job`` has processed."""
+    with worker_session() as db:
+        rows = _rows(
+            db,
+            SWEEP_CANDIDATES,
+            user=user_id(),
+            project=project_id(payload.get("cwd")),
+            current=str(payload.get("session_id") or ""),
+            days=SWEEP_DAYS,
+            closing=list(CLOSING_EVENTS),
+            limit=SWEEP_SESSIONS,
+            job=job,
+        )
     return [row["session_id"] for row in rows]
 
 
@@ -1300,27 +1257,32 @@ def spawn(mode: str, payload: dict, script: Path | None = None,
     proc.stdin.close()
 
 
-def run_worker(payload: dict) -> None:
-    """Append the closing event, then consolidate the session's ready windows."""
+def closed_session(payload: dict) -> list[str]:
+    """Append the closing event, and return its session. The hooks beside
+    this one append the same event; its content hash makes them one node."""
     from log_event import build_event_props
 
     session_id = str(payload.get("session_id") or "")
     event_name = str(payload.get("hook_event_name") or "")
     if not session_id or session_id == "unknown" or event_name not in CLOSING_EVENTS:
-        return
-    database = neo4j_config()[3]
-    with graph_driver(connection_timeout=5.0) as driver:
-        with driver.session(database=database) as db:
-            append_event(db, session_id, event_name, build_event_props(payload))
-    consolidate([session_id])
+        return []
+    with worker_session() as db:
+        append_event(db, session_id, event_name, build_event_props(payload))
+    return [session_id]
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+def run_job(name: str, description: str, work, job: str, script: str, log_name: str) -> int:
+    """The entry point of a job that reads finished sessions.
+
+    As a hook it starts itself again as a detached worker: for the session
+    that closed, or, when a session starts, for those an interrupted worker
+    left behind. ``work`` gets the session ids.
+    """
+    parser = argparse.ArgumentParser(description=description)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--sweep", action="store_true", help=argparse.SUPPRESS)
-    mode.add_argument("--session", help="consolidate one session in the foreground")
+    mode.add_argument("--session", help="process one session in the foreground")
     args = parser.parse_args()
     try:
         # A headless helper call spawned by hooks/llm.py is not a session.
@@ -1328,23 +1290,25 @@ def main() -> int:
             return 0
         load_env()
         if args.session:
-            consolidate([args.session])
+            work([args.session])
             return 0
         payload = read_payload()
+        event = payload.get("hook_event_name")
         if args.worker:
-            run_worker(payload)
+            work(closed_session(payload))
         elif args.sweep:
-            sessions = sweep_sessions(payload)
-            if sessions:
-                log(f"sweep: {len(sessions)} session(s) with ready windows")
-                consolidate(sessions)
-        elif payload.get("hook_event_name") in CLOSING_EVENTS:
-            spawn("--worker", payload)
-        elif payload.get("hook_event_name") == "SessionStart":
-            spawn("--sweep", payload)
+            work(sweep_sessions(payload, job))
+        elif event in CLOSING_EVENTS or event == "SessionStart":
+            spawn("--sweep" if event == "SessionStart" else "--worker", payload,
+                  script=Path(script), log_name=log_name)
     except Exception as exc:  # hook must never crash the session
-        print(f"[extract_memory] error: {exc!r}", file=sys.stderr)
+        print(f"[{name}] error: {exc!r}", file=sys.stderr)
     return 0
+
+
+def main() -> int:
+    return run_job("extract_memory", __doc__.splitlines()[0], consolidate, JOB, __file__,
+                   "extract.log")
 
 
 if __name__ == "__main__":

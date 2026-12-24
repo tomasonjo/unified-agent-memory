@@ -20,6 +20,7 @@ import profiles
 import recall
 import serving
 from conftest import PROJECT, ROOT, TEST_DATABASE, ScriptedModel, capture, learning, turn, verdict
+from lease import Lease
 
 SAM = "sam@company.com"
 ETHAN = "ethan@company.com"
@@ -718,18 +719,21 @@ def test_a_draft_that_learnings_overtook_is_written_again(
 @pytest.mark.graph
 def test_while_another_session_drafts_nothing_is_written(sam, drafter, monkeypatch):
     sam.session.run("MATCH (l:Learning {display_id: 'l3'}) SET l.status = 'retracted'").consume()
-    em._write(sam.session, profiles.LEASE, user=SAM, owner="other", seconds=60)
+    other = Lease(sam.session, "profile", "User", SAM)
+    assert other.acquire()
     assert profiles.refresh(sam.session, SAM) == "held elsewhere"
-    em._write(sam.session, profiles.RELEASE, user=SAM, owner="other")
+    other.release()
     assert profiles.refresh(sam.session, SAM).startswith("version 2")
 
 
 @pytest.mark.graph
 def test_a_worker_whose_lease_passed_on_cannot_write(sam, drafter):
     state = profiles.load(episodes.reader(sam.session), SAM)
-    em._write(sam.session, profiles.LEASE, user=SAM, owner="other", seconds=60)
+    other = Lease(sam.session, "profile", "User", SAM)
+    assert other.acquire()
     with pytest.raises(em.Stale):
-        profiles.commit(sam.session, state, profiles.pruned(state), "me", None)
+        profiles.commit(sam.session, state, profiles.pruned(state),
+                        Lease(sam.session, "profile", "User", SAM), None)
     assert current(sam)["version"] == 1
 
 

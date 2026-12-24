@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import json
 import math
 import re
 import uuid
@@ -27,8 +26,6 @@ import recall
 import serving
 from conftest import PROJECT, ROOT, capture, learning, turn, verdict
 from test_learnings import (
-    AUGUST_FACT,
-    PO_PITFALL,
     READ_CYPHER,
     SAM_OUTPUT,
     TABLE_PREFERENCE,

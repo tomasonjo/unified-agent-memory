@@ -54,13 +54,9 @@ caused the drop.
 
 from __future__ import annotations
 
-import argparse
 import json
-import os
-import socket
 import sys
 import time
-import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -76,20 +72,8 @@ import learnings  # noqa: E402
 import profiles  # noqa: E402
 import questions  # noqa: E402
 import serving  # noqa: E402
-from common import (  # noqa: E402
-    append_event,
-    graph_driver,
-    in_llm_subprocess,
-    load_env,
-    neo4j_config,
-    project_id,
-    read_payload,
-    user_id,
-)
 
 JOB = "learning"
-CLOSING_EVENTS = em.CLOSING_EVENTS
-LEASE_SECONDS = 600
 
 # The whole extraction input, instructions included, as for the episode job.
 INPUT_CHARS = 30_000
@@ -97,9 +81,6 @@ MESSAGE_FLOOR = 1_500
 STANDING_CHARS = 6_000
 OUTPUT_TOKENS = 8_000
 JUDGE_TOKENS = 1_000
-
-SWEEP_DAYS = 7
-SWEEP_SESSIONS = 5
 
 BUNDLED_PROMPT = HOOK_DIR / "default_system_prompt.md"
 
@@ -110,11 +91,6 @@ def log(message: str) -> None:
 
 
 # --- queries ------------------------------------------------------------------
-
-# The episode job's lease statements, on properties of this job's own, so
-# neither worker waits for the other.
-LEASE = em.LEASE.replace("extraction_lease", "learning_lease")
-RELEASE = em.RELEASE.replace("extraction_lease", "learning_lease")
 
 # Everything no completed learning run has processed, up to the latest
 # closing event: a turn whose run failed is read again with the next one.
@@ -156,39 +132,12 @@ OPTIONAL MATCH (e)-[:INJECTED_PROMPT]->(p:SystemPrompt)
 RETURN p.content AS content, e.prompt_source AS source
 """
 
-LOCK_AND_CHECK = """
-MATCH (s:Session {session_id: $session_id})
-SET s._uam_lock = true
-RETURN coalesce(s.learning_lease_owner = $owner
-                AND s.learning_lease_until > datetime(), false) AS leased
-"""
-
 # The session keeps how many messages and failed calls its completed
 # learning runs have numbered, so ids continue across windows.
 FINISH = """
 MATCH (s:Session {session_id: $session_id})
 SET s.learning_message_count = $messages,
     s.learning_failure_count = $failures
-REMOVE s._uam_lock
-"""
-
-SWEEP_CANDIDATES = """
-MATCH (:User {user_id: $user})-[:HAS_SESSION]->(s:Session)
-      <-[:HAS_SESSION]-(:Project {id: $project})
-WHERE s.session_id <> $current
-  AND (s.learning_lease_until IS NULL OR s.learning_lease_until < datetime())
-MATCH (s)-[:LATEST_EVENT]->(last:SessionEvent)
-WHERE last.timestamp >= datetime() - duration({days: $days})
-  AND EXISTS {
-    MATCH (s)-[:HAS_EVENT]->(e:SessionEvent)
-    WHERE e.event_name IN $closing
-      AND NOT EXISTS {
-        (:ExtractionRun {status: 'completed', job: 'learning'})-[:PROCESSED_EVENT]->(e)
-      }
-  }
-RETURN s.session_id AS session_id
-ORDER BY last.timestamp DESC
-LIMIT $limit
 """
 
 
@@ -264,58 +213,14 @@ class Failed(RuntimeError):
     """The run cannot complete; its window stays for the next trigger."""
 
 
-class Worker:
+class Worker(em.Worker):
     """Extracts learnings from one session's ready windows while it holds
-    the lease."""
+    the lease. The loop over the windows is the episode worker's."""
 
-    def __init__(self, db, session_id: str):
-        self.db = db
-        self.session_id = session_id
-        self.owner = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
-        self.model = em._completion_model()
-        self.committed = 0
-
-    # lease -------------------------------------------------------------------
-
-    def acquire(self) -> bool:
-        rows = em._write(self.db, LEASE, session_id=self.session_id, owner=self.owner,
-                         seconds=LEASE_SECONDS)
-        return bool(rows and rows[0]["free"])
-
-    def release(self) -> None:
-        try:
-            em._write(self.db, RELEASE, session_id=self.session_id, owner=self.owner)
-        except Exception as exc:
-            log(f"session={self.session_id} lease release failed: {exc}")
-
-    # selection ---------------------------------------------------------------
-
-    def pending_window(self) -> list[dict]:
-        rows = em._rows(self.db, PENDING_WINDOW, session_id=self.session_id,
-                        closing=list(CLOSING_EVENTS))
-        events = [row["e"] for row in rows]
-        shown = [e for e in events
-                 if e["event_name"] == em.DISPLAY_EVENT and e.get("prompt_id")]
-        if shown:
-            finals = {
-                row["prompt_id"]: row["texts"]
-                for row in em._rows(self.db, em.FINAL_RESPONSES,
-                                    session_id=self.session_id,
-                                    prompt_ids=sorted({e["prompt_id"] for e in shown}))
-            }
-            for e in shown:
-                e["final_responses"] = finals.get(e["prompt_id"], [])
-        return events
-
-    def ensure_anchors(self) -> None:
-        rows = em._rows(self.db, em.SESSION_ANCHORS, session_id=self.session_id)
-        if not rows or (rows[0]["project"] and rows[0]["owner"]):
-            return
-        em._write(
-            self.db, em.BACKFILL_ANCHORS, session_id=self.session_id,
-            project=rows[0]["project"] or project_id(rows[0]["cwd"]),
-            owner=rows[0]["owner"] or user_id(),
-        )
+    job = JOB
+    lease_name = "learning"
+    pending = PENDING_WINDOW
+    log = staticmethod(log)
 
     def context(self) -> Context:
         row = em._rows(self.db, SESSION_CONTEXT, session_id=self.session_id)[0]
@@ -331,52 +236,6 @@ class Worker:
             messages=row["messages"], failures=row["failures"],
         )
 
-    # the loop ----------------------------------------------------------------
-
-    def run(self) -> None:
-        if not self.acquire():
-            log(f"session={self.session_id} lease held elsewhere; leaving it")
-            return
-        try:
-            self.ensure_anchors()
-            while self._loop():
-                # Released, then checked again, as in the episode worker: a
-                # window that became ready while this one was finishing is
-                # picked up here or by its own trigger.
-                self.release()
-                if not self.pending_window() or not self.acquire():
-                    return
-        finally:
-            self.release()
-
-    def _loop(self) -> bool:
-        """Process windows until none is ready; True when it ran dry."""
-        cut: tuple[str, int] | None = None
-        while True:
-            if not self.acquire():
-                log(f"session={self.session_id} lease lost; stopping")
-                return False
-            window = self.pending_window()
-            if not window:
-                return True
-            if cut and cut[0] == window[0]["event_id"]:
-                window = window[: cut[1]]
-            else:
-                cut = None
-            key = em.window_key(window)
-            outcome = self.process(window, key)
-            log(f"session={self.session_id} window={key} events={len(window)} "
-                f"outcome={outcome.kind} {outcome.detail}".rstrip())
-            if outcome.kind in ("committed", "lifecycle"):
-                cut = None
-                self.committed += 1
-            elif outcome.kind == "split" and len(window) > 1:
-                cut = (window[0]["event_id"], outcome.at or em.split_point(window))
-            else:
-                # A failed call, unreadable output, or a stale result. The
-                # window stays unprocessed and the next trigger reads it.
-                return False
-
     def stored(self, window: list[dict], context: Context) -> Stored:
         run = episodes.reader(self.db)
         until = episodes._native(window[-1].get("timestamp"))
@@ -388,7 +247,9 @@ class Worker:
         received = learnings.with_survivors(run, feedback.with_people(run, received))
         return Stored(received, own, recorded)
 
-    def process(self, window: list[dict], key: str) -> em.Outcome:
+    def process(self, window: list[dict], key: str, _reason=None) -> em.Outcome:
+        """One extraction call and the gate. The episode worker's loop passes
+        the reason an answer was invalid; here the window waits instead."""
         context = self.context()
         prepared = learnings.prepare_window(
             window, context.owner, context.messages, context.failures)
@@ -442,7 +303,7 @@ class Worker:
             return em.Outcome("split", str(exc))
         except em.Invalid as exc:
             self.record(key, window, "failed", f"invalid output: {exc}", input_chars)
-            return em.Outcome("invalid", str(exc))
+            return em.Outcome("failed", str(exc))
         refs = prepared.refs()
         received = stored.by_display(stored.received)
         checked = feedback.check(
@@ -505,7 +366,7 @@ class Worker:
         run = episodes.reader(self.db)
         decisions = []
         for index, proposal in enumerate(proposals):
-            if not self.acquire():
+            if not self.lease.acquire():
                 raise Failed("the lease passed to another worker during the gate")
             proposal.embedding = vectors[index] if vectors else None
             stored = learnings.closest(run, proposal.statement, proposal.embedding,
@@ -549,25 +410,6 @@ class Worker:
 
     # writes ------------------------------------------------------------------
 
-    def record(self, key: str, window: list[dict], status: str, error: str,
-               input_chars: int) -> None:
-        """A failed or truncated run: diagnostics only, no edges."""
-        props = {
-            "id": f"lrun:{self.session_id}:{key}:{status}:{uuid.uuid4().hex[:8]}",
-            "job": JOB,
-            "status": status,
-            "session_id": self.session_id,
-            "window_key": key,
-            "llm_model": self.model,
-            "event_count": len(window),
-            "input_chars": input_chars,
-            "error": error[:2000],
-        }
-        try:
-            em._write(self.db, em.RECORD_RUN, props=props)
-        except Exception as exc:
-            log(f"session={self.session_id} could not record the {status} run: {exc}")
-
     def commit(self, window, key, context: Context, prepared: learnings.Window,
                gated: Gated, model, input_chars: int) -> learnings.Written:
         run_id = f"lrun:{self.session_id}:{key}"
@@ -600,10 +442,7 @@ class Worker:
         embeddings = {key: vectors[i] for i, (key, _) in enumerate(statements)} if vectors else {}
 
         def work(tx):
-            head = tx.run(LOCK_AND_CHECK, session_id=self.session_id,
-                          owner=self.owner).single()
-            if not head or not head["leased"]:
-                raise em.Stale("the lease expired or passed to another worker")
+            self.lease.check(tx)
             if tx.run(em.ALREADY_PROCESSED, event_ids=event_ids,
                       job=JOB).single()["processed"]:
                 raise em.Stale("part of the window was processed meanwhile")
@@ -652,9 +491,8 @@ def _prepare_schema(db) -> None:
 
 
 def extract(session_ids: list[str]) -> None:
-    database = neo4j_config()[3]
-    with graph_driver(connection_timeout=5.0, max_retry_time=15.0) as driver:
-        with driver.session(database=database) as db:
+    if session_ids:
+        with em.worker_session() as db:
             _prepare_schema(db)
             for session_id in session_ids:
                 try:
@@ -664,72 +502,9 @@ def extract(session_ids: list[str]) -> None:
                 profiles.refresh_for_session(db, session_id)
 
 
-def sweep_sessions(payload: dict) -> list[str]:
-    """This user's recent sessions in the project that still hold a closing
-    event no completed learning run has processed, and no live lease."""
-    database = neo4j_config()[3]
-    with graph_driver(connection_timeout=5.0) as driver:
-        with driver.session(database=database) as db:
-            rows = em._rows(
-                db, SWEEP_CANDIDATES, user=user_id(),
-                project=project_id(payload.get("cwd")),
-                current=str(payload.get("session_id") or ""),
-                days=SWEEP_DAYS, closing=list(CLOSING_EVENTS), limit=SWEEP_SESSIONS,
-            )
-    return [row["session_id"] for row in rows]
-
-
-# --- entry points ---------------------------------------------------------------
-
-
-def run_worker(payload: dict) -> None:
-    """Append the closing event, then extract from the session's ready
-    windows. The episode worker appends the same event; the content hash
-    makes the two writes one node."""
-    from log_event import build_event_props
-
-    session_id = str(payload.get("session_id") or "")
-    event_name = str(payload.get("hook_event_name") or "")
-    if not session_id or session_id == "unknown" or event_name not in CLOSING_EVENTS:
-        return
-    database = neo4j_config()[3]
-    with graph_driver(connection_timeout=5.0) as driver:
-        with driver.session(database=database) as db:
-            append_event(db, session_id, event_name, build_event_props(payload))
-    extract([session_id])
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
-    mode.add_argument("--sweep", action="store_true", help=argparse.SUPPRESS)
-    mode.add_argument("--session", help="extract from one session in the foreground")
-    args = parser.parse_args()
-    script = Path(__file__)
-    try:
-        # A headless helper call spawned by hooks/llm.py is not a session.
-        if in_llm_subprocess():
-            return 0
-        load_env()
-        if args.session:
-            extract([args.session])
-            return 0
-        payload = read_payload()
-        if args.worker:
-            run_worker(payload)
-        elif args.sweep:
-            sessions = sweep_sessions(payload)
-            if sessions:
-                log(f"sweep: {len(sessions)} session(s) with ready windows")
-                extract(sessions)
-        elif payload.get("hook_event_name") in CLOSING_EVENTS:
-            em.spawn("--worker", payload, script=script, log_name="learn.log")
-        elif payload.get("hook_event_name") == "SessionStart":
-            em.spawn("--sweep", payload, script=script, log_name="learn.log")
-    except Exception as exc:  # hook must never crash the session
-        print(f"[extract_learnings] error: {exc!r}", file=sys.stderr)
-    return 0
+    return em.run_job("extract_learnings", __doc__.splitlines()[0], extract, JOB, __file__,
+                      "learn.log")
 
 
 if __name__ == "__main__":

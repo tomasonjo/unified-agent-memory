@@ -48,7 +48,7 @@ import instructions as text_of
 import serving
 from common import create_schema
 from instructions import MAX_INSTRUCTION_CHARS, Rejected  # noqa: F401
-from presence import CALL, Caller, Refused, approval, caller, check_prompt, typed_refusal
+from presence import CALL, Refused, approval, caller, check_prompt, typed_refusal
 
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 _TASK_LINE = re.compile(r"^\s*Task:\s*(.+?)\s*$", re.M | re.I)

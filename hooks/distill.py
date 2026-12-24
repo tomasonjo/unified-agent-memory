@@ -41,8 +41,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import socket
 import sys
 import uuid
 from dataclasses import dataclass, field
@@ -68,6 +66,7 @@ from common import (  # noqa: E402
     project_id,
 )
 from instructions import Edit, Edited, Rejected  # noqa: E402
+from lease import Lease  # noqa: E402
 
 JOB = "distill"
 ATTEMPTS = 2
@@ -75,7 +74,6 @@ ATTEMPTS = 2
 # something about them or the text to change. By hand, they are tried again.
 MAX_REJECTED_RUNS = 3
 OUTPUT_TOKENS = 4_000
-LEASE_SECONDS = 900
 # One draft stays short enough to read. The oldest learnings go first, and
 # the next pass offers the rest.
 MAX_OFFERED = 15
@@ -525,12 +523,6 @@ def _check_of(item: dict, basis: list[str]) -> str:
 
 # --- the job ----------------------------------------------------------------------------
 
-LEASE = em.LEASE.replace("(s:Session {session_id: $session_id})", "(s:Task {key: $session_id})"
-                         ).replace("extraction_lease", "distill_lease")
-RELEASE = em.RELEASE.replace("(s:Session {session_id: $session_id})", "(s:Task {key: $session_id})"
-                             ).replace("extraction_lease", "distill_lease")
-
-
 @dataclass
 class Outcome:
     task: str
@@ -591,11 +583,9 @@ def draft_task(db, project: str, task: dict, dry_run: bool = False,
                by_hand: bool = False) -> Outcome:
     """Draft one task's next version, when one is due."""
     run = episodes.reader(db)
-    name, owner = task["name"], f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
-    if not dry_run:
-        rows = em._write(db, LEASE, session_id=task["key"], owner=owner, seconds=LEASE_SECONDS)
-        if not rows or not rows[0]["free"]:
-            return Outcome(name, "skipped", "another job is drafting it")
+    name, lease = task["name"], Lease(db, "distill", "Task", task["key"])
+    if not dry_run and not lease.acquire():
+        return Outcome(name, "skipped", "another job is drafting it")
     try:
         found = plan(run, project, task)
         if not found.due:
@@ -633,7 +623,7 @@ def draft_task(db, project: str, task: dict, dry_run: bool = False,
         return outcome
     finally:
         if not dry_run:
-            em._write(db, RELEASE, session_id=task["key"], owner=owner)
+            lease.release()
 
 
 def _store(db, project: str, found: Plan, checked: Checked) -> str:

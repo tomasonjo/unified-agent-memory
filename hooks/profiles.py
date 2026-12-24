@@ -48,7 +48,6 @@ import hashlib
 import json
 import os
 import re
-import socket
 import sys
 import uuid
 from dataclasses import dataclass, field
@@ -58,6 +57,7 @@ import extract_memory as em
 import learnings
 import serving
 from common import create_schema
+from lease import Lease
 
 JOB = "profile"
 CHANNEL = "profile"
@@ -70,7 +70,6 @@ ANSWERS = 2
 # After this many runs that ended without a profile in a day, the same set
 # of learnings waits: every turn of the person would try it again.
 MAX_FAILURES = 3
-LEASE_SECONDS = 900
 ROWS = serving.RECAP_PER_SCOPE
 
 # A stale learning waits for a confirmation, which a line cannot say and a
@@ -473,13 +472,6 @@ ENSURE_SCHEMA = (
     "FOR (p:UserProfile) REQUIRE p.id IS UNIQUE"
 )
 
-# The jobs' lease statements, on the person: two of their sessions can end
-# at the same moment.
-LEASE, RELEASE = (
-    text.replace("extraction_lease", "profile_lease")
-    .replace("(s:Session {session_id: $session_id})", "(s:User {user_id: $user})")
-    for text in (em.LEASE, em.RELEASE))
-
 SESSION_OWNER = """
 MATCH (s:Session {session_id: $session_id}) RETURN s.user_id AS user
 """
@@ -488,13 +480,6 @@ FAILURES = """
 MATCH (r:ExtractionRun {job: 'profile', user_id: $user, source_key: $key})
 WHERE r.status IN ['failed', 'rejected'] AND r.created_at >= datetime() - duration('P1D')
 RETURN count(r) AS failures
-"""
-
-LOCK_AND_CHECK = """
-MATCH (u:User {user_id: $user})
-SET u._uam_lock = true
-RETURN coalesce(u.profile_lease_owner = $owner
-                AND u.profile_lease_until > datetime(), false) AS leased
 """
 
 CREATE = """
@@ -507,7 +492,6 @@ FOREACH (o IN CASE WHEN old IS NULL THEN [] ELSE [old] END |
   CREATE (p)-[:REPLACES]->(o)
   SET o.status = 'replaced', o.replaced_at = datetime()
 )
-REMOVE u._uam_lock
 """
 
 LINK_SOURCES = """
@@ -600,7 +584,7 @@ def _record(db, state: State, session_id: str | None, status: str, error: str) -
     em._write(db, em.RECORD_RUN, props={k: v for k, v in props.items() if v is not None})
 
 
-def commit(db, state: State, result: Draft, owner: str, session_id: str | None) -> int:
+def commit(db, state: State, result: Draft, lease: Lease, session_id: str | None) -> int:
     """Store the profile as the next version, in one transaction.
 
     Raises ``Stale`` when the lease moved on or the person's learnings
@@ -620,9 +604,7 @@ def commit(db, state: State, result: Draft, owner: str, session_id: str | None) 
                                      for ref, reason in sorted(result.left_out.items())])}
 
     def work(tx) -> None:
-        head = tx.run(LOCK_AND_CHECK, user=state.user, owner=owner).single()
-        if not head or not head["leased"]:
-            raise em.Stale("the lease expired or passed to another worker")
+        lease.check(tx)
         latest = load(lambda cypher, **params: [r.data() for r in tx.run(cypher, **params)],
                       state.user)
         if latest.key != state.key:
@@ -649,24 +631,23 @@ def refresh(db, user: str | None, session_id: str | None = None) -> str:
     if not enabled() or not user or user == "unknown":
         return "off"
     run = episodes.reader(db)
-    owner = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
+    lease = Lease(db, "profile", "User", user)
     outcome = "unchanged"
     for _ in range(4):
         if not needed(load(run, user)):
             return outcome
-        rows = em._write(db, LEASE, user=user, owner=owner, seconds=LEASE_SECONDS)
-        if not rows or not rows[0]["free"]:
+        if not lease.acquire():
             return "held elsewhere"
         try:
-            outcome, again = _refresh(db, run, user, owner, session_id)
+            outcome, again = _refresh(db, run, user, lease, session_id)
         finally:
-            em._write(db, RELEASE, user=user, owner=owner)
+            lease.release()
         if not again:
             return outcome
     return outcome
 
 
-def _refresh(db, run, user: str, owner: str, session_id: str | None) -> tuple[str, bool]:
+def _refresh(db, run, user: str, lease: Lease, session_id: str | None) -> tuple[str, bool]:
     """One attempt under the lease: the outcome, and whether to look again."""
     state = load(run, user)
     what = needed(state)
@@ -686,7 +667,7 @@ def _refresh(db, run, user: str, owner: str, session_id: str | None) -> tuple[st
         result = pruned(state)
     create_schema(db, ENSURE_SCHEMA)
     try:
-        version = commit(db, state, result, owner, session_id)
+        version = commit(db, state, result, lease, session_id)
     except em.Stale as exc:
         return f"stale: {exc}", True
     return (f"version {version} · {what} · {len(result.lines)} lines · "

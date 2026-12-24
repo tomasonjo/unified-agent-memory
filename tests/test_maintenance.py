@@ -1210,7 +1210,7 @@ def test_the_worker_reads_the_teams_files_and_hands_over(graph, scripted, monkey
     monkeypatch.setenv("UAM_RECORD_LOOKUP", f"{tmp_path}/team.py:lookup")
     monkeypatch.setenv("UAM_CHANGE_LOG", f"{tmp_path}/changes.jsonl")
     handed = []
-    monkeypatch.setattr(maintain, "after_pass", lambda driver, project: handed.append(project))
+    monkeypatch.setattr(maintain.distill, "run_after_pass", lambda driver, project: handed.append(project))
     scripted(answer(("l16", "restates", "l19")), {"stale": True, "reason": "Fixed."})
     reports = maintain.maintain(PROJECT, MARIA)
     assert [r.outcome for r in reports] == ["completed", "completed"]
