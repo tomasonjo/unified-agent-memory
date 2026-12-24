@@ -506,6 +506,9 @@ def check_result(named: str | None, went: Course, host: str | None) -> tuple[str
     if not named:
         mine = [p for p in went.wrote if went.cwd and p.startswith(went.cwd.rstrip("/") + "/")]
         return (os.path.relpath(mine[-1], went.cwd) if mine else ""), ""
+    said_more = re.match(r"[`\"']?((?:/|~/|\.{0,2}/)?[^\s`\"']+\.\w{1,8})[`\"']?[.,;:]?(?:\s|$)", named)
+    if said_more and "/" in said_more[1] and "://" not in said_more[1]:
+        named = said_more[1]  # a path and a sentence about it: the path is the result
     if not re.search(r"\.\w{1,8}$", named) or re.search(r"\s", named.strip()) and "/" not in named:
         return named, ""
     path = Path(named).expanduser()

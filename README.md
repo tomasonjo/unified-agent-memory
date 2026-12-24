@@ -624,7 +624,10 @@ The hooks are a push channel: the record flows out because events fire.
 `mcp.json` adds the pull channel back in with one server, `memory`
 ([mcp/server.py](mcp/server.py)). It is a uv script like the hooks and
 loads the same canonical env file (exported variables win, whitelist
-only). It announces four tools:
+only). `report_run`, `list_questions` and `answer_question` are described under
+"Questions and mail from scheduled runs", and `search_learnings`,
+`expand_learning` and `revise_learning` read and change learnings. These
+four read the record:
 
 - **`search_episodic(query?, project?, kind?, since?, until?, limit?)`**
   returns one-line rows for episodic records, best match first, or the

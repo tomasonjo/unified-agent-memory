@@ -149,6 +149,16 @@ def test_a_result_that_is_not_there_is_a_problem(graph, mail, tmp_path):
 
 
 @pytest.mark.graph
+def test_a_result_with_a_sentence_after_it_is_the_path_alone(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    path = tmp_path / run.write()
+    run.report(result=f"{path}. The brief followed renewal-brief version 1.")
+    run.end()
+    assert "Result: briefs/2026-08-24.md (project" in mail.bodies()[0]
+    assert "version 1" not in mail.bodies()[0]
+
+
+@pytest.mark.graph
 def test_a_result_the_run_did_not_touch_is_named_as_such(graph, mail, tmp_path):
     run = Brief(graph, tmp_path)
     run.report(result=run.write())
