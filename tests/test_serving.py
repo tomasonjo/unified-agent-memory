@@ -290,7 +290,7 @@ def test_the_task_leg_leaves_out_what_an_agent_reported(vectors, learner, monkey
     assert pattern
     hits = run(graph)(serving.PROMPT_TASK_QUERY, vector=pattern, project=PROJECT,
                       user=SAM, session_id="none", served=serving.SERVED,
-                      statuses=serving.SERVED, kind=None, scope=None, limit=10,
+                      statuses=serving.SERVED, kind=None, scope=None, candidates=10,
                       task_threshold=0.0)
     fact = _id(graph, display(graph, "Renewal emails"))
     assert fact not in [hit["id"] for hit in hits]

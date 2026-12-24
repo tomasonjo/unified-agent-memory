@@ -63,6 +63,8 @@ hooks/
   extract_memory.py    # consolidation: captured events -> observations + summary
   extract_learnings.py # learning job: captured events -> gated learnings
   learnings.py         # the learning window, the learning gate, the learning writer
+  maintain.py          # maintenance job: reads the stored learnings as a whole
+  maintenance.py       # its parts: groups, merges, conflicts, stale, trusted
   recall.py            # recall: session-start recap, delivery records
   tasks.py             # task versions, drafts, and who may publish one
   instructions.py      # a task's text: lines, citations, edits, checks
@@ -421,6 +423,84 @@ RETURN l.display_id, l.kind, l.scope, l.origin, l.status, l.statement,
        collect(x.ref + ' ' + x.role + ' ' + e.event_name) AS evidence
 ORDER BY l.created_at DESC
 ```
+
+**`maintain.py`** resolves what no single session shows. It is wired to
+`SessionStart` (startup) and starts a detached worker, which looks at two
+scopes: the session's project, and its owner's own user learnings. Two
+people's user learnings are never read together. A pass over a scope runs
+when 20 learnings have arrived since the last one, or a day has gone by.
+It works in this order:
+
+- **Groups, in code.** Learnings share a group when they mention the same
+  record (an id, a domain, a number of four or more digits, a name), have
+  the same task pattern, or name the same tool. A learning no pass has seen
+  also joins its five nearest neighbors by embedding. A group in which every
+  pair was compared before makes no model call.
+- **One model call per group**, which answers `restates`, `conflicts`, or
+  `differs` for pairs of learnings, archived versions included. Code rejects
+  an unknown id, a conflict without a thing and a period, two learnings
+  whose windows do not overlap, a merge of an archived version, and answers
+  that contradict each other.
+- **Merges.** Restatements become one learning: the one that rests on a
+  person's words, else the one with the most people and sessions behind it,
+  else the oldest. It receives a marked copy of the others' evidence links.
+  The others get the status `merged` and stay searchable, and a match on
+  one returns the learning it was merged into.
+- **Conflicts** are linked with `CONFLICTS_WITH` and stay open until a
+  person settles them. The pass never supersedes anything.
+- **Stale learnings.** One that rests on an agent's words turns `stale`
+  after 90 days in which no person confirmed it and no session found it
+  again on its own, and so does one that a recorded change has overtaken,
+  when a short model call agrees. A delivery restarts no clock. A stale
+  learning is served at half its score, and its row says why and since
+  when. A person's confirmation or an independent finding restores it, and
+  after 30 more days it is archived.
+- **Trusted learnings.** A project learning that was compared with every
+  group it is in and has no open conflict turns `trusted`. An agent's
+  report cannot supersede it.
+
+```
+(:Learning {status: 'merged'})-[:MERGED_INTO {reason, recorded_at, run_id}]->(:Learning)
+(:Learning)-[:EVIDENCED_BY {role, ref, merged_from}]->(:SessionEvent)
+(:Learning)-[:DIFFERS_FROM {by, feedback, recorded_at}]->(:Learning)
+(:Learning)-[:COMPARED_IN]->(:Comparison {label, members, answers})
+(:ExtractionRun {job: 'maintenance', scope})-[:MADE]->(:Comparison)
+```
+
+A session that states a learning after it received it repeats a delivery, so
+`serving.support` counts such evidence apart: it adds nothing to the people
+and sessions behind a learning, to a merge, or to the clock. A scheduled run
+that writes the same sentence every week therefore counts once.
+
+Nothing is deleted. The people whose learning was merged or archived get a
+notice at their next session start. When one of them says that two merged
+learnings mean different things, the verdict `separate` takes the copied
+evidence out again and serves the learning as before, and no later pass
+merges that pair.
+
+`maintain.py --now` runs both passes in the foreground. The worker's log is
+`~/.unified-agent-memory/logs/maintain.log`. Settings, all optional:
+
+```
+UAM_MAINTENANCE=off          # turn the job off
+UAM_MAINTENANCE_NEW=20       # learnings that make a pass due
+UAM_MAINTENANCE_HOURS=24     # or hours since the last one
+UAM_MAINTENANCE_CALLS=40     # model calls per pass; the rest waits
+UAM_MAINTENANCE_MODEL=sonnet # the model of the pass alone; this is the default on headless Claude
+UAM_STALE_DAYS=90            # days without a confirmation or a new finding
+UAM_ARCHIVE_DAYS=30          # days as stale before the archive
+UAM_RECORD_LOOKUP=/path/team.py:lookup      # names the records behind mentions
+UAM_CHANGE_LOG=/path/changes.jsonl          # or /path/team.py:changes
+```
+
+The last two connect the pass to the team's own data, whose schema the
+plugin does not know, and are off by default. Both run code or read files
+that you name, so point them at your own. `lookup(mentions, project)` gets
+the lower-case ids, domains, and names found in the statements and returns
+`{mention: [{"key": ..., "label": ...}]}`. Two learnings that lead to one
+key share a group, and the label goes into the prompt, so it should say what
+the team's data knows about the record. The change log is a list of
+`{"id", "date", "component", "description"}`.
 
 **`recall.py`** pushes episodes into the session and records what it
 received. At every `SessionStart` it injects a recap, selected by recency

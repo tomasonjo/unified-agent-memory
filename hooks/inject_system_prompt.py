@@ -185,12 +185,14 @@ def graph_warning(exc: Exception, *, writing: bool) -> str:
 FAILED_RUN_DAYS = 7
 
 # Per job, the failed runs newer than its last completed run. A failed run
-# has no edges, so it reaches its user through the session it names.
+# has no edges, so it reaches its user through the session it names, or, for
+# a maintenance pass, through the user whose session started it.
 FAILED_RUNS_QUERY = """\
 MATCH (r:ExtractionRun)
 WHERE r.created_at >= datetime() - duration({days: $days})
-MATCH (s:Session {session_id: r.session_id})
-WHERE s.user_id = $user
+OPTIONAL MATCH (s:Session {session_id: r.session_id})
+WITH r, s
+WHERE s.user_id = $user OR r.user_id = $user
 WITH coalesce(r.job, 'episode') AS job, r ORDER BY r.created_at DESC
 WITH job, collect(r {.status, .error, at: toString(r.created_at)}) AS runs
 WITH job, runs,
@@ -223,11 +225,17 @@ def jobs_warning(rows: list[dict]) -> str | None:
     newest = max(rows, key=lambda row: row.get("at") or "")
     lines = str(newest.get("error") or "").strip().splitlines()
     error = (lines[0][:300] if lines else "no error was recorded").rstrip(".")
+    jobs = {row["job"] for row in rows}
+    effects = []
+    if jobs - {"maintenance"}:
+        effects.append("no episodes or learnings are extracted from them")
+    if "maintenance" in jobs:
+        effects.append("stored learnings are not compared, merged, or marked stale")
     return (
         "unified-agent-memory's background jobs are failing. Runs that failed "
         f"in the last {FAILED_RUN_DAYS} days with none completed since: {counts}. "
         f"Newest error: {error}. Until that is fixed, sessions are still "
-        "captured, but no episodes or learnings are extracted from them. See "
+        f"captured, but {' and '.join(effects)}. See "
         "\"Background-agent LLM\" in the plugin's README."
     )
 

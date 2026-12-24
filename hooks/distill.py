@@ -123,27 +123,6 @@ RETURN l {.id, .display_id, .statement, .kind, .origin, .created_at} AS l
 ORDER BY l.created_at, l.id
 """
 
-# A session that had received the learning, or one merged into it, may only
-# repeat what it was given, so its evidence is no finding of its own.
-SUPPORT = """
-MATCH (l:Learning) WHERE l.id IN $ids
-OPTIONAL MATCH (l)-[:EVIDENCED_BY]->(e:SessionEvent)
-OPTIONAL MATCH (s:Session {session_id: e.session_id})
-WITH DISTINCT l, e, coalesce(s.user_id, e.user_id) AS person
-WITH l, e, person, e IS NOT NULL AND NOT EXISTS {
-      MATCH (received:Learning)-[:MERGED_INTO*0..20]->(l)
-      MATCH (received)-[:INJECTED_AT]->(given:SessionEvent)
-      WHERE given.session_id = e.session_id AND given.timestamp < e.timestamp } AS own
-RETURN l.id AS id, count(DISTINCT CASE WHEN own THEN person END) AS people
-"""
-
-
-def support(run, ids: list[str]) -> dict[str, dict]:
-    """How many people found each learning on their own. The maintenance
-    pass brings the same function as ``serving.support``; use that one."""
-    return {row["id"]: row for row in run(SUPPORT, ids=list(ids))} if ids else {}
-
-
 def supported(origin: str, people: int) -> bool:
     """A person stated it, or two people's sessions found it. An answer about
     the learning itself (``user_confirmed``) needs no further evidence."""
@@ -158,7 +137,7 @@ def qualifying(run, project: str, task_key: str) -> list[dict]:
     if not ids:
         return []
     rows = run(CANDIDATES, ids=sorted(ids), served=serving.SERVED)
-    backing = support(run, [row["l"]["id"] for row in rows])
+    backing = serving.support(run, [row["l"]["id"] for row in rows])
     out = []
     for row in rows:
         if supported(row["l"]["origin"], backing[row["l"]["id"]]["people"]):

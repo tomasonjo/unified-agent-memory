@@ -455,6 +455,15 @@ def _listed(rows: list[dict]) -> str:
     ) or "none"
 
 
+# Only a session that was shown a merged learning can take the merge back.
+MERGED_LISTED = """\
+Learnings this session received that were merged into another one,
+because both seemed to state one idea. For these only, feedback may
+have the verdict "separate": the user says that the two mean
+different things.
+"""
+
+
 def extraction_input(
     project: str, owner: str, standing: str | None, summary: dict | None,
     window_text: str, tools: list[str], received: list[dict] | None = None,
@@ -471,8 +480,16 @@ def extraction_input(
         "Tools called in the window:\n" + ("\n".join(tools) or "none"),
     ]
     if received is not None:
+        merged = [row for row in received if row.get("survivor")]
         parts += [
-            "Learnings this session received:\n" + _listed(received),
+            "Learnings this session received:\n" + _listed(
+                [row for row in received if row not in merged]),
+        ]
+        if merged:
+            parts.append(MERGED_LISTED + "\n".join(
+                f"- #{row['display_id']} · merged into #{row['survivor']['display_id']} · "
+                f"{' '.join(str(row['statement']).split())}" for row in merged))
+        parts += [
             "The session owner's own user learnings:\n" + _listed(own or []),
             "Feedback already recorded in this window:\n" + ("\n".join(
                 f"- #{row['display_id']} · {row['verdict']}" for row in recorded or []
@@ -481,24 +498,49 @@ def extraction_input(
     return "\n\n".join(parts)
 
 
+# What feedback needs to know of a learning ``l``, with ``people``, who
+# stated it, for the policy on who may change what.
+_LISTED = """
+OPTIONAL MATCH (l)-[x:EVIDENCED_BY]->(said:SessionEvent) WHERE x.role = 'user'
+WITH l, collect(DISTINCT said.user_id) AS said_by
+WITH l, [u IN said_by + [l.confirmed_by] WHERE u IS NOT NULL] AS people
+"""
+_LISTED_FIELDS = """l.id AS id, l.display_id AS display_id, l.statement AS statement,
+       l.scope AS scope, l.origin AS origin, l.user_id AS user_id, l.status AS status,
+       people"""
+
 # The learnings a session received, matched by session id rather than
 # HAS_EVENT, so a subagent's search counts too.
 RECEIVED = """
 MATCH (l:Learning)-[:INJECTED_AT]->(e:SessionEvent)
 WHERE e.session_id = $session_id AND e.timestamp <= datetime($until)
-WITH DISTINCT l
-RETURN l.id AS id, l.display_id AS display_id, l.statement AS statement,
-       l.scope AS scope, l.origin AS origin, l.user_id AS user_id, l.status AS status
+WITH DISTINCT l""" + _LISTED + f"""
+RETURN {_LISTED_FIELDS}
 ORDER BY display_id
 """
 
 OWN_USER_LEARNINGS = """
 MATCH (l:Learning {scope: 'user', user_id: $owner})
-WHERE l.status IN $served
-RETURN l.id AS id, l.display_id AS display_id, l.statement AS statement,
-       l.scope AS scope, l.origin AS origin, l.user_id AS user_id, l.status AS status
+WHERE l.status IN $served""" + _LISTED + f"""
+RETURN {_LISTED_FIELDS}
 ORDER BY l.created_at DESC LIMIT 20
 """
+
+# Where feedback on a merged learning goes: the learning it is served as.
+MERGED_TARGETS = """
+MATCH (m:Learning {status: 'merged'})-[:MERGED_INTO*1..20]->(l:Learning)
+WHERE m.id IN $ids AND NOT EXISTS { (l)-[:MERGED_INTO]->(:Learning) }
+WITH m.id AS merged, l""" + _LISTED.replace("WITH l,", "WITH merged, l,") + f"""
+RETURN merged, {_LISTED_FIELDS}
+"""
+
+
+def with_survivors(run, rows: list[dict]) -> list[dict]:
+    """``rows`` with, for each merged learning, the one it was merged into."""
+    ids = [row["id"] for row in rows if row.get("status") == "merged"]
+    into = {row["merged"]: row for row in run(MERGED_TARGETS, ids=ids)} if ids else {}
+    return [{**row, "survivor": into[row["id"]]} if row["id"] in into else row
+            for row in rows]
 
 # Feedback the memory server took during the window's turns.
 RECORDED_FEEDBACK = """
@@ -820,6 +862,37 @@ RETURN node {{.id, .display_id, .kind, .scope, .statement, .origin, .status,
 """
 
 
+# The learning each merged one is served as, for the safety and
+# consistency check.
+_SERVED_AS = """
+MATCH (m:Learning {status: 'merged'})-[:MERGED_INTO*1..20]->(node:Learning)
+WHERE m.id IN $ids AND node.status IN $served
+RETURN m.id AS merged, m.statement AS wording,
+       node {.id, .display_id, .kind, .scope, .statement, .origin, .status,
+             .user_id, .project_id, .observed_at, .valid_from, .valid_until} AS learning
+"""
+
+
+def _served_as(run, rows: list[dict]) -> list[dict]:
+    """``rows`` with each merged learning replaced by the one it was merged
+    into, which carries the merged wording as ``also``. A fourth statement
+    of a merged rule then restates the rule."""
+    ids = [row["id"] for row in rows if row.get("status") == "merged"]
+    if not ids:
+        return rows
+    into = {row["merged"]: row for row in run(_SERVED_AS, ids=ids, served=serving.SERVED)}
+    found: dict[str, dict] = {}
+    for row in rows:
+        merged = row.get("status") == "merged"
+        if merged and row["id"] not in into:
+            continue
+        kept = into[row["id"]]["learning"] if merged else row
+        entry = found.setdefault(kept["id"], dict(kept))
+        if merged:
+            entry.setdefault("also", []).append(into[row["id"]]["wording"])
+    return list(found.values())
+
+
 def closest(run, statement: str, vector, project: str, owner: str,
             limit: int = CLOSEST) -> list[dict]:
     """The stored learnings closest to ``statement``, best first.
@@ -841,7 +914,7 @@ def closest(run, statement: str, vector, project: str, owner: str,
                 vector=vector, project=project, owner=owner, limit=limit,
                 candidates=limit * CANDIDATES_PER_ROW,
             )
-            return [row["learning"] for row in rows]
+            return _served_as(run, [row["learning"] for row in rows])
         except Exception as exc:
             print(f"[uam] learning search legs skipped: {exc}", file=sys.stderr)
     return []
@@ -916,6 +989,8 @@ def judge_input(proposal: Proposal, stored: list[dict],
     rows = [
         f"- {row['display_id']} · {row['kind']} · {row['scope']} · "
         f"valid: {validity(row)} · {' '.join(str(row['statement']).split())}"
+        + "".join(f" · also stated as: {' '.join(str(text).split())}"
+                  for text in row.get("also") or [])
         for row in stored
     ]
     named = ", ".join(row["display_id"] for row in stored if row["id"] in targets)
@@ -987,6 +1062,12 @@ class Decision:
     newer: bool = True
 
 
+def _protected(target: dict, proposal: Proposal) -> bool:
+    """True when a newer ``proposal`` may not replace the stored target."""
+    return target.get("origin") in PERSON_ORIGINS or (
+        target.get("status") == "trusted" and proposal.origin not in PERSON_ORIGINS)
+
+
 def decide(proposal: Proposal, verdict: Verdict, stored: list[dict], owner: str) -> Decision:
     """Turn the judge's answer into one write.
 
@@ -996,8 +1077,10 @@ def decide(proposal: Proposal, verdict: Verdict, stored: list[dict], owner: str)
     user-scoped learnings the same owner. A conflict is settled by who
     stands behind each learning and when its evidence was written: the
     newer one supersedes an older one that rests on an agent's words, and
-    both stay in service when the older one rests on a person's. Learnings
-    of different scopes never replace each other; they are linked.
+    both stay in service when the older one rests on a person's, or when
+    the older one is trusted and the newer one is an agent's report.
+    Learnings of different scopes never replace each other; they are
+    linked.
     """
     if not verdict.safe:
         return Decision("drop", proposal, reason="unsafe")
@@ -1013,8 +1096,8 @@ def decide(proposal: Proposal, verdict: Verdict, stored: list[dict], owner: str)
         return Decision("new", proposal)
     seen, stored_seen = proposal.observed_at, episodes._native(target.get("observed_at"))
     newer = not (seen and stored_seen and seen < stored_seen)
-    older_origin = target.get("origin") if newer else proposal.origin
-    if same_scope and older_origin not in PERSON_ORIGINS:
+    protected = _protected(target, proposal) if newer else proposal.origin in PERSON_ORIGINS
+    if same_scope and not protected:
         action = "supersede" if newer else "superseded"
         return Decision(action, proposal, target, verdict.date, verdict.reason, newer)
     return Decision("conflict", proposal, target, verdict.date, verdict.reason, newer)
@@ -1022,9 +1105,12 @@ def decide(proposal: Proposal, verdict: Verdict, stored: list[dict], owner: str)
 
 # --- the learning writer --------------------------------------------------------
 
+# A target that the maintenance pass merged since the judge saw it counts
+# as the learning it was merged into.
 TARGET_STATUS = """
-MATCH (l:Learning) WHERE l.id IN $ids
-RETURN l.id AS id, l.status AS status
+MATCH (t:Learning)-[:MERGED_INTO*0..20]->(l:Learning)
+WHERE t.id IN $ids AND NOT EXISTS { (l)-[:MERGED_INTO]->(:Learning) }
+RETURN t.id AS id, l.id AS served_as, l.status AS status, l.origin AS origin
 """
 
 CREATE_LEARNINGS = """
@@ -1052,18 +1138,29 @@ MERGE (l)-[x:EVIDENCED_BY]->(e)
 ON CREATE SET x.role = ev.role, x.ref = ev.ref, x.run_id = $run_id
 """
 
-# After evidence is added to a stored learning: the newest evidence dates
-# it, and the origin is derived again from every role. A statement a person
-# confirmed as worded stays confirmed.
+# After evidence is added to a stored learning: the newest finding of its
+# own dates it, and the origin is derived again from every role. A session
+# that repeated what it had received does not make the learning newer. A
+# statement a person confirmed as worded stays confirmed.
 REDERIVE = """
 MATCH (l:Learning) WHERE l.id IN $ids
 MATCH (l)-[x:EVIDENCED_BY]->(e:SessionEvent)
-WITH l, collect(x.role) AS roles, max(e.timestamp) AS newest
-SET l.observed_at = newest,
+WITH l, x, e, __INDEPENDENT__ AS own
+WITH l, collect(x.role) AS roles, max(CASE WHEN own THEN e.timestamp END) AS newest
+SET l.observed_at = coalesce(newest, l.observed_at),
     l.origin = CASE WHEN l.origin = 'user_confirmed' THEN l.origin
                     WHEN 'user' IN roles THEN 'user_stated'
                     ELSE 'agent_reported' END
-"""
+""".replace("__INDEPENDENT__", serving.INDEPENDENT)
+
+# A person who states a stale learning again says that it still holds, and
+# so does a session that finds it again without having received it.
+HOLDS_AGAIN = """
+MATCH (l:Learning) WHERE l.id IN $ids AND l.status = 'stale'
+  AND EXISTS { MATCH (l)-[x:EVIDENCED_BY {run_id: $run_id}]->(e:SessionEvent)
+               WHERE x.role = 'user' OR __INDEPENDENT__ }
+SET l.status = coalesce(l.status_before_stale, 'candidate')
+""".replace("__INDEPENDENT__", serving.INDEPENDENT)
 
 LINK_TASKS = """
 UNWIND $tasks AS task
@@ -1099,12 +1196,17 @@ FOREACH (_ IN CASE WHEN $date IS NULL THEN [] ELSE [1] END |
 )
 """
 
+# A trusted learning goes back to ``candidate`` until the question is
+# settled. A person's own preference puts no project learning in doubt.
 CONFLICT = """
 MATCH (newer:Learning {id: $newer})
 MATCH (older:Learning {id: $older})
 MERGE (newer)-[r:CONFLICTS_WITH]->(older)
 SET r.reason = $reason, r.recorded_at = datetime(),
     r.date = CASE WHEN $date IS NULL THEN null ELSE date($date) END
+FOREACH (l IN [x IN [newer, older] WHERE x.status = 'trusted' AND newer.scope = older.scope] |
+    SET l.status = 'candidate'
+)
 """
 
 
@@ -1155,12 +1257,20 @@ def write(tx, decisions: list[Decision], run_id: str, session_id: str, key: str,
     live = [d for d in decisions if d.action != "drop"]
     targets = sorted({d.target["id"] for d in live if d.target})
     status = {
-        row["id"]: row["status"]
+        row["id"]: row
         for row in tx.run(TARGET_STATUS, ids=targets).data()
     } if targets else {}
     for decision in live:
-        if decision.target and status.get(decision.target["id"]) in (None, "archived"):
+        if not decision.target:
+            continue
+        row = status.get(decision.target["id"])
+        if row is None or row["status"] in (None, "archived"):
             decision.action, decision.target = "new", None
+            continue
+        decision.target = {**decision.target, "id": row["served_as"],
+                           "status": row["status"], "origin": row["origin"]}
+        if decision.action == "supersede" and _protected(decision.target, decision.proposal):
+            decision.action = "conflict"
 
     creating = [d for d in live if d.action != "restate"]
     ids = {
@@ -1194,6 +1304,7 @@ def write(tx, decisions: list[Decision], run_id: str, session_id: str, key: str,
         tx.run(ADD_EVIDENCE, evidence=evidence, run_id=run_id).consume()
     if restated:
         tx.run(REDERIVE, ids=sorted(set(restated))).consume()
+        tx.run(HOLDS_AGAIN, ids=sorted(set(restated)), run_id=run_id).consume()
         written.restated = len(restated)
 
     task_links = [

@@ -383,7 +383,8 @@ class Worker:
         own = run(learnings.OWN_USER_LEARNINGS, owner=context.owner, served=serving.SERVED)
         recorded = run(learnings.RECORDED_FEEDBACK, session_id=self.session_id,
                        event_ids=[e["event_id"] for e in window])
-        return Stored(feedback.with_people(run, received), own, recorded)
+        received = learnings.with_survivors(run, feedback.with_people(run, received))
+        return Stored(received, own, recorded)
 
     def process(self, window: list[dict], key: str) -> em.Outcome:
         context = self.context()

@@ -321,7 +321,7 @@ def _form(ctx: Context | None):
 @mcp.tool()
 async def revise_learning(
     id: str,  # noqa: A002 - the name the agent sees
-    verdict: Literal["confirm", "correct", "retract", "exception"],
+    verdict: Literal["confirm", "correct", "retract", "exception", "separate"],
     statement: str | None = None,
     valid_from: str | None = None,
     reason: Literal["outdated", "mistaken"] | None = None,
@@ -331,7 +331,9 @@ async def revise_learning(
     verdict: confirm (it holds), correct (it no longer holds or never
     did; give the corrected statement in one sentence and, if it changed
     on a date, valid_from), retract (do not use it), or exception (set it
-    aside for this task only). Only call this for the user's own words.
+    aside for this task only). For a learning that a notice says was
+    merged into another, separate says the two mean different things and
+    restores it. Only call this for the user's own words.
     Do not ask the user to confirm the change yourself: the server asks
     when a confirmation is needed, and the result says which rule to
     work with."""
