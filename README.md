@@ -64,6 +64,10 @@ hooks/
   extract_learnings.py # learning job: captured events -> gated learnings
   learnings.py         # the learning window, the learning gate, the learning writer
   recall.py            # recall: session-start recap, delivery records
+  tasks.py             # task versions, drafts, and who may publish one
+  instructions.py      # a task's text: lines, citations, edits, checks
+  distill.py           # drafts a task's next version from settled learnings
+  presence.py          # whether a person is behind a tool call
   llm.py               # background-agent LLM: headless claude (default) or LiteLLM
   episodes.py          # episodic reads and delivery records (memory server, recall)
 skills/
@@ -480,7 +484,7 @@ the graph. It shows a diff first and keeps the replaced text as a
 
 **`seed-task`** publishes a new version of a task's instructions,
 described [below](#tasks). It shows a diff first and keeps the replaced
-text.
+text. The person approves it by answering `publish <name>`.
 
 The skill format and the pairing of memory hooks with skills follow
 [claude-mem](https://github.com/thedotmack/claude-mem), whose `do` and
@@ -496,6 +500,9 @@ holds the task's instructions as one ordered text, with a version:
 (:Task)-[:REPLACES]->(:TaskVersion)-[:REPLACES]->...
 (:Task)-[:INJECTED_AT]->(:SessionEvent)
 (:Session {scheduled: true})-[:RUN_OF]->(:Task)
+(:Task)-[:HAS_DRAFT]->(:TaskDraft {id, status, base_version, changes})
+(:Task|TaskVersion|TaskDraft)-[:DISTILLED_FROM]->(:Learning)
+(:TaskDraft)-[:DECIDED_IN]->(:SessionEvent)
 ```
 
 A plugin bundles the first version as a Markdown file with `name` and
@@ -518,6 +525,42 @@ task with `RUN_OF`, which carries the version it received, so a task's
 scheduled runs can be read from its node. A session that a person starts
 gets no such link.
 
+**Citations.** A line of the instructions names the learnings it rests on,
+as `[l12]`. Delivery checks them. When one was replaced, retracted, marked
+stale, or disputed since the version was published, a notice above the
+instructions names the step and what to do about it.
+
+**Drafts.** After a maintenance pass, `distill.py` proposes how
+learnings that have settled change a task's text. A learning qualifies
+when it is trusted, belongs to the project, is in no open conflict, and
+rests on a person's words or on the sessions of two people. A session
+that had received the learning before it repeated it does not count. One
+model call returns edits to single lines. Code checks each edit against
+its sources and stores at most four as a `TaskDraft`. An edit that a
+person turned down does not come back unless a new learning supports it.
+An edit can bring a check, one sentence that the run verifies in its
+finished work. The checks stand under "Before you finish" at the end of
+the text, five at most, and a check goes when its line goes. An open
+draft goes out below the task's instructions, marked as not approved. To
+run it by hand:
+
+```bash
+uv run --script hooks/distill.py --project renewal-analysis --dry-run
+```
+
+**Publishing.** Task instructions steer runs that nobody watches, so
+only a person publishes them. `show_task_draft` shows a draft, and the
+person answers `publish draft-4` or a form of the server's own.
+`decide_task_draft` reads the approval from the captured session: the
+call must come from the main agent, the latest prompt from a person, and
+the draft must have been shown before that prompt. A scheduled run, a
+headless session, a subagent, and a text the agent read cannot publish.
+Capture notes with each prompt whether a person can be at the session,
+from the harness's own process: a `claude -p`, or a `claude` that
+another agent started, has nobody there. A program that holds the
+database's password can write to the graph without these checks, so give
+scheduled runs no shell they do not need.
+
 A `Task` is not a `TaskPattern`. The learning job creates task patterns
 from finished work, to group learnings by the kind of work they help with.
 A person publishes a task and replaces its instructions.
@@ -529,8 +572,8 @@ memory plugin stays the same for every role. `plugins/renewal-analysis` is
 the example the book follows. It connects the sales data read-only, bundles
 the instructions of the `renewal-brief` task, and ships a `renewal-brief`
 skill that names the task and holds no steps. Its `update-task` skill
-moves learnings that have settled into the task's instructions, with a
-person's approval.
+brings a drafted change of the task's instructions to a person, and writes
+one with them when there is no draft.
 
 The split keeps three kinds of text apart. The wiring changes when the
 plugin is released. A task's instructions change when a maintainer

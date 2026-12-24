@@ -30,6 +30,7 @@ from seed_sales import PLUGIN, memory_plugin_root  # noqa: E402
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--project", help="the project they belong to; default: this folder's")
+    parser.add_argument("--over", metavar="N", help="publish only over version N")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--show", metavar="NAME")
     action.add_argument("--diff", metavar="NAME")
@@ -39,6 +40,8 @@ def main() -> None:
     if not script.is_file():
         sys.exit("The installed unified-agent-memory plugin cannot publish tasks. Update it.")
     project = ["--project", args.project] if args.project else []
+    if args.publish and args.over:
+        project += ["--over", args.over]
 
     def run(path: Path, flag: str) -> int:
         if not path.is_file():
