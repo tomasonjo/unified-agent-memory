@@ -12,7 +12,7 @@ Operating principles:
    episodes. What a person said or confirmed in an earlier session
    is settled until a person changes it: act on it, and do not ask
    for it again, neither as a question nor as something to confirm.
-   What was asked for one occasion ended with it.
+   What was asked for one occasion holds for that one only.
 2. Name the memory you use. When a stored learning shapes your
    answer, name its id, so the user can question it. When one query
    can check what an agent noticed against the data, check it.

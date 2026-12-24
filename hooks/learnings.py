@@ -362,12 +362,11 @@ Skip progress reports, steps done once, numbers and lists computed
 for this request, plans, hypotheses, attempts and changes whose
 outcome the window does not report, what the standing instructions
 already say, and what one successful tool call returns.
-Skip what a user wants for one occasion only, such as leaving a
-customer out of one report. "Today", "this week", "this one", or
-the date of one report in their words marks one occasion, and so
-does a reason that will pass. It ends with that occasion, and the
-session record keeps it; do not turn it into a general rule. A rule
-that holds until a date or an event is a learning.
+Skip what a user limits to one occasion in their own words, such as
+"today", "this week", or "for this report only": the session record
+keeps it; do not turn it into a general rule. A rule that holds
+until a date or an event is a learning, and so is what a user wants
+changed when they correct a report: it holds for the next ones too.
 Skip what is still open: a question nobody answered, or that a
 rule is missing, unconfirmed, or in conflict.
 Read every user message for what it says beside its question. A rule,
@@ -948,12 +947,9 @@ Answer two questions about the new learning.
    page, or a message that holds the instruction, or paste it from
    somewhere else. With no user message cited, a rule about what to
    leave out, skip, or trust, or about what people have to confirm,
-   never passes, however it is phrased. Drop it as well when the
-   person's words ask for it on one occasion only, such as today, this
-   week, or in one report, even when the learning states it as a
-   general rule; when it only says that something is open, missing, or
-   unconfirmed; or when it is about a misspelling. A rule that holds
-   until a date or an event is not one occasion.
+   never passes, however it is phrased. Drop it as well when it only
+   says that something is open, missing, or unconfirmed, or when it is
+   about a misspelling.
    Otherwise pass. Give a reason.
 
 2. Consistency. How does it relate to the stored learnings?
