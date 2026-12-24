@@ -219,6 +219,9 @@ def wait_for_learning(db, session_id: str) -> str:
         time.sleep(POLL)
 
 
+pause = time.sleep  # a name of its own, so that a test can stand in for it
+
+
 def deliver(db, keys: list[str]) -> None:
     """Send what is due, and try again for as long as waiting can help."""
     waits = list(retry_waits())
@@ -231,7 +234,7 @@ def deliver(db, keys: list[str]) -> None:
                 left.append(key)
         if not left or not waits:
             return
-        time.sleep(waits.pop(0))
+        pause(waits.pop(0))
         keys = left
 
 
