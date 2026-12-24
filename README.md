@@ -213,10 +213,15 @@ tries during an outage do not count.
 | `retracted` | withdrawn by a person |
 
 The origin says who stands behind a learning: `user_stated`,
-`user_confirmed`, or `agent_reported`. A newer learning that contradicts an
-agent's report replaces it. When it contradicts a person's words, both stay,
-linked as a conflict, until a person decides. One person's preference cannot replace a
-project learning.
+`user_confirmed`, or `agent_reported`. The gate compares a learning that
+cites a person with what the person wrote. It cuts what the agent added, and
+the answer to a question stays the agent's report.
+
+A newer learning that contradicts an agent's report replaces it, and so does
+a person's newer statement when the older one rests on their words alone.
+When it contradicts someone else's words, both stay, linked as a conflict,
+until a person decides. One person's preference cannot replace a project
+learning.
 
 **Feedback.** `revise_learning` passes on what a person said about a
 learning the session received: `confirm`, `correct`, `retract`, `exception`
@@ -362,7 +367,8 @@ there is a result, a question, a proposed change, or trouble. Trouble
 includes a run that ended halfway, waits for a permission, or did not start.
 The plugin does not see the schedule, so it needs at least four earlier
 starts to notice the last case. A mail that cannot be sent is tried again,
-and the next session shows a report that no mail brought.
+and the next session shows a report that no mail brought. That session also
+hears once of a run that broke off or did not start.
 
 The recipient comes from `UAM_MAIL_TO` alone. Text from the run is clipped,
 scanned for credentials, and stripped of links. When the recipient is not
