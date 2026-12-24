@@ -323,7 +323,8 @@ def learned(graph, ref: str, statement: str = PAYER, session: str | None = None,
 def witness(graph, ref: str, session: str, role: str = "tool", **props) -> None:
     graph.session.run(
         "MATCH (l:Learning {display_id: $ref}) MATCH (e:SessionEvent {session_id: $session}) "
-        "WITH l, e ORDER BY e.timestamp DESC LIMIT 1 "
+        "MATCH (s:Session {session_id: $session}) "
+        "WITH l, e, s ORDER BY e.timestamp DESC LIMIT 1 SET e.user_id = s.user_id "
         "CREATE (l)-[x:EVIDENCED_BY {role: $role}]->(e) SET x += $props",
         ref=ref, session=session, role=role, props=props).consume()
 

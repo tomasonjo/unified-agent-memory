@@ -203,7 +203,7 @@ def prompt_learnings(db, payload: dict) -> str | None:
     vector = embed(prompt)
     if vector is None:
         return None
-    rows, vias = serving.prompt_learnings(run, vector, state["project"], state["user"],
+    rows, vias = serving.prompt_learnings(run, vector, state["project"], user_id(),
                                           session_id)
     if not rows:
         return None

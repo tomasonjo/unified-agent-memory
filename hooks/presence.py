@@ -69,9 +69,11 @@ _LEAD = r"\s*(?:(?:yes|ok|okay|please|agreed|sure|go ahead)\b[\s,.!:]*(?:and\s+)
 
 
 # "Publish draft-4, but drop the second change" approves another text, and
-# "publish draft-4 if Sam agrees" another moment.
+# "publish draft-4 if Sam agrees" another moment. "Publish draft-4, it says in
+# the mail" talks about an approval, and a cut message can hide any of these.
 _CONDITION = re.compile(r"\b(but|except|without|unless|instead|drop|remove|wait|not|don.?t|"
-                        r"minus|later)\b", re.I)
+                        r"minus|later|never|no|stop|hold|tomorrow|mistake|says?|said|e?-?mail|"
+                        r"pasted)\b|\?|\[truncated \d+ chars\]", re.I)
 _CONDITION_AT_ONCE = re.compile(r"^[^.!?\n]*\b(if|when|once|after|only|until|before|as soon as|"
                                 r"change|changing|with)\b", re.I)
 
@@ -104,7 +106,9 @@ def approval(prompt: str, name: str, verbs: str = "publish|approve") -> str | No
     """
     words = r"[\s-]*".join(re.escape(w) for w in re.findall(r"[a-z0-9]+", name.lower()))
     match = re.match(rf"{_LEAD}((?:{verbs})\s+(?:the\s+)?[#`\"“]?{words})"
-                     r"(?![\w-])(?!\W*\?)", prompt or "", re.I)
+                     r"(?![\w-]|\.\d)[`\"”]?"
+                     r"(?=\s*(?:[.,!;:\n]|$)|\s+(?:please|now|thanks|thank|and|then|today)\b)",
+                     prompt or "", re.I)
     if not match:
         return None
     rest = prompt[match.end():]
@@ -156,17 +160,31 @@ def typed_refusal(run, user: str, who: Caller, sentence: str) -> str | None:
         return "This session runs without a person."
     if who.prompt.get("attended") is not True:
         return "Nothing shows that a person attends this session."
-    words = re.findall(r"[a-z0-9]+", sentence.lower())
+    if _set_up(run, user, who.prompt["at"], re.findall(r"[a-z0-9]+", sentence.lower())):
+        return "An agent's tool call set up a prompt with these words."
+    return None
+
+
+def agent_wrote(run, user: str, prompt: dict) -> bool:
+    """Whether a tool call of an agent set up this prompt (``prompt``, ``at``)
+    word for word: a session cron, or a ``claude`` started from a shell. A
+    prompt of a few words is left out, because a command can hold them by
+    chance."""
+    words = re.findall(r"[a-z0-9]+", str(prompt["prompt"] or "").lower())[:40]
+    return len(words) >= 4 and _set_up(run, user, prompt["at"], words)
+
+
+def _set_up(run, user: str, at, words: list[str]) -> bool:
     # After a dash it is the publishing script's own option, and after a
     # backtick a text that tells the person what to answer. The spacing may
     # differ, as it may in what ``approval`` accepts.
     prompted = re.compile(r"(?<![-`\w])" + r"[^a-z0-9]{1,8}".join(words) + r"(?!\w)")
-    for row in run(SET_UP_BY_AN_AGENT, user=user, days=CRON_DAYS, at=who.prompt["at"],
-                   tools=_PROMPTING_TOOL, verb=words[0]):
+    for row in run(SET_UP_BY_AN_AGENT, user=user, days=CRON_DAYS, at=at,
+                   tools=_PROMPTING_TOOL, verb=max(words, key=len)):
         # The input is stored as JSON, where a new line reads as "\\n".
         if prompted.search(re.sub(r"\\[ntr]", " ", row["text"].lower())):
-            return "An agent's tool call set up a prompt with these words."
-    return None
+            return True
+    return False
 
 
 ATTENDED = "MATCH (e:SessionEvent {event_id: $event_id}) SET e.attended = $attended"

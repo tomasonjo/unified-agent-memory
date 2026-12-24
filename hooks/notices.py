@@ -240,7 +240,12 @@ def describe(exc: Exception) -> str:
 # --- text for a mail -----------------------------------------------------------------
 
 _MARKDOWN_LINK = re.compile(r"!?\[([^\]]*)\]\([^)\s]*\)")
-_LINK = re.compile(r"(?<![\w.])(?:[a-z][a-z0-9+.-]{1,20}://|www\.)\S+", re.I)
+# Mail programs also make a link of a bare address, so one with a path, a
+# port, or a subdomain goes too. "Booking.com" and "brief.md" stay.
+_LINK = re.compile(
+    r"(?<![\w.])(?:[a-z][a-z0-9+.-]{1,20}:/+|(?:mailto|tel|javascript|data):|www\.)\S+"
+    r"|(?<![\w./@-])(?:(?:[a-z0-9-]{2,}\.)+[a-z]{2,}(?:[:?]\S|/)|(?:\d{1,3}\.){3}\d{1,3}[:/])\S*"
+    r"|(?<![\w./@-])(?:[a-z0-9-]{2,}\.){2,}[a-z]{2,}(?![\w-])", re.I)
 _MARKS = re.compile(r"[*`]+|(?<!\w)_{1,2}(?=\S)|(?<=\S)_{1,2}(?!\w)")
 
 
@@ -336,6 +341,10 @@ def task_key(state: dict) -> str | None:
             if state.get("scheduled_task") else None)
 
 
+# "Publish draft-1?": the mail and the person's next session show the draft.
+_ABOUT_A_DRAFT = re.compile(r"(?=.*\b(?:publish|approv|accept|reject))(?=.*\bdraft-\d)", re.I)
+
+
 def report(run, write, *, user: str, outcome: str, summary: str, result: str | None = None,
            asked: list | None = None, applied: list | None = None,
            tool_use_id: str | None = None, embed=None) -> str:
@@ -366,19 +375,22 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
     for number, entry in enumerate(asked or [], start=1):
         entry = entry if isinstance(entry, dict) else {"text": str(entry)}
         full = safe(entry.get("text"), 4000)
+        if _ABOUT_A_DRAFT.search(full):
+            notes.append(f"Question {number} was left out. The person hears of a proposed change "
+                         "to the instructions without it.")
+            continue
         text = shorten(full, questions.TEXT_CHARS)
         if text != full and "?" in text:  # half a question cannot be answered
             text = text[:text.rindex("?") + 1]
         elif text != full and "?" in full and len(full) <= 2 * questions.TEXT_CHARS:
             text = full  # one long sentence, and what it asks comes last
-            notes.append(f"Question {number} has {len(full)} characters. Call report_run again "
-                         f"with the same questions and this one in {questions.TEXT_CHARS}.")
         if not text:
             notes.append(f"Question {number} has no text and was left out.")
             continue
         if text != full:
-            notes.append(f"Question {number} was cut. Ask one thing in at most "
-                         f"{questions.TEXT_CHARS} characters.")
+            # No second call: the new wording would be stored as another question.
+            notes.append(f"Question {number} was cut to {questions.TEXT_CHARS} characters. Do "
+                         "not send it again. Keep the rest in your result.")
         about = [found for found in (
             serving.resolve(run, str(ref), state["project"], user)
             for ref in entry.get("about") or []) if found]

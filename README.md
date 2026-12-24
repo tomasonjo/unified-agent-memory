@@ -124,12 +124,14 @@ What to know about the record:
 - An event's id is a hash of its content, so two hooks that get the same
   payload write one node. Appends to a session queue on its lock.
 - Prompts, tool inputs, and the agent's responses are stored, at most 8,000
-  characters each. Tool results are not. The record says only how long they
-  were.
+  characters each. A longer prompt keeps its start and its end. Tool results
+  are not stored. The record says only how long they were.
 - The harness submits subagent reports, messages of other sessions, and
   scheduled prompts as prompts. `prompt_origin` tells them from what a
-  person typed. A prompt that `/loop` submits arrives without a mark and
-  reads as `user`.
+  person typed. A prompt that `/loop` or a script submits arrives without a
+  mark and reads as `user`. The learning job and the memory server therefore
+  also check whether a person attended the session and whether an agent's
+  tool call had set up the same words.
 - `user_id` is `UAM_USER_ID`, else the account logged in to the harness,
   else git's `user.email`. `project_id` is `UAM_PROJECT_ID`, else the
   directory name of the repository's main checkout. Both are written when

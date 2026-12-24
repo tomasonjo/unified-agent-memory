@@ -159,6 +159,16 @@ def test_a_result_with_a_sentence_after_it_is_the_path_alone(graph, mail, tmp_pa
 
 
 @pytest.mark.graph
+def test_a_run_does_not_ask_whether_to_publish_a_draft(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    said = run.report("Should draft-1 be published?", "Publish draft-1?",
+                      "Do you approve the draft letter to Greywell?", result=run.write())
+    assert said.count("was left out") == 2
+    assert graph.value("MATCH (q:Question) RETURN collect(q.text)") == [
+        "Do you approve the draft letter to Greywell?"]
+
+
+@pytest.mark.graph
 def test_a_path_keeps_its_underscores(graph, mail, tmp_path):
     run = Brief(graph, tmp_path)
     run.report(result=run.write("_drafts_/brief_.md"))
@@ -384,7 +394,8 @@ def test_a_long_sentence_that_asks_at_its_end_is_kept_whole(graph, mail, tmp_pat
             + "should outreach go to the customer or to the payer?")
     said = run.report(asks, result=run.write())
     run.end()
-    assert f"{len(asks)} characters" in said and "customer or to the payer?" in mail.bodies()[0]
+    assert "q1" in said and "again" not in said  # a shorter wording would become q2
+    assert "customer or to the payer?" in mail.bodies()[0]
 
 
 @pytest.mark.graph

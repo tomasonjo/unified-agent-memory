@@ -84,6 +84,22 @@ def policy(learning: dict, user: str) -> str:
     return "ask" if others else "apply"
 
 
+SUCCESSOR = """
+MATCH (new:Learning)-[:SUPERSEDES*1..20]->(:Learning {id: $id})
+WHERE new.status IN $current
+RETURN new.id AS id ORDER BY new.created_at DESC LIMIT 1
+"""
+
+
+def successor(run, learning: dict) -> dict:
+    """The version in service of a learning that was corrected since a
+    session received it: a second correction is about that one."""
+    if learning.get("status") not in ("archived", "retracted"):
+        return learning
+    rows = run(SUCCESSOR, id=learning["id"], current=serving.SERVED)
+    return target(run, rows[0]["id"]) if rows else learning
+
+
 STATED_BY = """
 MATCH (l:Learning) WHERE l.id IN $ids
 OPTIONAL MATCH (l)-[x:EVIDENCED_BY]->(e:SessionEvent) WHERE x.role = 'user'
@@ -189,6 +205,14 @@ def _clean(value) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _statement(text: str | None) -> str | None:
+    """A corrected statement on one line, without anything that looks like
+    a credential: no judge reads a correction before it is stored."""
+    from questions import redact
+
+    return " ".join(redact(text or "").split()) or None
+
+
 def _date(value) -> str | None:
     text = _clean(value)
     if not text:
@@ -242,13 +266,18 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
             continue
         if verdict != "separate":
             learning = learning.get("survivor") or learning
+        if verdict == "correct":
+            learning = learning.get("now") or learning
+        if learning.get("scope") == "user" and learning.get("user_id") != owner:
+            dropped.append({"position": position, "reason": "another_persons"})
+            continue
         if message is None or message.role != "user":
             dropped.append({"position": position, "reason": "not_the_users_words"})
             continue
         if learning["id"] in recorded:
             dropped.append({"position": position, "reason": "already_recorded"})
             continue
-        statement = " ".join(_clean(entry.get("statement")).split()) or None
+        statement = _statement(_clean(entry.get("statement")))
         if verdict == "correct" and (not statement or len(statement.split()) < MIN_WORDS):
             dropped.append({"position": position, "reason": "no_statement"})
             continue
@@ -262,7 +291,7 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
             learning=learning["id"], verdict=verdict, user=owner, session_id=session_id,
             project=project, source="extraction", status=status,
             from_event=message.event_id,
-            statement=statement if verdict == "correct" else None,
+            statement=statement if "correct" in (verdict, requested) else None,
             valid_from=valid_from if verdict == "correct" else None,
             reason=_clean(entry.get("reason")).lower() or None if verdict != "confirm" else None,
             requested=requested,
@@ -581,7 +610,7 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
     verdict = (verdict or "").strip().lower()
     if verdict not in VERDICTS:
         return Outcome(f"verdict must be one of {', '.join(VERDICTS)}.")
-    statement = " ".join((statement or "").split()) or None
+    statement = _statement(statement)
     if verdict == "correct" and (not statement or len(statement.split()) < MIN_WORDS):
         return Outcome("A correction needs the corrected statement in one sentence.")
     if valid_from:
@@ -605,15 +634,18 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
     elif verdict == "separate":
         return Outcome(f"{name} was not merged into another learning. Pass the id of the "
                        "merged one. Nothing changed.")
+    if verdict == "correct":
+        learning = successor(run, learning)
+        name = f"#{learning.get('display_id')}"
     if verdict != "separate" and learning["status"] not in serving.SERVED:
         return Outcome(f"{name} is {learning['status']} and no longer served. Nothing changed.")
     try:
         who = presence.caller(run, user, "revise_learning", tool_use_id)
     except presence.Refused as exc:
         return Outcome(f"{exc} Nothing changed.")
-    if who.scheduled and who.first:
-        return Outcome("The schedule wrote the latest prompt, so nobody is here to stand "
-                       "behind the change. Nothing changed.")
+    if who.unattended or presence.agent_wrote(run, user, who.prompt):
+        return Outcome("Nothing shows that a person said this about the learning. "
+                       "Nothing changed.")
     own = learning["scope"] == "user"
     if own and learning.get("user_id") != user:
         return Outcome(f"{name} is another person's preference. Nothing changed.")
@@ -656,7 +688,7 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
             choice = content.get("applies_to")
             if action == "accept" and choice == "project":
                 if verdict == "correct":
-                    item.statement = " ".join(str(content.get("statement") or statement).split())
+                    item.statement = _statement(str(content.get("statement") or statement))
                     item.valid_from = _date(content.get("valid_from")) or valid_from
             elif action == "accept" and choice == "none":
                 item.status = "dismissed"

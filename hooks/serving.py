@@ -246,7 +246,7 @@ _SUPPORT = f"""
 CALL (l) {{
   OPTIONAL MATCH (l)-[:EVIDENCED_BY]->(e:SessionEvent)
   OPTIONAL MATCH (s:Session {{session_id: e.session_id}})
-  WITH DISTINCT l, e, coalesce(s.user_id, e.user_id) AS person
+  WITH DISTINCT l, e, toLower(coalesce(e.user_id, s.user_id)) AS person
   WITH e, person, e IS NOT NULL AND {INDEPENDENT} AS own
   RETURN count(DISTINCT CASE WHEN own THEN e.session_id END) AS sessions,
          count(DISTINCT CASE WHEN own THEN person END) AS people,

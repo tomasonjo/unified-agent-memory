@@ -43,7 +43,8 @@ learnings changed.
 Only a completed run marks its events as processed. A failed model call
 or unreadable output is recorded as a failed run without edges, and the
 window waits for the next trigger: the job makes one extraction call per
-window. An input over budget or a truncated response splits the window.
+window. After three tries it stops calling and stores the window without
+learnings, so that a person's feedback in it still applies. An input over budget or a truncated response splits the window.
 
 Run by hand, ``--session ID`` processes one session in the foreground.
 Worker output goes to ``~/.unified-agent-memory/logs/learn.log``. The log
@@ -69,10 +70,11 @@ import episodes  # noqa: E402
 import extract_memory as em  # noqa: E402
 import feedback  # noqa: E402
 import learnings  # noqa: E402
+import presence  # noqa: E402
 import profiles  # noqa: E402
 import questions  # noqa: E402
 import serving  # noqa: E402
-from common import worker_log  # noqa: E402
+from common import prompt_origin, worker_log  # noqa: E402
 
 log = worker_log("learn")
 
@@ -107,13 +109,14 @@ UNWIND pending[0..cut + 1] AS e
 RETURN e {.event_id, .event_name, .timestamp, .prompt, .prompt_id,
           .prompt_origin, .last_assistant_message, .message_id, .index,
           .delta, .tool_name, .tool_input, .tool_error, .tool_use_id,
-          .is_interrupt} AS e
+          .is_interrupt, .user_id, .attended} AS e
 """
 
 SESSION_CONTEXT = """
 MATCH (s:Session {session_id: $session_id})
 OPTIONAL MATCH (s)-[:HAS_SUMMARY]->(sum:SessionSummary)
 RETURN s.project_id AS project, s.user_id AS owner,
+       coalesce(s.scheduled, false) AS scheduled,
        sum {.version, .headline, .request, .progress, .outcome} AS summary,
        coalesce(s.learning_message_count, 0) AS messages,
        coalesce(s.learning_failure_count, 0) AS failures
@@ -137,6 +140,18 @@ MATCH (s:Session {session_id: $session_id})
 SET s.learning_message_count = $messages,
     s.learning_failure_count = $failures
 """
+
+# The failed tries of a window. A model that cannot be reached is no fault
+# of the window, so such a try counts once the model has answered since.
+TRIES = """
+MATCH (r:ExtractionRun {session_id: $session_id, window_key: $key, status: 'failed'})
+WHERE r.job = 'learning' AND (r.error STARTS WITH 'invalid output' OR EXISTS {
+    MATCH (later:ExtractionRun {job: 'learning', status: 'completed'})
+    WHERE later.llm_model IS NOT NULL AND later.created_at > r.created_at
+})
+RETURN count(r) AS tries
+"""
+MAX_TRIES = 3
 
 
 # --- the model and the embeddings -----------------------------------------------
@@ -171,6 +186,7 @@ class Context:
     standing: str | None
     messages: int
     failures: int
+    scheduled: bool = False
 
 
 @dataclass
@@ -231,8 +247,32 @@ class Worker(em.Worker):
         return Context(
             project=row["project"], owner=row["owner"] or "unknown",
             summary=row["summary"], standing=standing,
-            messages=row["messages"], failures=row["failures"],
+            messages=row["messages"], failures=row["failures"], scheduled=row["scheduled"],
         )
+
+    def writers(self, window: list[dict], context: Context) -> int | None:
+        """Who wrote the window's prompts. A session can be resumed by another
+        person, whose words are theirs: ``context.owner`` becomes the writer,
+        and the position is returned where the next writer starts. A prompt
+        that a schedule, a script, or an agent's tool call submitted is marked
+        as that, whatever tag it came with. A later prompt in a scheduled
+        session is a person's reply, although the harness calls the session
+        unattended."""
+        run, writer = episodes.reader(self.db), None
+        for index, e in enumerate(window):
+            if (e["event_name"] != "UserPromptSubmit" or not e.get("prompt")
+                    or (e.get("prompt_origin") or prompt_origin(e["prompt"])) != "user"):
+                continue
+            user = e.get("user_id") or context.owner
+            if writer and user != writer:
+                return index
+            writer = context.owner = user
+            first = context.scheduled and not context.messages and not any(
+                p["event_name"] == "UserPromptSubmit" for p in window[:index])
+            script = e.get("attended") is False and not context.scheduled
+            if first or script or presence.agent_wrote(run, user, {**e, "at": e["timestamp"]}):
+                e["prompt_origin"] = "scheduled-task"
+        return None
 
     def stored(self, window: list[dict], context: Context) -> Stored:
         run = episodes.reader(self.db)
@@ -243,12 +283,16 @@ class Worker(em.Worker):
         recorded = run(learnings.RECORDED_FEEDBACK, session_id=self.session_id,
                        event_ids=[e["event_id"] for e in window])
         received = learnings.with_survivors(run, feedback.with_people(run, received))
+        received = [{**row, "now": feedback.successor(run, row)} for row in received]
         return Stored(received, own, recorded)
 
     def process(self, window: list[dict], key: str, _reason=None) -> em.Outcome:
         """One extraction call and the gate. The episode worker's loop passes
         the reason an answer was invalid; here the window waits instead."""
         context = self.context()
+        other = self.writers(window, context)
+        if other:
+            return em.Outcome("split", "another person writes from here", other)
         prepared = learnings.prepare_window(
             window, context.owner, context.messages, context.failures)
         if not prepared.items:
@@ -286,28 +330,31 @@ class Worker(em.Worker):
         ]
         input_chars = len(instructions) + len(prompt)
         started = time.monotonic()
+        tried = em._rows(self.db, TRIES, session_id=self.session_id, key=key)[0]["tries"]
         try:
-            answer = _complete(messages, OUTPUT_TOKENS)
-        except Exception as exc:
-            self.record(key, window, "failed", f"model call failed: {exc}", input_chars)
-            return em.Outcome("failed", f"model call failed: {exc}")
-        try:
-            output = em.parse_response(answer)
+            # Given up: the feedback that waits for this writer still applies.
+            output = {"learnings": []} if tried >= MAX_TRIES else em.parse_response(
+                _complete(messages, OUTPUT_TOKENS))
             raw = output.get("learnings")
             if not isinstance(raw, list):
                 raise em.Invalid("learnings must be a list")
         except em.Truncated as exc:
             self.record(key, window, "truncated", str(exc), input_chars)
             return em.Outcome("split", str(exc))
-        except em.Invalid as exc:
-            self.record(key, window, "failed", f"invalid output: {exc}", input_chars)
-            return em.Outcome("failed", str(exc))
+        except Exception as exc:
+            what = "invalid output" if isinstance(exc, em.Invalid) else "model call failed"
+            self.record(key, window, "failed", f"{what}: {exc}", input_chars)
+            return em.Outcome("failed", f"{what}: {exc}")
         refs = prepared.refs()
         received = stored.by_display(stored.received)
         checked = feedback.check(
             output.get("feedback"), refs, received, stored.by_display(stored.own),
             {row["id"] for row in stored.recorded}, context.owner, self.session_id,
             context.project)
+        # Every run of a cron's `claude -p` would confirm what its prompt repeats.
+        headless = {e["event_id"] for e in window if e.get("attended") is False}
+        checked.items = [i for i in checked.items
+                         if i.verdict != "confirm" or i.from_event not in headless]
         said: dict[str, set[str]] = {}
         for event, learning in [(row["event"], row["id"]) for row in stored.recorded] + [
                 (item.from_event, item.learning) for item in checked.items if item.from_event]:
@@ -321,10 +368,12 @@ class Worker(em.Worker):
         gated.dropped += [{**d, "by": "feedback"} for d in checked.dropped]
         gated.applied = learnings.applied_links(output.get("applied"), refs, received)
         gated.answers = questions.check_answers(
-            output.get("answers"), waiting, refs, episodes.reader(self.db), self.session_id)
+            output.get("answers"), waiting, refs, episodes.reader(self.db), self.session_id,
+            context.owner)
         try:
             written = self.commit(window, key, context, prepared, gated,
-                                  model=self.model, input_chars=input_chars)
+                                  model=None if tried >= MAX_TRIES else self.model,
+                                  input_chars=input_chars)
         except em.Stale as exc:
             return em.Outcome("stale", str(exc))
         return em.Outcome(
