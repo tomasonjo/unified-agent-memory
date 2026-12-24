@@ -251,10 +251,13 @@ def unlinked(text: str) -> str:
     return _LINK.sub("[link left out]", text)
 
 
-def safe(value, limit: int) -> str:
-    """Text from a run or a record as it may stand in a mail."""
-    text = questions.redact(unlinked(_MARKS.sub("", questions.plain(value))))
-    return shorten(text, limit)
+def safe(value, limit: int, markdown: bool = True) -> str:
+    """Text from a run or a record as it may stand in a mail. A path is not
+    ``markdown``: the underscores of ``_drafts_/brief.md`` belong to its name."""
+    text = questions.plain(value)
+    if markdown:
+        text = _MARKS.sub("", text)
+    return shorten(questions.redact(unlinked(text)), limit)
 
 
 ABBREVIATED = re.compile(
@@ -393,7 +396,7 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
 
     def store(tx):
         tx.run(STORE_REPORT, session_id=state["session_id"], id=notice_id(state["session_id"]),
-               outcome=outcome, summary=said, result=safe(result, RESULT_CHARS) or None,
+               outcome=outcome, summary=said, result=safe(result, RESULT_CHARS, markdown=False) or None,
                applied=names).consume()
         return questions.ask(tx, session_id=state["session_id"], event_id=call["event_id"],
                              project=state["project"], user=user, task_key=task_key(state),

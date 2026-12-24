@@ -159,6 +159,14 @@ def test_a_result_with_a_sentence_after_it_is_the_path_alone(graph, mail, tmp_pa
 
 
 @pytest.mark.graph
+def test_a_path_keeps_its_underscores(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    run.report(result=run.write("_drafts_/brief_.md"))
+    run.end()
+    assert "Result: _drafts_/brief_.md (project" in mail.bodies()[0]
+
+
+@pytest.mark.graph
 def test_a_result_the_run_did_not_touch_is_named_as_such(graph, mail, tmp_path):
     run = Brief(graph, tmp_path)
     run.report(result=run.write())
