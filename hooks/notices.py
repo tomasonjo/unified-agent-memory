@@ -510,6 +510,8 @@ def check_result(named: str | None, went: Course, host: str | None) -> tuple[str
         return named, ""
     path = Path(named).expanduser()
     path = path if path.is_absolute() else Path(went.cwd or ".") / path
+    if went.cwd and str(path).startswith(went.cwd.rstrip("/") + "/"):
+        named = os.path.relpath(path, went.cwd)  # as the person sees it in the project
     if host != socket.gethostname():
         return named, ""
     try:
@@ -519,11 +521,7 @@ def check_result(named: str | None, went: Course, host: str | None) -> tuple[str
     started = episodes._native(went.started)
     if started and changed < started - timedelta(seconds=5):
         return named, f"The run did not change {named}, its result"
-    try:
-        return os.path.relpath(path, went.cwd) if went.cwd and str(path).startswith(
-            went.cwd.rstrip("/") + "/") else str(path), ""
-    except ValueError:
-        return named, ""
+    return named, ""
 
 
 # --- runs that did not start -----------------------------------------------------------------
@@ -788,7 +786,8 @@ def _opening(reply: str) -> str:
     for block in re.split(r"\n\s*\n", reply):
         lines = [re.sub(r"^\s*(?:[-*]|\d+\.)\s+", "", line) for line in block.splitlines()
                  if not re.match(r"\s*(#|\||```|---)", line)]
-        lines = [line for line in lines if line and "report_run" not in line]
+        lines = [line for line in lines if line and "report_run" not in line
+                 and not re.search(r"\.\w{1,5}[`\"')*]*\.?\s*$", line)]  # where the file is
         said += [line.strip() for line in lines if len(line) > 20]
         if len(" ".join(said)) >= SUMMARY_CHARS // 2:
             break

@@ -346,6 +346,7 @@ def test_a_question_has_a_title_for_later_mails(graph, mail, tmp_path):
 
 def test_a_reply_stands_in_for_a_report():
     reply = ("## Done\n\nI couldn't call report_run, which is not available here.\n\n"
+             "I wrote the brief to `/work/briefs/a.md`.\n"
              "- **First:** Davis Renewables ends August 25.\n- Then Ndlovu Supply, August 27.\n\n"
              "| a | b |\n|---|---|")
     assert notices._opening(reply) == (
