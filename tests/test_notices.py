@@ -326,7 +326,7 @@ def test_the_next_mail_stands_for_one_that_never_left(graph, mail, tmp_path):
     second.end()
     body, = mail.bodies()
     assert f"Question for you\nq1. {SIGNER}" in body and "Still open" not in body
-    assert "could not be mailed: briefs/2026-08-24.md" in body
+    assert "was not mailed. Its result is briefs/2026-08-24.md." in body
     assert graph.rows("MATCH (n:Notice) RETURN n.status AS s ORDER BY s") == [
         {"s": "sent"}, {"s": "superseded"}]
     notify.deliver(graph.session, [notices.notice_id(first.id)])
@@ -335,7 +335,7 @@ def test_the_next_mail_stands_for_one_that_never_left(graph, mail, tmp_path):
     third.report(result=third.write("c.md"))
     third.end()
     assert "Still open from earlier\nq1" in mail.bodies()[1]
-    assert "could not be mailed" not in mail.bodies()[1]
+    assert "was not mailed" not in mail.bodies()[1]
 
 
 @pytest.mark.graph
@@ -361,6 +361,22 @@ def test_a_reply_stands_in_for_a_report():
              "| a | b |\n|---|---|")
     assert notices._opening(reply) == (
         "**First:** Davis Renewables ends August 25. Then Ndlovu Supply, August 27.")
+
+
+def test_an_abbreviation_ends_no_sentence():
+    text = "Renewals of Heronsgate Inns Corp. " + "and of the companies that it pays for " * 4
+    assert notices.shorten(text, 60).endswith("…")
+    assert notices.shorten("It is Heronsgate Inns. " + text, 40) == "It is Heronsgate Inns."
+
+
+@pytest.mark.graph
+def test_a_long_sentence_that_asks_at_its_end_is_kept_whole(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    asks = ("For Greywell Care, " + "Heronsgate Inns Corp., " * 14
+            + "should outreach go to the customer or to the payer?")
+    said = run.report(asks, result=run.write())
+    run.end()
+    assert f"{len(asks)} characters" in said and "customer or to the payer?" in mail.bodies()[0]
 
 
 @pytest.mark.graph

@@ -869,12 +869,22 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
             [p for p in person(run, q["project_id"], to or "")]):
         return f"{name} waits for {q['for_user']} already. Nothing changed."
     if not shown_before(run, [q["id"]], found["event_id"]):
+        if q["status"] in ("answered", "not_needed"):
+            return (f"{name} has an answer already: {q['answer']} Nothing changed. When the "
+                    "person's words say the same, that is settled: do not ask them again. When "
+                    f"they change it, tell them the question (“{q['text']}”) and that answer, and "
+                    "call this again with replaces true and the words of their reply.")
         return (f"This session had not shown {name} when the person wrote that. Put it to them "
                 f"now: “{q['text']}” Say what you take their answer to be, and call this again "
                 "with the words of their reply. Nothing changed.")
     quote, said_text = clean(quote, QUOTE_CHARS), clean(text or "", ANSWER_CHARS)
     text = said_text or quote
     owner = q["for_user"] == user
+    asked = _ASK.search(quote) if outcome == "answered" else None
+    asked = asked and [p for p in person(run, q["project_id"], asked[1]) if p != user] and asked[1]
+    undecided = outcome == "answered" and not asked and _UNDECIDED.match(_ID.sub("", quote).lstrip(" :,.-"))
+    if undecided and owner and q["status"] == "open":
+        outcome = "later"  # what they do say then holds until they decide
     if outcome == "later":
         if not owner or q["status"] != "open":
             return f"{name} is not open for {user}. Nothing changed."
@@ -887,7 +897,9 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
         write(put_off)
         return (f"{name} stays open, and no mail names it again. "
                 + (f"Until it is answered, runs go by: {said_text} " if said_text else "")
-                + "The person can answer it in any session.")
+                + "The person can answer it in any session."
+                + (f" It counts as put off, because “{quote}” leaves it undecided. When they did "
+                   "decide it, call this again with the words that do." if undecided else ""))
     if outcome == "ask_someone_else":
         if not owner:
             return f"{name} is for {q['for_user']}, who can pass it on. Nothing changed."
@@ -910,16 +922,13 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
         write(hand)
         return (f"{name} now waits for {people[0]}, who sees it at the start of their next "
                 f"session in {q['project_id']}. No email goes to them. Say so to the person.")
-    if outcome == "answered" and _UNDECIDED.match(_ID.sub("", quote).lstrip(" :,.-")):
-        return (f"“{quote}” leaves {name} undecided, so it stays open. When the person said more "
-                "than that, quote the part that decides it. When they put it off, call this again "
-                "with outcome later, and with what runs do until then in answer if they said "
-                "that.")
-    asked = _ASK.search(quote) if outcome == "answered" else None
-    if asked and [p for p in person(run, q["project_id"], asked.group(1)) if p != user]:
-        return (f"“{quote}” names {asked.group(1)}, who works on {q['project_id']}. To pass "
+    if undecided:
+        return (f"“{quote}” decides nothing about {name}. Nothing changed. When the person said "
+                "more than that, quote the part that decides it.")
+    if asked:
+        return (f"“{quote}” names {asked}, who works on {q['project_id']}. To pass "
                 f"{name} on, call this again with outcome ask_someone_else and to "
-                f"\"{asked.group(1)}\". Otherwise quote the words that decide it.")
+                f"\"{asked}\". Otherwise quote the words that decide it.")
     before = q if q["status"] in ("answered", "not_needed") else None
     if before and owner and not replaces and _folded(before["answer"]) != _folded(text):
         return (f"{name} has an answer already: {before['answer']} Nothing changed. When the "

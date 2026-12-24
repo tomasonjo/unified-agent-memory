@@ -290,6 +290,29 @@ def test_an_undecided_reply_leaves_the_question_open(graph, said):
     Run(graph).report(SIGNER)
     assert "undecided" in answer(graph, person(graph, said), "q1", said)
     assert status(graph) == "open"
+    assert graph.value("MATCH (q:Question) RETURN q.put_off_at IS NOT NULL")
+
+
+@pytest.mark.graph
+def test_someone_who_will_ask_a_colleague_has_not_put_it_off(graph, monkeypatch):
+    monkeypatch.setenv("UAM_USER_ID", ETHAN)
+    capture("hers", "UserPromptSubmit", prompt="hello")
+    graph.session.run("MATCH (s:Session {session_id: 'hers'}) SET s.user_id = $m", m=MARIA)
+    Run(graph).report(SIGNER, user=ETHAN)
+    said = answer(graph, person(graph, "q1: I'll ask Maria"), "q1", "I'll ask Maria", user=ETHAN)
+    assert "ask_someone_else" in said
+    assert not graph.value("MATCH (q:Question) RETURN q.put_off_at IS NOT NULL")
+
+
+@pytest.mark.graph
+def test_an_answer_said_again_in_a_session_that_did_not_show_it(graph):
+    """Seen in a trial: the agent asked the person to confirm what was stored."""
+    Run(graph).report(SIGNER)
+    answer(graph, person(graph, "q1: the clinic"), "q1", "q1: the clinic", text="The clinic signs.")
+    later = uuid.uuid4().hex
+    capture(later, "UserPromptSubmit", prompt="On q1: the clinic, as I said.")
+    said = answer(graph, later, "q1", "the clinic, as I said", text="The clinic.")
+    assert "has an answer already: The clinic signs." in said and "do not ask them again" in said
 
 
 @pytest.mark.graph

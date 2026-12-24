@@ -262,12 +262,17 @@ def safe(value, limit: int) -> str:
     return shorten(text, limit)
 
 
+ABBREVIATED = re.compile(
+    r"\b(?:Corp|Inc|Ltd|Co|Bros|Pty|Pvt|Mr|Mrs|Ms|Dr|St|No|vs|approx|e\.g|i\.e)\.$", re.IGNORECASE)
+
+
 def shorten(text: str, limit: int) -> str:
     """At most ``limit`` characters, cut after a sentence where one ends in
     the second half."""
     if len(text) <= limit:
         return text
-    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", text[:limit])]
+    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", text[:limit])
+            if not ABBREVIATED.search(text[:m.end()])]
     if ends and ends[-1] >= limit // 2:
         return text[:ends[-1]]
     return text[:limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
@@ -361,8 +366,12 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
         entry = entry if isinstance(entry, dict) else {"text": str(entry)}
         full = safe(entry.get("text"), 4000)
         text = shorten(full, questions.TEXT_CHARS)
-        if text.endswith("…") and "?" in text:  # half a question cannot be answered
+        if text != full and "?" in text:  # half a question cannot be answered
             text = text[:text.rindex("?") + 1]
+        elif text != full and "?" in full and len(full) <= 2 * questions.TEXT_CHARS:
+            text = full  # one long sentence, and what it asks comes last
+            notes.append(f"Question {number} has {len(full)} characters. Call report_run again "
+                         f"with the same questions and this one in {questions.TEXT_CHARS}.")
         if not text:
             notes.append(f"Question {number} has no text and was left out.")
             continue
@@ -711,8 +720,9 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     if missed:
         lines.append(f"The run expected on {_date(missed)} did not start.")
     for n in unsent[-2:]:
-        what = n["result"] if n["outcome"] == "ok" and n["result"] else safe(n["brief"], 160)
-        lines.append(f"The report of {_date(n['created_at'])} could not be mailed: {what}")
+        said = (f"was not mailed. Its result is {n['result']}." if n["outcome"] == "ok" and n["result"]
+                else f"was not mailed. It said: {safe(n['brief'], 160)}")
+        lines.append(f"The report of {_date(n['created_at'])} {said}")
     parts.append("\n".join(lines))
     brief = " ".join(lines)
     if asked:
