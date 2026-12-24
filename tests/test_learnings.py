@@ -164,7 +164,7 @@ def test_a_turn_yields_learnings_linked_to_their_evidence(graph, learner):
     assert system == lg.EXTRACTION_INSTRUCTIONS
     assert user.startswith(f"Project: {PROJECT}\nSession owner: {SAM}")
     assert "Standing instructions the session started with:\nnone recorded" in user
-    assert "Session summary:\nnone yet" in user
+    assert "The agent's message before this window, as background:\nnone" in user
     assert f"[m1] {SAM}:\n{ASK}" in user
     assert f"[m2] agent (intermediate):\n{PROGRESS}" in user
     assert f"[t1] failed tool call to {READ_CYPHER}:" in user
@@ -242,7 +242,8 @@ def test_each_job_keeps_its_own_position(graph, learner, model):
     el.extract(["s-sam"])
     # The episode run did not hide the window from the learning job.
     assert len(episodes_model.calls) == 1 and len(scripted.calls) == 1
-    assert "Session summary:\nheadline: August renewals checked" in scripted.calls[0][1]["content"]
+    # The summary the episode job wrote stays out of the learning prompt.
+    assert "August renewals checked" not in scripted.calls[0][1]["content"]
     assert graph.rows(
         "MATCH (r:ExtractionRun {status: 'completed'}) "
         "RETURN r.job AS job, COUNT { (r)-[:PROCESSED_EVENT]->() } AS events ORDER BY job"
@@ -803,8 +804,9 @@ def test_a_window_over_the_budget_is_split_and_ids_continue(graph, learner, monk
     # The budget left for the window does not depend on how long the
     # instructions are, so the window splits at the same place.
     monkeypatch.setattr(el, "INPUT_CHARS",
-                        3_477 + len(lg.EXTRACTION_INSTRUCTIONS) + len(STORED_SECTIONS))
+                        3_640 + len(lg.EXTRACTION_INSTRUCTIONS) + len(STORED_SECTIONS))
     monkeypatch.setattr(el, "MESSAGE_FLOOR", 1_200)
+    monkeypatch.setattr(el, "BEFORE_CHARS", 100)
     capture("s-sam", "SessionStart", source="startup")
     for number in range(3):
         turn("s-sam", f"Question {number}: " + "x" * 1_500, [], f"Answer {number}: " + "y" * 1_500)
@@ -836,7 +838,7 @@ def test_a_truncated_answer_splits_the_window(graph, learner):
           {"status": "truncated", "runs": 1}]
 
 
-def test_the_sweep_runs_a_session_with_its_own_summary_and_owner(graph, learner, monkeypatch):
+def test_the_sweep_runs_a_session_with_its_own_owner(graph, learner, monkeypatch):
     simple_turn("s-sam", ASK, FINAL, start=True)
     graph.session.run(
         "MATCH (s:Session {session_id: 's-sam'}) "
@@ -853,7 +855,6 @@ def test_the_sweep_runs_a_session_with_its_own_summary_and_owner(graph, learner,
     el.extract(swept)
     user = scripted.calls[0][1]["content"]
     assert f"Session owner: {SAM}" in user
-    assert "Session summary:\nheadline: August renewals checked" in user
 
 
 def test_every_learning_of_a_run_can_be_found_from_the_run(graph, learner):
@@ -884,3 +885,54 @@ def test_every_learning_of_a_run_can_be_found_from_the_run(graph, learner):
         "   OR NOT l.origin IN ['user_stated', 'agent_reported'] "
         "RETURN count(l)"
     ) == 0
+
+
+RUN_PROMPT = ('<scheduled-task name="renewal-brief" file="/x/SKILL.md">\nThis is an automated run of '
+              "a scheduled task.\n\nPrepare the brief.\n</scheduled-task>")
+
+
+def scheduled_run(session_id: str, fixed: bool) -> None:
+    capture(session_id, "SessionStart", source="startup")
+    prompt_id = uuid.uuid4().hex
+    capture(session_id, "UserPromptSubmit", prompt=RUN_PROMPT, prompt_id=prompt_id)
+    capture(session_id, "PostToolUseFailure", tool_name=READ_CYPHER, tool_input=FAILED_QUERY,
+            tool_use_id="toolu_a", prompt_id=prompt_id, error="Cannot parse 'PO-4471/B'")
+    if fixed:
+        capture(session_id, "PostToolUse", tool_name=READ_CYPHER, tool_input=QUOTED_QUERY,
+                tool_use_id="toolu_b", tool_response="3 notes", prompt_id=prompt_id)
+    capture(session_id, "Stop", last_assistant_message="The brief is written.",
+            stop_hook_active=False, prompt_id=prompt_id)
+
+
+def test_a_run_nobody_took_part_in_makes_no_call_without_a_fixed_failure(graph, learner):
+    scheduled_run("s-run", fixed=False)
+    scripted = learner({"learnings": []})
+    el.extract(["s-run"])
+    assert scripted.calls == []
+    assert graph.rows("MATCH (r:ExtractionRun {job: 'learning'}) RETURN r.status AS s") == [
+        {"s": "completed"}]
+
+
+def test_a_run_nobody_took_part_in_keeps_only_the_pitfall_with_its_fix(graph, learner):
+    scheduled_run("s-run", fixed=True)
+    learner({"learnings": [
+        learning("pitfall", "project", PO_PITFALL, ["t1"], tool=READ_CYPHER),
+        learning("fact", "project", "Ethan has 178 customers in the sales graph.", ["m2"]),
+    ]}, verdict())
+    el.extract(["s-run"])
+    assert [r["statement"] for r in graph.rows(
+        "MATCH (l:Learning) RETURN l.statement AS statement")] == [PO_PITFALL]
+    assert json.loads(graph.value("MATCH (r:ExtractionRun {job: 'learning'}) "
+                                  "RETURN r.dropped_json")) == [
+        {"position": 2, "by": "rule", "reason": "unattended"}]
+
+
+def test_the_prompt_holds_the_agents_message_before_the_window(graph, learner):
+    simple_turn("s-sam", ASK, "Do discounts above 10% need Rachel's approval?", start=True)
+    learner({"learnings": []})
+    el.extract(["s-sam"])
+    simple_turn("s-sam", "Yes, always.", "Noted.")
+    scripted = learner({"learnings": []})
+    el.extract(["s-sam"])
+    assert ("The agent's message before this window, as background:\n"
+            "Do discounts above 10% need Rachel's approval?") in scripted.calls[0][1]["content"]

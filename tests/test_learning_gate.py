@@ -141,7 +141,7 @@ def test_the_extraction_input_follows_the_prompt_layout():
                                lg.render_window(window), window.tools)
     assert text.startswith("Project: renewal-analysis\nSession owner: sam@company.com\n\n"
                            "Standing instructions the session started with:\nnone recorded")
-    assert "Session summary:\nnone yet" in text
+    assert "The agent's message before this window, as background:\nnone" in text
     assert f"The completed work window, in order:\n[m1] {SAM}:" in text
     assert text.endswith(f"Tools called in the window:\n{READ_CYPHER}\nBash")
     for kind in ("fact", "preference", "procedure", "pitfall"):
@@ -368,3 +368,29 @@ def test_learnings_of_different_scopes_are_linked_never_replaced():
     preference, _ = checked(proposed(kind="preference", scope="user", evidence=["m1"]))
     decision = lg.decide(preference, verdict("conflicts", "l1"), [stored()], SAM)
     assert decision.action == "conflict"
+
+
+def scheduled_window(fixed: bool) -> lg.Window:
+    call = {"tool_name": READ_CYPHER, "tool_input": '{"query": "RETURN type(r) t"}'}
+    events = [event(1, "UserPromptSubmit", prompt_origin="scheduled-task",
+                    prompt='<scheduled-task name="renewal-brief">Run it.</scheduled-task>'),
+              event(2, "PostToolUseFailure", tool_error="Invalid input 't': expected 'AS'", **call)]
+    if fixed:
+        events.append(event(3, "PostToolUse", tool_name=READ_CYPHER,
+                            tool_input='{"query": "RETURN type(r) AS t"}'))
+    return lg.prepare_window(events + [
+        event(4, "Stop", last_assistant_message="Dates follow the 75-day rule (#l3, #l8).")], SAM)
+
+
+def test_a_window_knows_whether_a_person_took_part_and_which_failures_were_fixed():
+    assert lg.attended(lg.prepare_window(sam_window(), SAM))
+    assert not lg.attended(scheduled_window(fixed=True))
+    assert lg.fixed_failures(scheduled_window(fixed=True)) == {"t1"}
+    assert lg.fixed_failures(scheduled_window(fixed=False)) == set()
+
+
+def test_a_learning_the_agent_names_by_id_counts_as_applied():
+    window = scheduled_window(fixed=False)
+    received = {"l3": {"id": "stored-3"}, "l5": {"id": "stored-5"}}
+    links = lg.applied_links(lg.named_links(window.refs(), received), window.refs(), received)
+    assert links == [{"learning": "stored-3", "event_id": window.items[-1].event_id}]
