@@ -12,8 +12,8 @@ date, use today's.
 1. Due soon. List their customers whose terms end by the close of next
    month. Flag failed payments in the last 90 days and open tickets that put
    the renewal at risk.
-2. Outreach to start. List their customers whose terms end next quarter.
-   Say whom to contact first and when.
+2. Outreach to start. List their customers whose terms end after that, up to
+   the close of next quarter. Say whom to contact first and when.
 3. Paying companies. Among the customers of the two lists together, find those whose
    bills another customer pays. Call `search_learnings` once for each paying
    company, by its name, and apply what comes back to that company's
