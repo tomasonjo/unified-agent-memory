@@ -135,7 +135,7 @@ UNWIND pending[0..cut + 1] AS e
 RETURN e {.event_id, .event_name, .timestamp, .prompt, .prompt_id,
           .prompt_origin, .last_assistant_message, .message_id, .index,
           .delta, .tool_name, .tool_input, .tool_error, .tool_use_id,
-          .is_interrupt, .user_id} AS e
+          .is_interrupt, .user_id, .attended} AS e
 """
 
 SESSION_CONTEXT = """
@@ -487,6 +487,10 @@ class Worker:
             output.get("feedback"), refs, received, stored.by_display(stored.own),
             {row["id"] for row in stored.recorded}, context.owner, self.session_id,
             context.project)
+        # Every run of a cron's `claude -p` would confirm what its prompt repeats.
+        headless = {e["event_id"] for e in window if e.get("attended") is False}
+        checked.items = [i for i in checked.items
+                         if i.verdict != "confirm" or i.from_event not in headless]
         said: dict[str, set[str]] = {}
         for event, learning in [(row["event"], row["id"]) for row in stored.recorded] + [
                 (item.from_event, item.learning) for item in checked.items if item.from_event]:

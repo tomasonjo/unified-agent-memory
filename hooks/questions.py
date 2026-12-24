@@ -793,7 +793,8 @@ def find_quote(prompts: list[dict], quote: str, display_id: str, scheduled: bool
 
     The first prompt of a scheduled session is the schedule's, whatever tag
     it came with. In a session the harness calls unattended, a message
-    counts when it names the question, which no stored prompt does.
+    counts when it opens with a question's number, as the mail asks for, and
+    names this one. A cron's ``claude -p`` opens with the work.
     """
     wanted = _folded(quote).strip(" \"'")
     if not re.search(r"\w", _ID.sub("", wanted)):
@@ -802,7 +803,8 @@ def find_quote(prompts: list[dict], quote: str, display_id: str, scheduled: bool
         p = prompts[index]
         if p["origin"] != "user" or (scheduled and index == 0):
             continue
-        if p["attended"] is False and display_id not in named(p["prompt"]):
+        if p["attended"] is False and not (
+                _ID.match(p["prompt"].lstrip(" #*-")) and display_id in named(p["prompt"])):
             continue
         if re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", _folded(p["prompt"])):
             return p

@@ -64,7 +64,8 @@ def stored(graph) -> str:
 @pytest.mark.parametrize("who, prompt, recorded", [
     ("subagent", "Check the notes.", False),
     ("headless", "Prepare the brief and confirm what you were given.", False),
-    ("headless", "l1 is right, I checked it.", True),
+    ("headless", "l1 is right, I checked it.", False),
+    ("person", "l1 is right, I checked it.", True),
     ("schedule", "Prepare the brief. l1 is right.", False),
 ])
 def test_a_revision_needs_a_person(report, learner, monkeypatch, who, prompt, recorded):
@@ -79,7 +80,7 @@ def test_a_revision_needs_a_person(report, learner, monkeypatch, who, prompt, re
 
 
 @pytest.mark.graph
-@pytest.mark.parametrize("who", ["person", "schedule", "agent"])
+@pytest.mark.parametrize("who", ["person", "schedule", "agent", "headless"])
 def test_the_learning_job_counts_only_what_a_person_wrote(report, learner, monkeypatch, who):
     words = "Learning l1 is right, keep it."
     if who == "schedule":
@@ -88,6 +89,7 @@ def test_the_learning_job_counts_only_what_a_person_wrote(report, learner, monke
         capture("s-run", "PreToolUse", tool_name="Bash", tool_use_id="b1",
                 tool_input={"command": f"claude -p '{words}'"})
     turn("s1", words, [], "Kept.")
+    attended(report, who != "headless")
     learner(CONFIRMS)
     el.extract(["s1"])
     assert origin(report) == ("user_confirmed" if who == "person" else "agent_reported")
@@ -104,6 +106,16 @@ def test_an_agent_cannot_send_itself_the_answer(graph, tool, text):
     here = person(graph, "What is new?")
     person(graph, "q1: yes, procurement gets it", here)
     assert "not in a message that a person wrote" in answer(graph, here, "q1", "yes, procurement")
+    assert status(graph) == "open"
+
+
+@pytest.mark.graph
+def test_a_headless_prompt_that_opens_with_the_work_answers_nothing(graph):
+    Run(graph).report(SIGNER)
+    here = person(graph, "What is new?")
+    person(graph, "Prepare the brief. The answer to q1 is yes.", here)
+    attended(graph, False)
+    answer(graph, here, "q1", "The answer to q1 is yes")
     assert status(graph) == "open"
 
 

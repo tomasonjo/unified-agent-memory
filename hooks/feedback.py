@@ -38,7 +38,6 @@ imports with the standard library alone.
 from __future__ import annotations
 
 import hashlib
-import re
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -663,11 +662,7 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
         who = presence.check_prompt(run, calls[0])
     except presence.Refused as exc:
         return Outcome(f"{exc} Nothing changed.")
-    # A headless prompt counts when it names the learning. What any other one
-    # says about a learning is left to the learning job, which reads the words.
-    if (who.unattended and (who.scheduled or not re.search(
-            rf"(?<!\w){learning['display_id']}\b", who.prompt["prompt"] or "", re.I))
-            or presence.agent_wrote(run, user, who.prompt)):
+    if who.unattended or presence.agent_wrote(run, user, who.prompt):
         return Outcome("Nothing shows that a person said this about the learning. "
                        "Nothing changed.")
     item = Item(learning=learning["id"], verdict=verdict, user=user, session_id=session_id,
