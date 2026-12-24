@@ -5,7 +5,7 @@ title: weekly renewal brief
 
 Prepare the renewal brief for the account executive and the date in the
 request, using the read-only `sales` tools. When the request names no
-date, use today's.
+date, use today's. Their customers are the ones they own in the sales data.
 
 ## Steps
 
@@ -25,10 +25,13 @@ date, use today's.
 
 ## What the brief looks like
 
-- It fits on a few phone screens: at most 700 words, with one line for each
-  customer. Give the details only for customers that need action this week.
-- Customers whose terms have already ended go into one line with their
-  number, except those that need action this week.
+- Name every customer of the two lists with the end date and the annual
+  value, however long the brief gets.
+- Keep the rest short, for a phone. Aim for 900 words in all. Customers with
+  the same end date share a line. Give the contact and other details only for
+  those whose outreach starts by the end of next month.
+- Customers whose terms have already ended go into one line: their number,
+  and the names of the three largest.
 - When a rule leaves customers out, the first lines say which rule, who
   stated it, and how many customers it leaves out.
 
