@@ -800,10 +800,10 @@ def test_events_after_the_latest_stop_wait_for_their_own_turn(graph, learner):
 
 
 def test_a_window_over_the_budget_is_split_and_ids_continue(graph, learner, monkeypatch):
-    # The budget left for the window is what it was before the prompt
-    # gained its chapter 5 rules and sections, so the window splits where
-    # it did.
-    monkeypatch.setattr(el, "INPUT_CHARS", 6_000 + 1_508 + len(STORED_SECTIONS))
+    # The budget left for the window does not depend on how long the
+    # instructions are, so the window splits at the same place.
+    monkeypatch.setattr(el, "INPUT_CHARS",
+                        3_477 + len(lg.EXTRACTION_INSTRUCTIONS) + len(STORED_SECTIONS))
     monkeypatch.setattr(el, "MESSAGE_FLOOR", 1_200)
     capture("s-sam", "SessionStart", source="startup")
     for number in range(3):
