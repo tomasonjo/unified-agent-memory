@@ -464,7 +464,7 @@ class Worker(em.Worker):
             stored = learnings.closest(run, proposal.statement, proposal.embedding,
                                        context.project, context.owner)
             about = targets[proposal.position]
-            stored = learnings.with_targets(run, stored, about)
+            stored = feedback.with_people(run, learnings.with_targets(run, stored, about))
             messages = [
                 {"role": "system", "content": learnings.JUDGE_INSTRUCTIONS},
                 {"role": "user", "content": learnings.judge_input(proposal, stored, about)},
@@ -484,6 +484,15 @@ class Worker(em.Worker):
                 dropped.append({"position": proposal.position, "by": "judge",
                                 "reason": "feedback_message"})
                 continue
+            settled = learnings.as_stated(proposal, verdict)
+            if settled is None:
+                dropped.append({"position": proposal.position, "by": "judge",
+                                "reason": "user_scope"})
+                continue
+            if settled.statement != proposal.statement:
+                again = _embed([settled.statement])
+                settled.embedding = again[0] if again else None
+            proposal = settled
             decision = learnings.decide(proposal, verdict, stored, context.owner)
             if decision.action == "drop":
                 dropped.append({"position": proposal.position, "by": "judge",

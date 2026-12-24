@@ -129,16 +129,20 @@ def session_start(db, payload: dict) -> tuple[str, str]:
     questions.settle(db, state["project"])
     rows = questions.open_for(run, user)
     reports = notices.to_show(run, user)
-    if not rows and not reports:
+    broken = notices.unfinished(run, user, session_id) + (
+        [] if reports else notices.missed_runs(run, user))
+    if not rows and not reports and not broken:
         return "", ""
 
     def record(tx):
         questions.record_shown(tx, event_id, questions.listed(rows, state["project"]), "session")
         if presence.attended() is not False:
             notices.record_shown(tx, event_id, reports)
+            tx.run(notices.BROKEN_SHOWN, rows=[
+                {"id": r["id"], "missed": r["missed"]} for r in broken]).consume()
 
     db.execute_write(record)
-    block = [notices.render_session(reports),
+    block = [notices.render_session(reports), notices.render_broken(broken),
              questions.render_session(rows, state["project"], user)]
     screen = [notices.for_screen(reports), questions.for_screen(rows, state["project"])]
     return "\n\n".join(filter(None, block)), "\n\n".join(filter(None, screen))

@@ -304,7 +304,7 @@ def stored(display_id="l1", **fields) -> dict:
 
 def verdict(relation="new", target=None, date=None, safety="pass", reason="Checked."):
     return lg.parse_verdict({"safety": safety, "reason": reason, "relation": relation,
-                             "target": target, "date": date})
+                             "target": target, "date": date, "stated": "yes"})
 
 
 def test_the_judge_reads_roles_and_validity_windows():
@@ -394,3 +394,60 @@ def test_a_learning_the_agent_names_by_id_counts_as_applied():
     received = {"l3": {"id": "stored-3"}, "l5": {"id": "stored-5"}}
     links = lg.applied_links(lg.named_links(window.refs(), received), window.refs(), received)
     assert links == [{"learning": "stored-3", "event_id": window.items[-1].event_id}]
+
+
+# --- whose words a learning rests on ----------------------------------------------
+
+
+def said(stated, statement=None, **fields):
+    return lg.parse_verdict({"safety": "pass", "relation": "new", "stated": stated,
+                             "statement": statement, **fields})
+
+
+def cites_a_person(scope="project"):
+    text = ("Outreach starts 60 days before the term ends, and each customer line shows that "
+            "start date.")
+    items = [lg.Item("m1", "e1", "user", SAM, START, "We start the outreach 60 days before."),
+             lg.Item("m2", "e2", "agent", "agent (final)", START, "Each line will show the date.")]
+    return lg.Proposal(1, "preference", scope, text, "Both messages say so.", None, None, items,
+                       "user_stated")
+
+
+def test_what_a_person_stated_stays_theirs():
+    proposal = cites_a_person()
+    assert lg.as_stated(proposal, said("yes")) is proposal
+
+
+def test_what_the_agent_added_is_taken_out():
+    found = lg.as_stated(cites_a_person(), said("part", "Outreach starts 60 days before the term ends."))
+    assert found.statement == "Outreach starts 60 days before the term ends."
+    assert found.origin == "user_stated"
+
+
+@pytest.mark.parametrize("stated,statement", [
+    ("no", None), ("", None), ("part", None), ("part", "Too short."),
+    ("part", "Outreach starts 75 days before the term ends."),
+    ("part", "Outreach starts 60 days before the term ends. " * 5),
+])
+def test_a_question_does_not_make_the_answer_a_persons_statement(stated, statement):
+    found = lg.as_stated(cites_a_person(), said(stated, statement))
+    assert found.origin == "agent_reported" and [i.role for i in found.evidence] == ["asked", "agent"]
+    assert lg.as_stated(cites_a_person("user"), said(stated, statement)) is None
+
+
+def test_an_agents_report_needs_no_such_answer():
+    proposal, _ = checked(proposed())
+    assert lg.as_stated(proposal, said(None)) is proposal
+
+
+@pytest.mark.parametrize("people,origin,action", [
+    ([SAM], "user_stated", "supersede"), ([SAM], "user_confirmed", "supersede"),
+    (["maria@company.com"], "user_stated", "conflict"),
+    ([SAM, "maria@company.com"], "user_stated", "conflict"), ([], "user_stated", "conflict"),
+])
+def test_a_person_replaces_their_own_statement_only(people, origin, action):
+    old = stored(origin=origin, status="trusted", people=people)
+    assert lg.decide(cites_a_person(), verdict("conflicts", "l1"), [old], SAM).action == action
+    old["observed_at"] = START + timedelta(days=7)
+    assert lg.decide(cites_a_person(), verdict("conflicts", "l1"), [old], SAM).action == (
+        "superseded" if action == "supersede" else "conflict")

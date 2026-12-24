@@ -671,6 +671,49 @@ def test_a_run_that_went_silent_is_reported_by_the_next_session(graph, mail, tmp
 
 
 @pytest.mark.graph
+def test_a_session_hears_of_a_run_that_broke_off(graph, mail, tmp_path, monkeypatch):
+    """Its earlier runs are in the context; without this the agent says that
+    the task never ran by itself."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ATTENDED", "1")
+    run = Brief(graph, tmp_path)
+    assert "did not get to their end" not in hook(
+        graph, "SessionStart", uuid.uuid4().hex, source="startup")[0]  # it may still be working
+    back(graph, run.id, hours=1)
+    block, _ = hook(graph, "SessionStart", uuid.uuid4().hex, source="startup")
+    assert "started by its schedule on" in block and "has recorded nothing since" in block
+    assert "did not get to their end" not in hook(
+        graph, "SessionStart", uuid.uuid4().hex, source="startup")[0]
+
+
+@pytest.mark.graph
+def test_a_session_does_not_hear_of_a_run_that_a_later_one_made_up_for(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    back(graph, run.id, hours=30)
+    later = Brief(graph, tmp_path)
+    later.report(result=later.write())
+    later.end()
+    assert "did not get to their end" not in hook(
+        graph, "SessionStart", uuid.uuid4().hex, source="startup")[0]
+
+
+@pytest.mark.graph
+def test_a_session_hears_once_of_a_run_that_did_not_start(graph, mail, tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ATTENDED", "1")
+    _weeks(graph, tmp_path, 31, 24, 17, 10)
+    block, _ = hook(graph, "SessionStart", uuid.uuid4().hex, source="startup")
+    assert "was expected on" in block and "did not start" in block
+    assert "did not start" not in hook(graph, "SessionStart", uuid.uuid4().hex, source="startup")[0]
+
+
+def test_a_cut_change_in_a_mail_says_so():
+    short = "1. Add in step 4: “Say how many days are left. [l5]”"
+    assert notices._whole_or_marked(short, 420) == short
+    cut = notices._whole_or_marked("1. Add after line 1: “" + "Leave them out of every section. " * 20
+                                   + "[l17]”", 420)
+    assert cut.endswith("… (longer: a session shows all of it)") and len(cut) < 480
+
+
+@pytest.mark.graph
 def test_a_closed_session_is_reported(graph, mail, tmp_path):
     run = Brief(graph, tmp_path)
     run.end(event="SessionEnd", reason="other")

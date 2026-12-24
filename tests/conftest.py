@@ -217,4 +217,4 @@ def learning(kind: str, scope: str, statement: str, evidence: list[str],
 def verdict(relation: str = "new", target=None, date=None, safety: str = "pass",
             reason: str = "Checked against the stored learnings.") -> dict:
     return {"safety": safety, "reason": reason, "relation": relation,
-            "target": target, "date": date}
+            "target": target, "date": date, "stated": "yes"}

@@ -66,6 +66,7 @@ from common import create_all, number_setting
 SUMMARY_CHARS = 280
 RESULT_CHARS = 160
 CHANGE_ROWS = 4
+CHANGE_CHARS = 420  # a longer change ends with "…" and is whole in a session
 OPEN_ROWS = 4
 TITLE_CHARS = 60
 SHORT_CHARS = 75  # an open question that an earlier mail wrote out
@@ -73,6 +74,7 @@ BODY_CHARS = 2400
 SUBJECT_CHARS = 120
 
 QUESTION_DAYS = 14
+SILENT_MINUTES = 15  # after which a session is told that a run went silent
 STALLED_HOURS = 3  # without any event, a run that has not ended is over
 SWEEP_DAYS = 7
 QUIET_HOURS = 20
@@ -264,6 +266,13 @@ def safe(value, limit: int, markdown: bool = True) -> str:
     if markdown:
         text = _MARKS.sub("", text)
     return shorten(learnings.redact(unlinked(text)), limit)
+
+
+def _whole_or_marked(change: str, limit: int) -> str:
+    """A proposed change for the mail. A reader who decides about a text has
+    to see when a part of it is missing."""
+    text, short = safe(change, len(change)), safe(change, limit)
+    return text if short == text else short.rstrip("…”\" ") + " … (longer: a session shows all of it)"
 
 
 ABBREVIATED = re.compile(
@@ -558,7 +567,8 @@ WHERE s.scheduled AND s.notice_host = $host
   AND s.created_at >= $since
 WITH t, s ORDER BY s.created_at
 RETURN t.key AS key, t.title AS title, t.project_id AS project,
-       collect(s.created_at) AS starts
+       collect(s.created_at) AS starts, last(collect(s.session_id)) AS last_run,
+       last(collect(coalesce(s.missed_shown, false))) AS missed_shown
 """
 
 
@@ -764,7 +774,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     if draft:
         changes = tasks.change_lines(draft["changes"])
         lines = [f"Proposed change to the task's instructions, {draft['id']}:"]
-        lines += [safe(c, 220) for c in changes[:CHANGE_ROWS]]
+        lines += [_whole_or_marked(c, CHANGE_CHARS) for c in changes[:CHANGE_ROWS]]
         if len(changes) > CHANGE_ROWS:
             lines.append(f"and {len(changes) - CHANGE_ROWS} more")
         lines.append(f"To decide, open a session in {project} and ask to see {draft['id']}.")
@@ -1160,6 +1170,71 @@ SET n.shown_at = datetime(), n.status = 'shown'
 """
 
 SHOW_ROWS = 3
+
+# The last run of each task, when it did not get to its end. A session that a
+# person opens has to know of it: the earlier runs are in its context, and
+# without this line an agent concludes that the task never ran by itself.
+UNFINISHED = """
+MATCH (s:Session {user_id: $user, notice_host: $host})
+WHERE s.scheduled AND s.created_at >= $since AND s.session_id <> $current
+  AND s.trouble_shown_at IS NULL
+OPTIONAL MATCH (s)-[:RUN_OF]->(t:Task)
+WITH s, t, coalesce(t.key, s.scheduled_task) AS task
+WHERE task IS NOT NULL AND NOT EXISTS {
+    MATCH (later:Session {user_id: $user}) WHERE later.scheduled AND later.created_at > s.created_at
+      AND (later.scheduled_task = s.scheduled_task OR EXISTS { (later)-[:RUN_OF]->(t) }) }
+MATCH (s)-[:LATEST_EVENT]->(last:SessionEvent)
+WHERE last.event_name <> 'Stop' AND last.timestamp < $quiet
+RETURN s.session_id AS session_id, s.created_at AS created_at, s.project_id AS project,
+       s.scheduled_task AS scheduled_task, t.title AS title
+ORDER BY s.created_at DESC LIMIT 3
+"""
+
+BROKEN_SHOWN = """
+UNWIND $rows AS row MATCH (s:Session {session_id: row.id})
+FOREACH (_ IN CASE WHEN row.missed THEN [1] ELSE [] END | SET s.missed_shown = true)
+FOREACH (_ IN CASE WHEN row.missed THEN [] ELSE [1] END | SET s.trouble_shown_at = datetime())
+"""
+
+
+def unfinished(run, user: str, current: str) -> list[dict]:
+    """The runs of this machine that broke off, with what is known of them."""
+    now, found = _now(), []
+    for row in run(UNFINISHED, user=user, host=socket.gethostname(), current=current,
+                   since=now - timedelta(days=SWEEP_DAYS),
+                   quiet=now - timedelta(minutes=SILENT_MINUTES)):
+        went = course(run(EVENTS, session_id=row["session_id"]))
+        how = {"running": f"has recorded nothing since {_clock(went.last)}",
+               "stopped": "was closed before it had finished",
+               "failed": "stopped with an error: " + safe(went.cause or "unknown", 160),
+               "waiting": f"waits for permission to use {went.cause}"}.get(went.state)
+        if how and not went.person:
+            name = row["title"] or row["scheduled_task"]
+            found.append({"id": row["session_id"], "missed": False, "text":
+                          f"“{name}” in {row['project']}, started by its schedule on "
+                          f"{_date(row['created_at'])} at {_clock(row['created_at'])}, {how}."})
+    return found
+
+
+def render_broken(rows: list[dict]) -> str:
+    if not rows:
+        return ""
+    return "\n".join(
+        ["Scheduled runs that did not get to their end:"] + [f"- {r['text']}" for r in rows]
+        + ["Tell the user when what they write has to do with it. The run may have left a part "
+           "of its work behind."])
+
+
+def missed_runs(run, user: str) -> list[dict]:
+    """The starts that a regular run missed, as ``sweep`` finds them."""
+    now, found = _now(), []
+    for row in run(STARTS, user=user, host=socket.gethostname(), since=now - timedelta(days=100)):
+        due = expected_start(row["starts"], now)
+        if due and not row["missed_shown"] and now - due < timedelta(days=SWEEP_DAYS):
+            found.append({"id": row["last_run"], "missed": True, "text":
+                          f"“{row['title']}” in {row['project']} was expected on {_date(due)} at "
+                          f"about {_clock(due)}, going by its earlier runs, and did not start."})
+    return found
 
 
 def to_show(run, user: str) -> list[dict]:

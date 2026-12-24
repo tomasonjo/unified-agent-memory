@@ -433,9 +433,13 @@ MISREADING = "French and Spanish customers do answer renewal emails in August."
 
 
 def conflict(graph, learner, *, older_origin: str, evidence: list[str],
-             date=None, days_ago: int = 7, scope: str = "project") -> list[dict]:
+             date=None, days_ago: int = 7, scope: str = "project", people=()) -> list[dict]:
     """Store the August fact, then extract a learning that contradicts it."""
     store_learning(graph, "l1", AUGUST_FACT, origin=older_origin, days_ago=days_ago)
+    graph.session.run(
+        "MATCH (l:Learning {display_id: 'l1'}) UNWIND $people AS person "
+        "CREATE (l)-[:EVIDENCED_BY {role: 'user', ref: 'm1'}]->"
+        "(:SessionEvent {event_id: 'said-' + person, user_id: person})", people=list(people)).consume()
     graph.session.run("MERGE (c:DisplayIdCounter {prefix: 'l'}) SET c.value = 1").consume()
     sam_turn()
     kind = "fact" if scope == "project" else "preference"
@@ -479,6 +483,15 @@ def test_a_conflict_with_a_persons_learning_keeps_both_in_service(
         "       r.date AS date, COUNT { ()-[:SUPERSEDES]->() } AS superseded"
     ) == [{"newer": "l2", "older": "l1", "reason": "Both cannot hold for August.",
            "date": None, "superseded": 0}]
+
+
+@pytest.mark.parametrize("people, older", [
+    ([SAM], "archived"), ([SAM, "alex@company.com"], "candidate"),
+])
+def test_a_person_who_changes_their_mind_replaces_their_own_statement(
+        graph, learner, people, older):
+    rows = conflict(graph, learner, older_origin="user_stated", evidence=["m1"], people=people)
+    assert [(r["id"], r["status"]) for r in rows] == [("l1", older), ("l2", "candidate")]
 
 
 def test_without_a_date_the_validity_windows_stay_empty(graph, learner):
