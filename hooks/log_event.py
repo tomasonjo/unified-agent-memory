@@ -308,13 +308,19 @@ def build_event_props(data: dict) -> dict:
     for field, value in props.items():
         if isinstance(value, str):
             limit = MAX_ERROR_CHARS if field in ERROR_FIELDS else MAX_FIELD_CHARS
-            props[field] = _truncate(value, limit)
+            cut = _truncate(value, limit)
+            # What a person asks for often stands below what they pasted.
+            if field == "prompt" and len(value) > limit:
+                marker = cut[limit:]
+                cut = value[:limit // 2] + marker + "\n" + value[len(value) - limit // 2:]
+            props[field] = cut
     if response is not None:
         props["tool_response_chars"] = len(_text(response))
     return props
 
 
 def main() -> int:
+    event_name = ""
     try:
         # A headless helper call spawned by hooks/llm.py is plumbing, not
         # a session; capturing it would spam the graph with one pseudo
@@ -332,6 +338,10 @@ def main() -> int:
         )
     except Exception as exc:  # hook must never crash the session
         print(f"[log_event] error: {exc}", file=sys.stderr)
+        if event_name == "UserPromptSubmit":
+            # Nothing reads this message again, so the person has to know.
+            print(json.dumps({"systemMessage": "The memory layer could not store this message. "
+                              "Say again later what it should remember."}))
     return 0
 
 

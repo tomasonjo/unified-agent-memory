@@ -213,7 +213,8 @@ they are the bulk of a session and regenerable, so the record keeps only
 that the tool ran, what it was asked, and how many characters came back
 (`tool_response_chars`).
 Inputs are stored: prompts, tool inputs, and the agent's responses (each
-bounded at 8,000 characters), a failed call's reason (1,000), and which
+bounded at 8,000 characters; a longer
+prompt keeps its start and its end), a failed call's reason (1,000), and which
 prompt the injection hook injected, recorded on the `SessionStart` event
 itself (`prompt_name` and `prompt_source`). The agent's responses arrive
 two ways: each `Stop` carries the turn's final response, and

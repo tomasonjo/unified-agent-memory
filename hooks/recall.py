@@ -186,7 +186,7 @@ def prompt_learnings(db, payload: dict) -> str | None:
     state = episodes.session_state(run, session_id)
     if not state or not state["project"]:
         return None
-    rows, vias = serving.prompt_learnings(run, vector, state["project"], state["user"],
+    rows, vias = serving.prompt_learnings(run, vector, state["project"], user_id(),
                                           session_id)
     if not rows:
         return None

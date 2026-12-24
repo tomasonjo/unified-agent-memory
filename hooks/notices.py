@@ -245,7 +245,12 @@ def describe(exc: Exception) -> str:
 # --- text for a mail -----------------------------------------------------------------
 
 _MARKDOWN_LINK = re.compile(r"!?\[([^\]]*)\]\([^)\s]*\)")
-_LINK = re.compile(r"(?<![\w.])(?:[a-z][a-z0-9+.-]{1,20}://|www\.)\S+", re.I)
+# Mail programs also make a link of a bare address, so one with a path, a
+# port, or a subdomain goes too. "Booking.com" and "brief.md" stay.
+_LINK = re.compile(
+    r"(?<![\w.])(?:[a-z][a-z0-9+.-]{1,20}:/+|(?:mailto|tel|javascript|data):|www\.)\S+"
+    r"|(?<![\w./@-])(?:(?:[a-z0-9-]{2,}\.)+[a-z]{2,}(?:[:?]\S|/)|(?:\d{1,3}\.){3}\d{1,3}[:/])\S*"
+    r"|(?<![\w./@-])(?:[a-z0-9-]{2,}\.){2,}[a-z]{2,}(?![\w-])", re.I)
 _MARKS = re.compile(r"[*`]+|(?<!\w)_{1,2}(?=\S)|(?<=\S)_{1,2}(?!\w)")
 
 

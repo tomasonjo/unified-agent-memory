@@ -73,6 +73,7 @@ import episodes  # noqa: E402
 import extract_memory as em  # noqa: E402
 import feedback  # noqa: E402
 import learnings  # noqa: E402
+import presence  # noqa: E402
 import profiles  # noqa: E402
 import questions  # noqa: E402
 import serving  # noqa: E402
@@ -83,6 +84,7 @@ from common import (  # noqa: E402
     load_env,
     neo4j_config,
     project_id,
+    prompt_origin,
     read_payload,
     user_id,
 )
@@ -133,13 +135,14 @@ UNWIND pending[0..cut + 1] AS e
 RETURN e {.event_id, .event_name, .timestamp, .prompt, .prompt_id,
           .prompt_origin, .last_assistant_message, .message_id, .index,
           .delta, .tool_name, .tool_input, .tool_error, .tool_use_id,
-          .is_interrupt} AS e
+          .is_interrupt, .user_id, .attended} AS e
 """
 
 SESSION_CONTEXT = """
 MATCH (s:Session {session_id: $session_id})
 OPTIONAL MATCH (s)-[:HAS_SUMMARY]->(sum:SessionSummary)
 RETURN s.project_id AS project, s.user_id AS owner,
+       coalesce(s.scheduled, false) AS scheduled,
        sum {.version, .headline, .request, .progress, .outcome} AS summary,
        coalesce(s.learning_message_count, 0) AS messages,
        coalesce(s.learning_failure_count, 0) AS failures
@@ -170,6 +173,12 @@ MATCH (s:Session {session_id: $session_id})
 SET s.learning_message_count = $messages,
     s.learning_failure_count = $failures
 REMOVE s._uam_lock
+"""
+
+UNREADABLE = """
+MATCH (r:ExtractionRun {session_id: $session_id, window_key: $key, status: 'failed'})
+WHERE r.job = 'learning' AND r.error STARTS WITH 'invalid output'
+RETURN count(r) AS runs
 """
 
 SWEEP_CANDIDATES = """
@@ -224,6 +233,7 @@ class Context:
     standing: str | None
     messages: int
     failures: int
+    scheduled: bool = False
 
 
 @dataclass
@@ -328,8 +338,29 @@ class Worker:
         return Context(
             project=row["project"], owner=row["owner"] or "unknown",
             summary=row["summary"], standing=standing,
-            messages=row["messages"], failures=row["failures"],
+            messages=row["messages"], failures=row["failures"], scheduled=row["scheduled"],
         )
+
+    def writers(self, window: list[dict], context: Context) -> int | None:
+        """Who wrote the window's prompts. A session can be resumed by another
+        person, whose words are theirs: ``context.owner`` becomes the writer,
+        and the position is returned where the next writer starts. A prompt
+        that a schedule or an agent's tool call submitted is marked as that,
+        whatever tag it came with."""
+        run, writer = episodes.reader(self.db), None
+        for index, e in enumerate(window):
+            if (e["event_name"] != "UserPromptSubmit" or not e.get("prompt")
+                    or (e.get("prompt_origin") or prompt_origin(e["prompt"])) != "user"):
+                continue
+            user = e.get("user_id") or context.owner
+            if writer and user != writer:
+                return index
+            writer = context.owner = user
+            first = context.scheduled and not context.messages and not any(
+                p["event_name"] == "UserPromptSubmit" for p in window[:index])
+            if first or presence.agent_wrote(run, user, {**e, "at": e["timestamp"]}):
+                e["prompt_origin"] = "scheduled-task"
+        return None
 
     # the loop ----------------------------------------------------------------
 
@@ -386,10 +417,14 @@ class Worker:
         recorded = run(learnings.RECORDED_FEEDBACK, session_id=self.session_id,
                        event_ids=[e["event_id"] for e in window])
         received = learnings.with_survivors(run, feedback.with_people(run, received))
+        received = [{**row, "now": feedback.successor(run, row)} for row in received]
         return Stored(received, own, recorded)
 
     def process(self, window: list[dict], key: str) -> em.Outcome:
         context = self.context()
+        other = self.writers(window, context)
+        if other:
+            return em.Outcome("split", "another person writes from here", other)
         prepared = learnings.prepare_window(
             window, context.owner, context.messages, context.failures)
         if not prepared.items:
@@ -442,13 +477,21 @@ class Worker:
             return em.Outcome("split", str(exc))
         except em.Invalid as exc:
             self.record(key, window, "failed", f"invalid output: {exc}", input_chars)
-            return em.Outcome("invalid", str(exc))
+            if em._rows(self.db, UNREADABLE, session_id=self.session_id,
+                        key=key)[0]["runs"] < em.MAX_FAILURES:
+                return em.Outcome("invalid", str(exc))
+            # Given up: the feedback that waits for this writer still applies.
+            output, raw = {}, []
         refs = prepared.refs()
         received = stored.by_display(stored.received)
         checked = feedback.check(
             output.get("feedback"), refs, received, stored.by_display(stored.own),
             {row["id"] for row in stored.recorded}, context.owner, self.session_id,
             context.project)
+        # Every run of a cron's `claude -p` would confirm what its prompt repeats.
+        headless = {e["event_id"] for e in window if e.get("attended") is False}
+        checked.items = [i for i in checked.items
+                         if i.verdict != "confirm" or i.from_event not in headless]
         said: dict[str, set[str]] = {}
         for event, learning in [(row["event"], row["id"]) for row in stored.recorded] + [
                 (item.from_event, item.learning) for item in checked.items if item.from_event]:
@@ -462,7 +505,8 @@ class Worker:
         gated.dropped += [{**d, "by": "feedback"} for d in checked.dropped]
         gated.applied = learnings.applied_links(output.get("applied"), refs, received)
         gated.answers = questions.check_answers(
-            output.get("answers"), waiting, refs, episodes.reader(self.db), self.session_id)
+            output.get("answers"), waiting, refs, episodes.reader(self.db), self.session_id,
+            context.owner)
         try:
             written = self.commit(window, key, context, prepared, gated,
                                   model=self.model, input_chars=input_chars)
