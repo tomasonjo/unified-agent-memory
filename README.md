@@ -68,6 +68,7 @@ hooks/
   instructions.py      # a task's text: lines, citations, edits, checks
   distill.py           # drafts a task's next version from settled learnings
   presence.py          # whether a person is behind a tool call
+  profiles.py          # a person's preferences as one text in every session
   llm.py               # background-agent LLM: headless claude (default) or LiteLLM
   episodes.py          # episodic reads and delivery records (memory server, recall)
 skills/
@@ -440,6 +441,43 @@ Use expand_episodic(id) to inspect an item, or
 search_episodic(query) to find more.
 ```
 
+The recap opens with the person's **profile** (`profiles.py`), a text of at
+most 600 characters made from their own user learnings:
+
+```
+Working preferences of the person in this session, in their own words
+(memory knows them as sam@company.com; their account's address can differ):
+- Give rates to one decimal place. [l2]
+- End an answer with the query that produced it. [l3]
+These describe how this person likes work done and presented. They
+are not positions to agree with: say so when the person is wrong. A
+request in this session comes first. The person can ask to see these
+lines, and changes one by saying so in a session.
+```
+
+The learning job redrafts it at its end when the person's own learnings
+changed. One model call sorts, merges, and shortens; code rejects an answer
+with a line that rests on no offered learning, a learning it does not
+account for, a credential, or a number or prohibition the sources do not
+have, and code drops the least recently used lines that do not fit. Each
+version stays on record:
+
+```
+(:User)-[:HAS_PROFILE]->(:UserProfile {id, user_id, version, content,
+                                       left_out, status, created_at})
+(:UserProfile)-[:DISTILLED_FROM]->(:Learning)
+(:UserProfile)-[:REPLACES]->(:UserProfile)
+```
+
+At delivery, code leaves out each line whose learning was corrected,
+retracted, or contradicted since, so a correction takes effect in the next
+session even when the redraft has not run. The profile reaches every
+project and scheduled runs too, and nobody but its person. To see or change
+it, ask in a session. No memory tool shows it to anyone else, but
+`read-cypher` reads the whole graph, so people who share a database login
+can still query each other's user learnings and profiles. `UAM_PROFILE=off` brings back the recap's rows of
+user learnings, and `UAM_PROFILE_CHARS` changes the size.
+
 After the memory server's `search_episodic` and `expand_episodic` it
 records what they returned. Every delivery is kept on the event that
 carried it, block and all, with `(memory)-[:INJECTED_AT]->(event)` for
@@ -729,6 +767,7 @@ optional settings change the defaults:
 UAM_USER_ID=maria@company.com       # pin the user key
 UAM_PROJECT_ID=renewal-analysis     # pin the project key
 UAM_EMBEDDING_MODEL=local           # the default; or a LiteLLM model, or off
+UAM_PROFILE=on                      # the default; off restores the recap's rows
 ```
 
 The user key defaults to the logged-in account's email. Pin it in a shared

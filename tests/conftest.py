@@ -57,6 +57,9 @@ def graph(monkeypatch, tmp_path):
     monkeypatch.setenv("UAM_USER_ID", MARIA)
     monkeypatch.setenv("UAM_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("UAM_EMBEDDING_MODEL", "off")
+    # The learning job ends with a profile, one more model call that most
+    # tests do not script. test_profiles.py turns it on.
+    monkeypatch.setenv("UAM_PROFILE", "off")
     with common.graph_driver(connection_timeout=5.0) as driver:
         with driver.session(database=TEST_DATABASE) as session:
             session.run("MATCH (n) DETACH DELETE n").consume()

@@ -36,6 +36,10 @@ with the new one. It then:
    and provenance links, and an ``ExtractionRun`` with ``job: 'learning'``
    linked to every event of the window.
 
+After a session's windows, the job brings the profile of the session's
+owner up to date (``profiles.refresh_for_session``) when their own
+learnings changed.
+
 Only a completed run marks its events as processed. A failed model call
 or unreadable output is recorded as a failed run without edges, and the
 window waits for the next trigger: the job makes one extraction call per
@@ -69,6 +73,7 @@ import episodes  # noqa: E402
 import extract_memory as em  # noqa: E402
 import feedback  # noqa: E402
 import learnings  # noqa: E402
+import profiles  # noqa: E402
 import serving  # noqa: E402
 from common import (  # noqa: E402
     append_event,
@@ -640,6 +645,7 @@ def extract(session_ids: list[str]) -> None:
                     Worker(db, session_id).run()
                 except Exception as exc:
                     log(f"session={session_id} worker error: {exc!r}")
+                profiles.refresh_for_session(db, session_id)
 
 
 def sweep_sessions(payload: dict) -> list[str]:
