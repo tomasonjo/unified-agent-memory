@@ -38,8 +38,11 @@ imports with the standard library alone.
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass, field
 from datetime import date
+
+import presence
 
 VERDICTS = ("confirm", "correct", "retract", "exception", "separate")
 # serving.SERVED: a learning in any of these can be confirmed or changed.
@@ -189,6 +192,14 @@ def _clean(value) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _statement(text: str | None) -> str | None:
+    """A corrected statement on one line, without anything that looks like
+    a credential: no judge reads a correction before it is stored."""
+    from questions import redact
+
+    return " ".join(redact(text or "").split()) or None
+
+
 def _date(value) -> str | None:
     text = _clean(value)
     if not text:
@@ -242,13 +253,16 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
             continue
         if verdict != "separate":
             learning = learning.get("survivor") or learning
+        if learning.get("scope") == "user" and learning.get("user_id") != owner:
+            dropped.append({"position": position, "reason": "another_persons"})
+            continue
         if message is None or message.role != "user":
             dropped.append({"position": position, "reason": "not_the_users_words"})
             continue
         if learning["id"] in recorded:
             dropped.append({"position": position, "reason": "already_recorded"})
             continue
-        statement = " ".join(_clean(entry.get("statement")).split()) or None
+        statement = _statement(_clean(entry.get("statement")))
         if verdict == "correct" and (not statement or len(statement.split()) < MIN_WORDS):
             dropped.append({"position": position, "reason": "no_statement"})
             continue
@@ -494,14 +508,10 @@ WHERE e.event_name = 'PreToolUse' AND e.tool_name ENDS WITH 'revise_learning'
   AND e.timestamp >= datetime() - duration({minutes: 15})
   AND (($tool_use_id IS NOT NULL AND e.tool_use_id = $tool_use_id)
        OR ($tool_use_id IS NULL AND e.tool_input CONTAINS $needle))
-RETURN e.session_id AS session_id, e.event_id AS event_id, e.timestamp AS at
-ORDER BY e.timestamp DESC LIMIT 1
-"""
-
-LATEST_PROMPT = """
-MATCH (:Session {session_id: $session_id})-[:HAS_EVENT]->(e:SessionEvent)
-WHERE e.event_name = 'UserPromptSubmit'
-RETURN e.event_id AS event_id, coalesce(e.prompt_origin, 'user') AS origin
+OPTIONAL MATCH (s:Session {session_id: e.session_id})
+RETURN e.session_id AS session_id, e.event_id AS event_id, e.timestamp AS at,
+       e.agent_id AS agent_id, e.prompt_id AS prompt_id,
+       coalesce(s.scheduled, false) AS scheduled
 ORDER BY e.timestamp DESC LIMIT 1
 """
 
@@ -609,7 +619,7 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
     verdict = (verdict or "").strip().lower()
     if verdict not in VERDICTS:
         return Outcome(f"verdict must be one of {', '.join(VERDICTS)}.")
-    statement = " ".join((statement or "").split()) or None
+    statement = _statement(statement)
     if verdict == "correct" and (not statement or len(statement.split()) < MIN_WORDS):
         return Outcome("A correction needs the corrected statement in one sentence.")
     if valid_from:
@@ -649,13 +659,20 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
     if not own and not run(RECEIVED_IN, ids=ids, session_id=session_id)[0]["received"]:
         return Outcome(f"{name} was not delivered to this session. Only a learning the "
                        "session received can be revised here. Nothing changed.")
-    prompts = run(LATEST_PROMPT, session_id=session_id)
-    if not prompts or prompts[0]["origin"] != "user":
-        return Outcome("The latest prompt did not come from a person, so nobody is "
-                       "here to stand behind the change. Nothing changed.")
+    try:
+        who = presence.check_prompt(run, calls[0])
+    except presence.Refused as exc:
+        return Outcome(f"{exc} Nothing changed.")
+    # A headless prompt counts when it names the learning. What any other one
+    # says about a learning is left to the learning job, which reads the words.
+    if (who.unattended and (who.scheduled or not re.search(
+            rf"(?<!\w){learning['display_id']}\b", who.prompt["prompt"] or "", re.I))
+            or presence.agent_wrote(run, user, who.prompt)):
+        return Outcome("Nothing shows that a person said this about the learning. "
+                       "Nothing changed.")
     item = Item(learning=learning["id"], verdict=verdict, user=user, session_id=session_id,
                 project=learning.get("project_id"), source="tool", status="accepted",
-                from_event=prompts[0]["event_id"],
+                from_event=who.prompt["event_id"],
                 statement=statement if verdict == "correct" else None,
                 valid_from=valid_from if verdict == "correct" else None,
                 reason=(reason or "").lower() or None, applies_to="project")
@@ -691,7 +708,7 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
             choice = content.get("applies_to")
             if action == "accept" and choice == "project":
                 if verdict == "correct":
-                    item.statement = " ".join(str(content.get("statement") or statement).split())
+                    item.statement = _statement(str(content.get("statement") or statement))
                     item.valid_from = _date(content.get("valid_from")) or valid_from
             elif action == "accept" and choice == "none":
                 item.status = "dismissed"

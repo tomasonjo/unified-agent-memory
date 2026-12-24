@@ -672,7 +672,9 @@ RETURN t.key AS key, t.name AS name, t.name_embedding AS embedding,
 def add_request(pattern: dict, request: str | None, embed) -> None:
     """Keep the session's request on the pattern, the five most recent, and
     embed the pattern's name together with them for the task leg."""
-    request = " ".join(str(request or "").split())[:500]
+    from questions import redact
+
+    request = redact(" ".join(str(request or "").split()))[:500]
     if not request:
         return
     requests = [r for r in pattern.get("requests") or [] if r != request] + [request]
@@ -736,6 +738,9 @@ def credential(text: str) -> str | None:
     Matches the shapes keys and tokens take. A password written in plain
     words matches no pattern; that case is the safety check's.
     """
+    # detect-secrets knows no Anthropic key, and OpenAI's only in part.
+    if re.search(r"\bsk-[\w-]{20,}", text or ""):
+        return "API key"
     from detect_secrets.core.plugins.util import get_mapping_from_secret_type_to_class
     from detect_secrets.core.scan import scan_line
     from detect_secrets.settings import transient_settings

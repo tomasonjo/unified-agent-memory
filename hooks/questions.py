@@ -101,7 +101,9 @@ def ensure_schema(session) -> None:
 
 _SPOKEN = re.compile(
     r"\b(pass(?:word|wd|code|phrase)|api[ _-]?key|secret|(?:access|auth|bearer)[ _-]?token|pin)"
-    r"(\s*(?:is|was|:|=)\s*)(?!(?:not|missing|expired|wrong|needed|required|unknown|set)\b)\S+",
+    r"(?:(\s*(?:is|was|:|=)\s*)(?!(?:not|missing|expired|wrong|needed|required|unknown|set)\b)\S+"
+    # "The CRM password for Ethan is Spring2027!": letters and digits in one word.
+    r"|(?:[^\w\n]+\w+){0,5}?[^\w\n]+(?=[^\s\d]*\d)(?=[^\sa-z]*[a-z])[^\s,;]{6,})",
     re.I)
 REMOVED = "[left out: it looked like a password or key]"
 
@@ -721,7 +723,8 @@ OUTCOMES = ("answered", "ask_someone_else", "not_needed", "later")
 TYPED = """
 MATCH (:Session {session_id: $session_id})-[:HAS_EVENT]->(e:SessionEvent)
 WHERE e.event_name = 'UserPromptSubmit'
-RETURN e.event_id AS event_id, e.prompt AS prompt, coalesce(e.prompt_origin, 'user') AS origin,
+RETURN e.event_id AS event_id, e.prompt AS prompt,
+       CASE WHEN e.user_id <> $user THEN 'other' ELSE coalesce(e.prompt_origin, 'user') END AS origin,
        e.attended AS attended, e.timestamp AS at
 ORDER BY e.timestamp
 """
@@ -861,8 +864,9 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
         return f"{exc} {name} stays as it is."
     if q["status"] in ("settled", "withdrawn", "held"):
         return f"{name} is {q['status']} and needs no answer. Nothing changed."
-    found = find_quote(run(TYPED, session_id=who.session_id), quote, name, who.scheduled)
-    if found is None:
+    found = find_quote(run(TYPED, session_id=who.session_id, user=user), quote, name,
+                       who.scheduled)
+    if found is None or presence.agent_wrote(run, user, found):
         return (f"The quote is not in a message that a person wrote in this session, so {name} "
                 "stays as it is. Copy the words of theirs that answer it, or ask them.")
     if (outcome == "ask_someone_else" and q["for_user"] != user and q["for_user"] in
@@ -1015,7 +1019,8 @@ def window_part(rows: list[dict], refs: dict, project: str) -> str:
     return "\n".join(lines)
 
 
-def check_answers(raw, rows: list[dict], refs: dict, run, session_id: str) -> list[dict]:
+def check_answers(raw, rows: list[dict], refs: dict, run, session_id: str,
+                  owner: str) -> list[dict]:
     """The learning job's ``answers`` through the checks in code: an open
     question the session was shown, a message its owner typed, and a quote
     that stands in that message."""
@@ -1025,7 +1030,7 @@ def check_answers(raw, rows: list[dict], refs: dict, run, session_id: str) -> li
     state = run("MATCH (s:Session {session_id: $id}) RETURN coalesce(s.scheduled, false) AS s",
                 id=session_id)
     scheduled = bool(state and state[0]["s"])
-    typed = run(TYPED, session_id=session_id)
+    typed = run(TYPED, session_id=session_id, user=owner)
     found = []
     for entry in raw:
         if not isinstance(entry, dict):

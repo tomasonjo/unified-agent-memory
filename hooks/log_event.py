@@ -308,7 +308,12 @@ def build_event_props(data: dict) -> dict:
     for field, value in props.items():
         if isinstance(value, str):
             limit = MAX_ERROR_CHARS if field in ERROR_FIELDS else MAX_FIELD_CHARS
-            props[field] = _truncate(value, limit)
+            cut = _truncate(value, limit)
+            # What a person asks for often stands below what they pasted.
+            if field == "prompt" and len(value) > limit:
+                marker = cut[limit:]
+                cut = value[:limit // 2] + marker + "\n" + value[len(value) - limit // 2:]
+            props[field] = cut
     if response is not None:
         props["tool_response_chars"] = len(_text(response))
     return props

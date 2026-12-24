@@ -103,6 +103,14 @@ WITH s, count(l) AS learnings,
 RETURN learnings, arrived, s.maintenance_at AS last
 """
 
+# A pass that cannot succeed would otherwise run at every session start.
+FAILED_TODAY = """
+MATCH (r:ExtractionRun {job: $job, scope: $scope, scope_id: $scope_id, status: 'failed'})
+WHERE r.created_at >= datetime() - duration({days: 1})
+RETURN count(r) AS runs
+"""
+MAX_FAILED = 3
+
 LOCK_AND_CHECK = """
 MATCH __NODE__
 SET s._uam_lock = true
@@ -239,6 +247,9 @@ class Pass:
     def due(self) -> bool:
         rows = em._rows(self.db, self._query(DUE), scope_id=self.scope.id)
         if not rows or not rows[0]["learnings"]:
+            return False
+        if em._rows(self.db, FAILED_TODAY, job=mt.JOB, scope=self.scope.kind,
+                    scope_id=self.scope.id)[0]["runs"] >= MAX_FAILED:
             return False
         last = episodes._native(rows[0]["last"])
         if last is None or rows[0]["arrived"] >= mt.setting(
