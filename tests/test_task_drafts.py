@@ -58,7 +58,7 @@ def drafted(graph, *edits, left_out=(), replaces=None, **props) -> str:
     held = graph.rows(tasks.CURRENT, key=KEY)[0]
     edits = edits or (text_of.Edit("add", 3, "Start with the company that pays.", ["l12"],
                                    "Ethan said who pays decides."),)
-    result = text_of.compose(held["instructions"], list(edits))
+    result = text_of.apply(held["instructions"], list(edits))
     return graph.session.execute_write(
         tasks.store_draft, KEY, held["version"],
         {"instructions": result.text, "changes": result.changes, "left_out": list(left_out),
@@ -576,14 +576,26 @@ def test_a_draft_that_removes_a_line_can_be_reworded(brief):
     """The removed line cites a learning that failed; that is why it goes."""
     brief.session.run("MATCH (l:Learning {display_id: 'l1'}) SET l.status = 'retracted'").consume()
     name = drafted(brief, text_of.Edit("remove", 2, "", ["l1"], "It was retracted."),
-                   text_of.Edit("add", 3, "Start with the payer.", ["l12"], "a", "The payer is first."))
+                   text_of.Edit("add", 3, "Start with the payer.", ["l12"], "a"))
     seen(brief)
     said = decide(brief, name, "change", calls("s1", says("s1", "Keep it, but say 'all'.")),
                   item=1, text="Due soon. List all customers.")
-    assert "to “… List all customers.”" in said and "it checks: “The payer is first. [l12]”" in said
+    assert "to “… List all customers.”" in said
     said = decide(brief, "draft-2", "change", calls("s1", says("s1", "Call it 'who pays'.")),
                   item=2, text="Start with who pays.")
-    assert "Start with who pays. [l12]" in said and "it checks" not in said
+    assert "Start with who pays. [l12]" in said
+
+
+@graph_test
+def test_one_sentence_of_a_draft_can_be_reworded(brief):
+    name = drafted(brief, text_of.Edit("replace", 3, "Say whom to write to first.", ["l12"], "w",
+                                       "Say whom to contact first."))
+    seen(brief)
+    said = decide(brief, name, "change", calls("s1", says("s1", "Say 'call'.")),
+                  item=1, text="Say whom to call first.")
+    assert "Change in step 2 from “Say whom to contact first.” to “Say whom to call first. [l12]”" in said
+    assert "Outreach. Say whom to call first. [l12]" in brief.value(
+        "MATCH (d:TaskDraft {status: 'open'}) RETURN d.instructions")
 
 
 @graph_test

@@ -152,7 +152,7 @@ STEP = ("1. List the customers.\n"
 
 
 def part(op, line, was, text="", sources=("l10",)):
-    return Edit(op, line, text, list(sources), "x", "", was)
+    return Edit(op, line, text, list(sources), "x", was)
 
 
 def test_a_sentence_of_a_step_is_replaced_and_the_rest_stays():
@@ -198,48 +198,6 @@ def test_a_removed_sentence_leaves_the_citation_of_the_one_before():
 def test_only_whole_sentences_that_are_there_are_replaced(code, was):
     said = rejected(code, text_of.apply, STEP, [part("replace", 2, was, "x")])
     assert code == "no_such_words" or "“Outreach starts 75 days before the term ends.”" in said
-
-
-CHECKED = TEXT + ("\n## Before you finish\n\n" + text_of.CHECKS_INTRO
-                  + "\n\n- Every term ends next month. [l3]\n- Each quote has an id. [l4]\n")
-
-
-def test_a_check_joins_the_others_and_leaves_with_its_line():
-    more = text_of.compose(CHECKED, [Edit("add", 4, "Start with the payer.", ["l12"], "",
-                                          "- The payer comes first.")])
-    assert more.text.endswith("has an id. [l4]\n- The payer comes first. [l12]\n")
-    assert more.changes[0]["check"] == "The payer comes first. [l12]" and len(more.changes) == 1
-    swapped = text_of.compose(CHECKED, [Edit("replace", 3, "Due soon. List them all.", ["l9"], "",
-                                             "All are listed.")])
-    assert "Every term ends" not in swapped.text
-    assert swapped.text.endswith("- Each quote has an id. [l4]\n- All are listed. [l9]\n")
-    assert swapped.changes[0]["unchecked"] == ["Every term ends next month. [l3]"]
-    # A check that also rests on another line's learning stays.
-    assert "Each quote" in text_of.compose(CHECKED, [Edit("remove", 3)]).text
-
-
-def test_the_last_check_takes_its_heading_along():
-    one = text_of.compose(TEXT, [Edit("add", 3, "All of them.", ["l3"], "", "All are listed.")])
-    assert "Before you finish" in one.text
-    gone = text_of.compose(one.text, [Edit("remove", 3)])
-    assert "Before you finish" not in gone.text and text_of.CHECKS_INTRO not in gone.text
-
-
-def test_five_checks_are_the_limit_and_the_change_itself_stays():
-    text, results = TEXT, []
-    for n in range(7):
-        results.append(text_of.compose(text, [Edit("add", 4, f"Do thing {n}.", ["l12"], "",
-                                                   f"Thing {n} is done.")]))
-        text = results[-1].text
-    assert len(text_of.check_lines(text)) == text_of.MAX_CHECKS and "Do thing 6." in text
-    assert "check" in results[4].changes[0] and "check" not in results[5].changes[0]
-
-
-@pytest.mark.parametrize("text", [TEXT.rstrip(), TEXT.replace("\n", "\r\n")])
-def test_checks_keep_the_line_endings(text):
-    after = text_of.compose(text, [Edit("add", 4, "x y z.", ["l1"], "", "It is done.")]).text
-    assert after.endswith("\n") == text.endswith("\n")
-    assert ("\r\n" in text) == (after.count("\n") == after.count("\r\n"))
 
 
 def test_the_limits_of_a_text():

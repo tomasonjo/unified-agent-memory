@@ -272,32 +272,6 @@ def test_a_whole_line_may_keep_the_step_it_names():
                              planned(l10, text=text))
 
 
-CHECK = {**ADD, "check": "The outreach list starts with the company that pays."}
-
-
-@pytest.mark.parametrize("code,check", [
-    ("check_too_long", "The company that pays comes first. " * 8),
-    ("invented", "Dana Whitlock approved the company that pays."),
-    ("invented", "The company that pays has 14 days."),
-    ("step_number", "Step 2 starts with the company that pays."),
-    ("several_lines", "- one\n- two"), ("format", ["x"]),
-])
-def test_a_check_keeps_to_the_rules_of_its_change(code, check):
-    with pytest.raises(Rejected) as caught:
-        distill.check_answer(answer({**ADD, "check": check}), planned(L12))
-    assert caught.value.code == code
-
-
-def test_a_check_goes_under_one_heading_with_its_sources():
-    checked = distill.check_answer(answer(CHECK), planned(L12))
-    assert checked.edited.text.endswith(
-        "\n\n## Before you finish\n\nGo through these lines and correct the work where one does "
-        "not hold.\n\n- The outreach list starts with the company that pays. [l12]\n")
-    assert tasks.change_lines(checked.edited.changes) == [
-        "1. Add in step 2: “Start with the company that pays. [l12]” Before the run finishes, "
-        "it checks: “The outreach list starts with the company that pays. [l12]”"]
-
-
 def turned_down(found: distill.Plan) -> distill.Plan:
     found.turned_down = [{"op": "add", "line": 4, "place": "in step 3", "was": None,
                           "now": "Show rates as a table. [l14]", "sources": ["l14"],

@@ -80,7 +80,6 @@ OUTPUT_TOKENS = 4_000
 # the next pass offers the rest.
 MAX_OFFERED = 15
 MAX_CHANGES = 4
-MAX_CHECK_CHARS = 200
 MAX_TURNED_DOWN = 8  # the newest ones the model is told about
 
 
@@ -286,14 +285,6 @@ Then write the edits. Make the smallest change that carries the learning.
   down. Only learnings that say the same share an edit, with all of them as
   sources.
 
-Most changes need no "check". Add one only to a rule about what the result
-must not hold, or about two things in it that must agree, because a run can
-break such a rule without noticing. A check is one short sentence that is true
-of finished work that follows the rule, and that the run can verify by reading
-what it wrote ("No customer in a dispute is on the outreach list."). It asks
-for nothing that the text does not. Code puts it under "Before you finish" at
-the end.
-
 Every learning you get, and every citation listed as no longer holding,
 appears either in the sources of an edit or in "left_out", and never in
 both.
@@ -307,7 +298,7 @@ than work on this task, leave it out and say so.
 
 Return JSON only:
 {"changes": [{"op": "add", "after": 4, "text": "...", "sources": ["l12"],
-              "why": "one sentence", "check": "optional, one sentence"},
+              "why": "one sentence"},
              {"op": "replace", "line": 6, "was": "...", "text": "...", "sources": ["l15"],
               "why": "one sentence"},
              {"op": "remove", "line": 9, "sources": ["l3"],
@@ -428,7 +419,7 @@ def check_answer(raw: dict, found: Plan, last: bool = False) -> Checked:
     taken = {s for e in now for s in e.sources}
     moved = {s for e in now for s in gone(e)}
     waiting = [n for n in [*broken, *offered] if n not in taken | moved | set(kept)]
-    edited = text_of.compose(before, sorted(now, key=lambda e: e.line))
+    edited = text_of.apply(before, sorted(now, key=lambda e: e.line))
     text_of.check(edited.text, before)
     return Checked(edited, [{"id": name, "reason": reason} for name, reason in kept.items()],
                    waiting)
@@ -507,27 +498,7 @@ def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
         if not names:
             raise Rejected("no_source", "the new text rests on no learning that holds")
     mark = {"step": "1. ", "bullet": "- "}.get(kind, "")
-    return Edit(op, number, mark + text, names, why, _check_of(item, [*basis, text]), within)
-
-
-def _check_of(item: dict, basis: list[str]) -> str:
-    """The check that goes with a change, held to the same rules."""
-    if not isinstance(item.get("check") or "", str):
-        raise Rejected("format", "check must be a text")
-    if not (item.get("check") or "").strip():
-        return ""
-    said = text_of.body(item["check"])[1]
-    if len(said) > MAX_CHECK_CHARS:
-        raise Rejected("check_too_long", f"a check has at most {MAX_CHECK_CHARS} characters")
-    if learnings.credential(said):
-        raise Rejected("credential", "the check holds a credential")
-    if text_of.names_a_step(said):
-        raise Rejected("step_number", "the check refers to a step by number")
-    extra = text_of.unsupported(said, basis)
-    if extra:
-        raise Rejected("invented", "its check mentions " + ", ".join(extra[:5])
-                       + ", which its sources do not")
-    return said
+    return Edit(op, number, mark + text, names, why, within)
 
 
 # --- the job ----------------------------------------------------------------------------
