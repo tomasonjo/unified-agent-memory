@@ -320,6 +320,7 @@ What a session receives, chosen by queries and without a model call:
 | a prompt that names a task | the task's instructions, notices about their sources, an open draft, what people said about the task in earlier sessions |
 | a prompt a person typed | up to three learnings close to it |
 | a failed tool call | one pitfall close to the error |
+| a file just written | up to eight learnings about the records it names that this session has not received |
 
 Each delivery is recorded on the event that carried it, with
 `(memory)-[:INJECTED_AT]->(event)` for each memory in it.

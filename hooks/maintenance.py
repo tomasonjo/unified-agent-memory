@@ -604,8 +604,17 @@ with one relation:
 - differs: they look alike but describe different things; say
   whether the metric, the audience, the period, or the records
   differ
+An exception holds beside the general rule. When a person has
+decided that a named record or group is treated in another way ("Lend
+to the school for eight weeks"), and another statement gives the
+general rule or a new one ("Loans last three weeks from today, for
+everyone"), the relation is differs, whichever is newer. It is
+conflicts only when one of them says that it ends such exceptions, or
+names that same record or group.
+
 Before answering conflicts, name the thing and the period. A
-statement about one record conflicts with a rule that held when
+finding about how one record was counted or classified is no such
+exception. A statement about one record conflicts with a rule that held when
 the record's event took place in two cases: the rule gives the
 record another result, or the statement gives the record the
 rule's result although the record fails a condition of the rule.

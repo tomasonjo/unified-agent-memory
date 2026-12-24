@@ -476,18 +476,19 @@ class Worker(em.Worker):
                 if not verdict.safe and (said := learnings.persons_part(proposal, verdict)):
                     # What the agent added failed the check. What the person
                     # said goes through it again, on its own.
-                    proposal, verdict = said, self.judge(said, stored, about)
+                    proposal, verdict = said, self.judge(said, stored, about, verdict.reason)
             except ValueError:
                 dropped.append({"position": proposal.position, "by": "judge",
                                 "reason": "unreadable"})
                 continue
             named = next((r["id"] for r in stored if r["display_id"] == verdict.target), None)
+            beside = False
             if verdict.safe and verdict.relation != "new" and named in about:
                 if verdict.relation == "restates" or about[named]:
                     dropped.append({"position": proposal.position, "by": "judge",
                                     "reason": "feedback_message"})
                     continue
-                verdict.relation, verdict.target = "new", None
+                beside = True
             settled = learnings.as_stated(proposal, verdict)
             if settled is None:
                 dropped.append({"position": proposal.position, "by": "judge",
@@ -496,8 +497,16 @@ class Worker(em.Worker):
             if settled.embedding is None and vectors:
                 again = _embed([settled.statement])
                 settled.embedding = again[0] if again else None
+            if beside and settled.origin not in serving.PERSON_ORIGINS:
+                # Set aside for one task: the agent's own wording of that is
+                # no rule for the next ones.
+                dropped.append({"position": proposal.position, "by": "judge",
+                                "reason": "feedback_message"})
+                continue
             proposal = settled
             decision = learnings.decide(proposal, verdict, stored, context.owner)
+            if beside and decision.action in ("supersede", "superseded"):
+                decision.action = "conflict"
             if decision.action == "drop":
                 dropped.append({"position": proposal.position, "by": "judge",
                                 "reason": "unsafe"})
@@ -513,10 +522,10 @@ class Worker(em.Worker):
                 learnings.add_request(pattern, request, _embed)
         return Gated(decisions, dropped, tasks, len(raw))
 
-    def judge(self, proposal, stored: list[dict], about) -> learnings.Verdict:
+    def judge(self, proposal, stored: list[dict], about, refused: str = "") -> learnings.Verdict:
         messages = [
             {"role": "system", "content": learnings.JUDGE_INSTRUCTIONS},
-            {"role": "user", "content": learnings.judge_input(proposal, stored, about)},
+            {"role": "user", "content": learnings.judge_input(proposal, stored, about, refused)},
         ]
         try:
             answer = _complete(messages, JUDGE_TOKENS)

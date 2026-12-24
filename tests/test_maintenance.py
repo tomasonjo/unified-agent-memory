@@ -1109,6 +1109,38 @@ def test_more_learnings_than_fit_are_counted(graph):
     assert (len(found.rows), left) == (30, 3)
 
 
+@graph_test
+def test_a_written_file_brings_what_is_stored_about_its_customers(graph):
+    import recall
+    seed(graph, 1, "Inglewood Health buys through its agent, Tarnbrook Sourcing.", SAM, True)
+    seed(graph, 2, "Outreach starts 75 days before the term ends.", SAM, True)
+    seed(graph, 3, "Stanmore Haulage gets 150 days.", SAM, True)
+    seed(graph, 4, "I look after Inglewood Health.", ALEX, True, scope="user")
+    for n in range(5, 17):
+        seed(graph, n, f"Renewal Brief rule {n}.", SAM, True)
+    graph.session.run("MERGE (s:Session {session_id: 's-w'}) SET s.user_id = $u, s.project_id = $p",
+                      u=SAM, p=PROJECT)
+
+    def write(tool="Write", n=1, **more):
+        return recall.written_names(graph.session, {
+            "hook_event_name": "PostToolUse", "session_id": "s-w", "tool_name": tool,
+            "tool_use_id": f"toolu_{n}", **{"tool_input": {
+                "file_path": "briefs/2026-10-05.md",
+                "content": "# Renewal Brief\nInglewood Health Inc. ends on Nov 5. "
+                           "Barrowfield ends on Nov 9."}, **more}})
+
+    assert write("Bash") is None and write(agent_id="a1") is None
+    block = write()
+    assert "Tarnbrook Sourcing" in block
+    # Not the general rules, another customer, a name in many learnings, or
+    # another person's own learning.
+    assert not any(word in block for word in ("75 days", "150 days", "Brief rule", "look after"))
+    assert write(n=2) is None  # it has them now
+    seed(graph, 20, "Customer 10099 pays in euros.", SAM, True)
+    edit = {"file_path": "checks/1.json", "new_string": '{"customer_id": 10099, "arr": 48000}'}
+    assert "pays in euros" in write("Edit", 3, tool_input=edit)
+
+
 # --- hostile statements ------------------------------------------------------------------------------
 
 

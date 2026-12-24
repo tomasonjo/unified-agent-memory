@@ -88,6 +88,9 @@ BUDGET = 7.0
 MEMORY_TOOL = re.compile(r"_memory__(search|expand)_(episodic|learnings|learning)$")
 
 
+WRITE_TOOLS = ("Write", "Edit", "MultiEdit")
+
+
 def embed(text: str):
     """The embedding of ``text``, or None when it fails."""
     from llm import embed_texts
@@ -305,6 +308,34 @@ def failure_pitfalls(db, payload: dict) -> str | None:
     return block
 
 
+def written_names(db, payload: dict) -> str | None:
+    """Learnings about the records that a file names, beside the call that
+    wrote it. An agent searches for its task and seldom for each customer
+    in the result, and by now the result says which customers it has."""
+    if str(payload.get("tool_name") or "") not in WRITE_TOOLS or payload.get("agent_id"):
+        return None
+    given = payload.get("tool_input") or {}
+    text = "\n".join(str(value) for value in (
+        given.get("content"), given.get("new_string"),
+        *(edit.get("new_string") for edit in given.get("edits") or [] if isinstance(edit, dict)),
+    ) if value)
+    session_id = str(payload.get("session_id") or "")
+    run = episodes.reader(db)
+    state = episodes.session_state(run, session_id) if text else None
+    if not state or not state["project"] or not state.get("user"):
+        return None
+    rows = serving.named_in(run, text, state["project"], state["user"], session_id)
+    if not rows:
+        return None
+    block = serving.render_block(
+        "The file you just wrote names records that these stored learnings are about. "
+        "You have not received them in this session. Check the file against them:", rows)
+    event_id = append_event(db, session_id, "PostToolUse", build_event_props(payload))
+    db.execute_write(serving.record_delivery, event_id, block, "written",
+                     serving.learning_ids(rows))
+    return block
+
+
 def response_text(response) -> str:
     """The text a tool returned, whatever envelope the harness wraps it in."""
     if response is None:
@@ -365,7 +396,7 @@ def tool_delivery(db, payload: dict) -> None:
 # the learnings that match it, which wait for an embedding.
 STEPS = {
     "SessionStart": (recap,),
-    "PostToolUse": (tool_delivery,),
+    "PostToolUse": (tool_delivery, written_names),
     "UserPromptSubmit": (prompt_task, note_attendance, prompt_learnings),
     "PostToolUseFailure": (failure_pitfalls,),
 }

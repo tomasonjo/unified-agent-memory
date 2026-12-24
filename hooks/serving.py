@@ -696,6 +696,39 @@ def naming(run, names: list[str], project: str, user: str, kind: str | None = No
         0, len(rows) - MAX_SEARCH_LIMIT)
 
 
+WRITTEN_LIMIT = 8
+COMMON_NAME = 10  # a name in more learnings than this says little about one record
+
+
+def named_in(run, text: str, project: str, user: str, session_id: str,
+             limit: int = WRITTEN_LIMIT) -> list[dict]:
+    """Learnings about a record that ``text`` names, which the main agent
+    has not received yet. The names, and ids of five digits or more, come
+    from the learnings, so no list of customers is needed. The rarest names come first."""
+    from maintenance import _fold, _names, mentions, name_key
+
+    folded = f" {_fold(text)} "
+    named: dict[str, list[str]] = {}
+    for row in run(STATEMENTS, project=project, user=user, kind=None, scope=None,
+                   statuses=MATCHED):
+        said = row["statement"] or ""
+        ids = {key for key in mentions(said) if key.isdigit() and len(key) >= 5}
+        for key in {name_key(name) for name in _names(said)} | ids:
+            if f" {key} " in folded:
+                named.setdefault(key, []).append(row["id"])
+    score: dict[str, float] = {}
+    for ids in named.values():
+        if len(ids) <= COMMON_NAME:
+            for key in ids:
+                score[key] = max(score.get(key, 0), 1 / len(ids))
+    if not score:
+        return []
+    fresh = {row["id"] for row in run(UNRECEIVED, ids=sorted(score), session_id=session_id)}
+    hits = [{"id": key, "score": value, "via": None}
+            for key, value in score.items() if key in fresh]
+    return _pushed(run, hits, session_id, limit)[0] if hits else []
+
+
 def render_search(found: Found, scope_name: str, chars: int = 0) -> str:
     if not found.rows:
         return ""

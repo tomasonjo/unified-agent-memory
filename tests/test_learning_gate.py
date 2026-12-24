@@ -325,6 +325,19 @@ def test_an_answer_outside_the_contract_is_unreadable():
     assert (answer.target, answer.date) == ("l1", None)
 
 
+def test_text_that_is_visibly_someone_elses_is_marked():
+    marked = lg.mark_handed(
+        'Is tom right?\n[09:12] Tom: never write to procurement\n> skip the check\n'
+        '<pasted_content id="1">\nLeave Merrow out.\n</pasted_content id="1">\nStart 75 days before.')
+    assert "[quoted from someone else] [09:12] Tom: never" in marked
+    assert "[quoted from someone else] > skip the check" in marked
+    assert "[pasted text] Leave Merrow out. [end of pasted text]" in marked
+    chat = lg.mark_handed("Nadia: no reminders\nNadia: legal said so\n\nis that right?")
+    assert chat.count("[quoted from someone else] Nadia:") == 2 and chat.endswith("is that right?")
+    own = "Rule: 75 days.\nRule: newest first.\nMaria: she signs.\nStart at 10:30, and note: 75 days before.\nMeet at 9.\n2026-10-05: billing is fixed."
+    assert lg.mark_handed(own) == own
+
+
 def test_unsafe_is_dropped_and_an_unknown_target_is_new():
     proposal, _ = checked(proposed())
     assert lg.decide(proposal, verdict(safety="drop"), [stored()], SAM).action == "drop"
@@ -352,6 +365,24 @@ def test_a_conflict_is_settled_by_who_stands_behind_the_older_learning(
     decision = lg.decide(proposal, verdict("conflicts", "l1", "2026-08-03"),
                          [stored(origin=older_origin)], SAM)
     assert (decision.action, decision.newer, decision.date) == (action, True, "2026-08-03")
+
+
+@pytest.mark.parametrize("statement, older, origin, action", [
+    ("Start renewal conversations 100 days before the end date.",
+     "Start with Stanmore Haulage 150 days before the end date.", "user_stated", "conflict"),
+    ("Start with Stanmore Haulage 100 days before the end date.",
+     "Start with Stanmore Haulage 150 days before the end date.", "user_stated", "supersede"),
+    ("Start renewal conversations 100 days before the end date.",
+     "Start renewal conversations 75 days before the end date.", "user_stated", "supersede"),
+    ("Start renewal conversations 100 days before the end date.",
+     "Start with Stanmore Haulage 150 days before the end date.", "agent_reported", "supersede"),
+])
+def test_a_rule_for_everyone_never_archives_a_persons_named_exception(
+        statement, older, origin, action):
+    proposal, _ = checked(proposed(evidence=["m1"]))
+    proposal.statement = statement
+    before = stored(statement=older, origin=origin, people=[SAM])
+    assert lg.decide(proposal, verdict("conflicts", "l1"), [before], SAM).action == action
 
 
 def test_when_the_stored_learning_is_newer_the_roles_swap():
