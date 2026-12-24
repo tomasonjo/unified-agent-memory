@@ -522,6 +522,8 @@ def render_draft(run, row: dict) -> str:
         lines.append(text)
         if c.get("why"):
             lines.append(f"   Why: {episodes.clip(c['why'], STATEMENT_CHARS)}")
+        if c.get("stays"):
+            lines.append(f"   What stays there: “{episodes.clip(c['stays'], STATEMENT_CHARS)}”")
         lines += [f"   From {quote(s)}" for s in c.get("sources") or []]
     if row["left_out"]:
         lines.append("Left out, and they stay learnings:")

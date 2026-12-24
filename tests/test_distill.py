@@ -166,6 +166,33 @@ def test_a_line_whose_source_was_retracted_can_go():
     assert caught.value.code == "no_source"
 
 
+SMALL = ("1. Due soon. List the customers.\n"
+         "2. Write it. Leave out customers under $5,000. They renew on their own. [l11]\n")
+
+
+def test_a_rule_of_two_sentences_goes_as_a_whole():
+    """Seen in a trial: the cited sentence went, and the order before it stayed."""
+    stays = settled("l20", "Small customers stay in the brief.")
+    l11 = tasks.Source("l11", False, "disputed", {"display_id": "l11", "statement": "x"},
+                       {"display_id": "l20", "statement": "x"})
+    found = planned(stays, broken=[l11], text=SMALL)
+    found.wrote = {"l11": {"Leave out customers under $5,000.", "They renew on their own."}}
+    assert "It put in: “Leave out customers under $5,000.” / “They" in distill.task_input(found)
+    cut = {"op": "remove", "line": 2, "was": "They renew on their own.", "sources": ["l11"],
+           "why": "y"}
+    edited = distill.check_answer(answer(cut, left_out=["l20"]), found).edited
+    assert edited.text == "1. Due soon. List the customers.\n2. Write it.\n"
+    assert edited.changes[0]["stays"] == "Write it."
+    new = {"op": "replace", "line": 2, "was": "They renew on their own.",
+           "text": "Small customers stay in the brief.", "sources": ["l20"], "why": "y"}
+    with pytest.raises(Rejected) as caught:
+        distill.check_answer(answer(new), found, last=True)
+    assert caught.value.code == "part_of_a_rule"
+    new["was"] = "Leave out customers under $5,000. They renew on their own."
+    assert distill.check_answer(answer(new), found).edited.text.endswith(
+        "2. Write it. Small customers stay in the brief. [l20]\n")
+
+
 def test_a_replacement_may_resemble_the_line_it_replaces_and_no_other():
     short = {"op": "replace", "line": 2, "sources": ["l12"], "why": "y",
              "text": "Due soon. List the customers whose terms end by the close of this month."}

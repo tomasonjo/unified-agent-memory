@@ -196,6 +196,8 @@ class Plan:
     # learnings support an edit again only together with a new one.
     turned_down: list[dict] = field(default_factory=list)
     earlier: dict[str, tasks.Source] = field(default_factory=dict)  # those learnings
+    # The sentences that a learning which no longer holds put into the text.
+    wrote: dict[str, set[str]] = field(default_factory=dict)
     reason: str = ""  # why nothing is due
 
     @property
@@ -215,7 +217,7 @@ def plan(run, project: str, task: dict) -> Plan:
     ready = {l["display_id"]: l for l in qualifying(run, project, task["key"])}
     opened = tasks.open_draft(run, task["key"])
     settled, answered, open_used, open_broken = set(), set(), set(), set()
-    open_waiting, turned_down = set(), []
+    open_waiting, turned_down, published = set(), [], []
     for row in run(HISTORY, key=task["key"]):
         d, used = row["draft"], set(row["used"])
         if opened and d["id"] == opened["id"]:
@@ -230,6 +232,8 @@ def plan(run, project: str, task: dict) -> Plan:
             turned_down += [{**c, "note": d.get("note")} for c in json.loads(d["changes"] or "[]")]
         elif d["status"] != "superseded":
             turned_down += json.loads(d.get("turned_down") or "[]")
+        if d["status"] == "published":
+            published += json.loads(d["changes"] or "[]")
         if d["status"] in ("rejected", "empty", "published"):
             # A published draft took the citation out of the line it changed.
             # One that the text still holds was left as it is, or is due.
@@ -246,6 +250,12 @@ def plan(run, project: str, task: dict) -> Plan:
               and (s.what != "disputed" or s.other["display_id"] in ready)]
     found = Plan(task, offered[:MAX_OFFERED], broken, cited,
                  turned_down=turned_down[:MAX_TURNED_DOWN])
+    failed = {name for name, s in cited.items() if not s.holds}
+    for s in broken:
+        found.wrote[s.ref] = {
+            sentence for c in published
+            if s.ref in c["sources"] and not (set(c["sources"]) & set(cited)) - failed
+            for sentence in text_of.brought(c)}
     refs = sorted({s for c in found.turned_down for s in c["sources"]} - set(cited))
     found.earlier = {name: s for name, s in tasks.sources(run, project, refs).items() if s.holds}
     if opened:
@@ -296,6 +306,8 @@ Then write the edits. Make the smallest change that carries the learning.
   changes.
 - "remove" deletes the sentences in "was", or the whole line without it.
   Use it only for text that rests on a learning listed as no longer holding.
+- When such a learning put several sentences into a line, one edit covers all
+  of them. When a new learning says what holds instead, replace them with it.
 - Write what the learning says and nothing more: no reason, number, name,
   example, deadline, or exception of your own. When the learning names one
   customer only as an example, leave the name out.
@@ -357,7 +369,10 @@ def task_input(found: Plan) -> str:
             f"{s.ref}, cited in line "
             + ", ".join(str(line.number) for line in lines
                         if s.ref in text_of.citations(line.raw))
-            + f", {_happened(s)}" for s in found.broken))
+            + f", {_happened(s)}"
+            + (". It put in: " + " / ".join(f"“{w}”" for line in lines
+                                            for w in text_of.held(line, found.wrote[s.ref]))
+               if found.wrote.get(s.ref) else "") for s in found.broken))
     if found.turned_down:
         parts.append("Turned down by a person:\n" + "\n".join(
             f"- {c['op']} {c['place']}: {c['now'] or c['was']}"
@@ -439,7 +454,10 @@ def check_answer(raw: dict, found: Plan, last: bool = False) -> Checked:
                        "; ".join(map(str, problems)))
     # Lines that rest on nothing come first, then the learnings that have
     # waited longest.
-    order = {name: n for n, name in enumerate([*broken, *offered])}
+    # What holds in place of a broken one comes with it.
+    instead = [s.now["display_id"] if s.what == "replaced" else s.other["display_id"]
+               for s in found.broken if s.what in ("replaced", "disputed")]
+    order = {name: n for n, name in enumerate(dict.fromkeys([*broken, *instead, *offered]))}
     edits.sort(key=lambda e: min(order.get(s, len(order)) for s in (*e.sources, *gone(e))))
     now, later = edits[:MAX_CHANGES], edits[MAX_CHANGES:]
     taken = {s for e in now for s in e.sources}
@@ -468,6 +486,13 @@ def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
     if within and text_of.plain(within) == text_of.plain(line.text):
         within = ""  # the whole line
     here = text_of.covering(line, within) if op != "add" else []
+    wrote = {s for name in here if name in broken for s in found.wrote.get(name, ())}
+    if within and wrote:
+        named, (within, rest) = within, text_of.whole_rule(line, within, wrote)
+        if rest and (op == "replace" or within == named):
+            raise Rejected("part_of_a_rule", "the learning that no longer holds also put in "
+                           + " / ".join(f"“{s}”" for s in rest)
+                           + ' Copy those sentences into "was" too, and write what holds now')
     was = text_of.replaced(line, within) if op != "add" else ""
     if not names:
         raise Rejected("no_source", "it names no source")
@@ -511,7 +536,7 @@ def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
                                   "left out")
     if op == "replace" and not last:
         # Rewording a sentence that no source is about can weaken it unseen.
-        lost = text_of.lost(text_of.plain(was), text)
+        lost = [s for s in text_of.lost(text_of.plain(was), text) if s not in wrote]
         if len(lost) > max(1, sum(n in offered for n in names)):
             raise Rejected("rewrites_more", "it changes more sentences than it has sources: "
                            + " / ".join(f"“{s}”" for s in lost) + " Keep each sentence that "

@@ -290,6 +290,26 @@ def covering(line: Line, within: str = "") -> list[str]:
     return citations(found.group(0)) if found else []
 
 
+def held(line: Line, wrote: set[str]) -> list[str]:
+    """The sentences of ``wrote`` that the line still holds."""
+    return [s for s in _sentences(line.raw) if s in wrote]
+
+
+def whole_rule(line: Line, within: str, wrote: set[str]) -> tuple[str, list[str]]:
+    """``within`` with the sentences next to it that ``wrote`` holds too,
+    and those sentences. One citation stands behind every sentence that a
+    learning brought into a line, and they go together."""
+    now = _sentences(line.raw)
+    named = set(_sentences(within))
+    rest = [s for s in now if s in wrote and s not in named]
+    if not rest:
+        return within, []
+    at = [n for n, s in enumerate(now) if s in named or s in rest]
+    between = now[at[0]:at[-1] + 1]
+    joined = " ".join(between) if len(between) == len(at) else within
+    return ("" if len(between) == len(now) else joined), rest
+
+
 def _mark_of(start: str) -> str:
     """The marker that the start of a row opens with, if it does."""
     found = _STEP.match(start + "x") or _BULLET.match(start + "x")
@@ -344,7 +364,7 @@ def apply(text: str, edits: list[Edit]) -> Edited:
     partly: set[int] = set()
     grown: dict[int, list[str]] = {}
     swapped: dict[int, list[str]] = {}
-    changes = []
+    changes, cut = [], []
     for edit in edits:
         at = by_number.get(edit.line)
         if edit.op not in OPS:
@@ -367,6 +387,8 @@ def apply(text: str, edits: list[Edit]) -> Edited:
                 shown["now"] = new
             _rewrite(at, edit, new, width, eol)
             partly.add(edit.line)
+            if edit.op == "remove":
+                cut.append((shown, at))
             changes.append(shown)
             continue
         if edit.op != "add" and edit.line in partly:
@@ -402,6 +424,8 @@ def apply(text: str, edits: list[Edit]) -> Edited:
             line = Line(kind, _rows(new, mark, " " * len(mark), width, eol))
             after.setdefault(edit.line, []).append(line)
 
+    for shown, at in cut:
+        shown["stays"] = plain(at.raw)
     out: list[Line] = []
 
     def close(row_list: list[str]) -> list[str]:
@@ -619,10 +643,21 @@ def differing(was: str, now: str) -> tuple[str, str]:
     return shown(a), " ".join(filter(None, (shown(b), marks)))
 
 
+def _sentences(text: str) -> list[str]:
+    found = re.split(r"(?<=[.!?:])\s+", plain(text))
+    return [flat(_CITATION.sub("", s)) for s in found if flat(_CITATION.sub("", s))]
+
+
 def lost(was: str, now: str) -> list[str]:
     """The sentences of ``was`` that ``now`` does not hold word for word."""
     a, b = (re.split(r"(?<=[.!?:])\s+", without_citations(flat(t))) for t in (was, now))
     return [sentence for sentence in a if sentence and sentence not in b]
+
+
+def brought(change: dict) -> set[str]:
+    """The sentences that a published change put into the instructions."""
+    before = _sentences(change.get("was") or "")
+    return {s for s in _sentences(change.get("now") or "") if s not in before}
 
 
 def unsupported(text: str, basis: list[str]) -> list[str]:
