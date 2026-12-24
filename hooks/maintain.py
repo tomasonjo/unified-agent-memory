@@ -307,6 +307,15 @@ class Pass:
                 self.unreadable += 1
                 self.counts.rejected += 1
                 continue
+            for pair in mt.to_weigh(answer):
+                try:
+                    mt.weigh(pair, self.ask(mt.LOSS_INSTRUCTIONS, mt.loss_input(pair),
+                                            mt.LOSS_TOKENS))
+                except learnings.Unreadable:
+                    # Not merged unchecked: the next pass asks again.
+                    self.counts.rejected += 1
+                    answer.pairs.remove(pair)
+                    answer.again |= pair.ids
             self.counts.add(self.write(mt.write_group, self.scope, group, answer,
                                        self.run_id, uuid.uuid4().hex))
 

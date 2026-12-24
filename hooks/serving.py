@@ -94,6 +94,7 @@ EVIDENCE_CHARS = 300
 TURN_MESSAGE_CHARS = 1500
 TURN_INPUT_CHARS = 300
 OUTPUT_CHARS = 6000
+NAMED_CHARS = 10_000
 EXPAND_CHARS = 8000
 # How far a turn is walked from its evidence event, either way.
 TURN_EVENTS = 400
@@ -657,13 +658,51 @@ def search(run, query: str | None, vector, project: str, user: str,
     return Found(chosen, {k: vias.get(k) for k in ordered}, scores)
 
 
-def render_search(found: Found, scope_name: str) -> str:
+STATEMENTS = f"""
+MATCH (l:Learning)
+WHERE l.status IN $statuses AND {REACHABLE}
+  AND ($kind IS NULL OR l.kind = $kind) AND ($scope IS NULL OR l.scope = $scope)
+RETURN l.id AS id, l.statement AS statement
+"""
+MAX_NAMES = 200
+
+
+def naming(run, names: list[str], project: str, user: str, kind: str | None = None,
+           scope: str | None = None, period: tuple[date, date] | None = None) -> tuple[Found, int]:
+    """Every learning that names one of ``names``, and how many were left
+    out. A search ranks, and with hundreds of learnings the one about a
+    customer can rank below general ones. A name is either there or not."""
+    from maintenance import _LEGAL, _fold, name_key
+
+    keys = {f" {key} " for name in names[:MAX_NAMES] if len(key := name_key(str(name))) > 2
+            and key not in _LEGAL}
+    statuses = MATCHED + (["archived"] if period else [])
+    hits = []
+    for row in run(STATEMENTS, project=project, user=user, kind=kind, scope=scope,
+                   statuses=statuses) if keys else []:
+        text = f" {_fold(row['statement'] or '')} "
+        if any(key in text for key in keys):
+            hits.append({"id": row["id"], "score": 1.0, "via": None})
+    hits = through_merges(run, hits)
+    ids = list(dict.fromkeys(hit["id"] for hit in hits))
+    if not ids:
+        return Found([], {}, {}), 0
+    rows = [r for r in run(ROWS_BY_ID, ids=ids, served=SERVED) if overlaps(r["l"], period)]
+    # What people said comes before what agents reported, newest first.
+    rows.sort(key=lambda r: str(r["l"].get("created_at") or ""), reverse=True)
+    rows.sort(key=lambda r: not from_a_person(r["l"]))
+    vias = {hit["id"]: hit["via"] for hit in hits}
+    return Found(with_partners(run, rows[:MAX_SEARCH_LIMIT]), vias, {}), max(
+        0, len(rows) - MAX_SEARCH_LIMIT)
+
+
+def render_search(found: Found, scope_name: str, chars: int = 0) -> str:
     if not found.rows:
         return ""
     lines = [render_row(row, found.vias.get(row["l"]["id"])) for row in found.rows]
     lines += open_questions(found.rows) + how_to_use(found.rows)
     lines.append('expand_learning(id) opens one with its evidence.')
-    return episodes.bound("\n".join(lines), OUTPUT_CHARS)
+    return episodes.bound("\n".join(lines), chars or OUTPUT_CHARS)
 
 
 # --- resolving an id ----------------------------------------------------------

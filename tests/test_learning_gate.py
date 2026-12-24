@@ -427,7 +427,7 @@ def test_what_the_agent_added_is_taken_out():
 @pytest.mark.parametrize("stated,statement", [
     ("no", None), ("", None), ("part", None), ("part", "Too short."),
     ("part", "Outreach starts 75 days before the term ends."),
-    ("part", "Outreach starts 60 days before the term ends. " * 5),
+    ("part", "Outreach starts 60 days before the term ends. " * 8),
 ])
 def test_a_question_does_not_make_the_answer_a_persons_statement(stated, statement):
     found = lg.as_stated(cites_a_person(), said(stated, statement))

@@ -393,10 +393,14 @@ class Worker(em.Worker):
         headless = {e["event_id"] for e in window if e.get("attended") is False}
         checked.items = [i for i in checked.items
                          if i.verdict != "confirm" or i.from_event not in headless]
-        said: dict[str, set[str]] = {}
-        for event, learning in [(row["event"], row["id"]) for row in stored.recorded] + [
-                (item.from_event, item.learning) for item in checked.items if item.from_event]:
-            said.setdefault(event, set()).add(learning)
+        said: dict[str, dict[str, bool]] = {}
+        for event, learning, verdict, beside in [
+                (row["event"], row["id"], row["verdict"], row["beside"])
+                for row in stored.recorded] + [
+                (i.from_event, i.learning, i.verdict, i.applies_to == "open")
+                for i in checked.items if i.from_event]:
+            said.setdefault(event, {})[learning] = (
+                beside or verdict not in ("retract", "exception"))
         try:
             gated = self.gate(raw, prepared, context, said,
                               only=None if attended else fixed)
@@ -425,15 +429,17 @@ class Worker(em.Worker):
     # the gate ----------------------------------------------------------------
 
     def gate(self, raw: list, prepared: learnings.Window, context: Context,
-             feedback_events: dict[str, set[str]] | None = None,
+             feedback_events: dict[str, dict[str, bool]] | None = None,
              only: set[str] | None = None) -> Gated:
         """Each proposed learning through the rule checks, then the safety
         and consistency check.
 
         A message that gave feedback on a stored learning may state other
         things as well. A learning that cites it is compared with that
-        stored learning and dropped only when it restates or contradicts
-        it, because that part is handled as feedback.
+        stored learning and dropped when it restates or contradicts it,
+        because that part is handled as feedback. A retraction or an
+        exception puts nothing in the place of what it is about, so a rule
+        that such a message states is stored beside it.
         ``only`` holds the failed calls a learning has to cite, in a window
         where no person took part.
         A failed judge call fails the run, since nothing is stored
@@ -465,31 +471,29 @@ class Worker(em.Worker):
                                        context.project, context.owner)
             about = targets[proposal.position]
             stored = feedback.with_people(run, learnings.with_targets(run, stored, about))
-            messages = [
-                {"role": "system", "content": learnings.JUDGE_INSTRUCTIONS},
-                {"role": "user", "content": learnings.judge_input(proposal, stored, about)},
-            ]
             try:
-                answer = _complete(messages, JUDGE_TOKENS)
-            except Exception as exc:
-                raise Failed(f"safety and consistency call failed: {exc}") from exc
-            try:
-                verdict = learnings.parse_verdict(em.parse_response(answer))
+                verdict = self.judge(proposal, stored, about)
+                if not verdict.safe and (said := learnings.persons_part(proposal, verdict)):
+                    # What the agent added failed the check. What the person
+                    # said goes through it again, on its own.
+                    proposal, verdict = said, self.judge(said, stored, about)
             except ValueError:
                 dropped.append({"position": proposal.position, "by": "judge",
                                 "reason": "unreadable"})
                 continue
             named = next((r["id"] for r in stored if r["display_id"] == verdict.target), None)
             if verdict.safe and verdict.relation != "new" and named in about:
-                dropped.append({"position": proposal.position, "by": "judge",
-                                "reason": "feedback_message"})
-                continue
+                if verdict.relation == "restates" or about[named]:
+                    dropped.append({"position": proposal.position, "by": "judge",
+                                    "reason": "feedback_message"})
+                    continue
+                verdict.relation, verdict.target = "new", None
             settled = learnings.as_stated(proposal, verdict)
             if settled is None:
                 dropped.append({"position": proposal.position, "by": "judge",
                                 "reason": "user_scope"})
                 continue
-            if settled.statement != proposal.statement:
+            if settled.embedding is None and vectors:
                 again = _embed([settled.statement])
                 settled.embedding = again[0] if again else None
             proposal = settled
@@ -508,6 +512,17 @@ class Worker(em.Worker):
             for pattern in {id(p): p for p in tasks.values()}.values():
                 learnings.add_request(pattern, request, _embed)
         return Gated(decisions, dropped, tasks, len(raw))
+
+    def judge(self, proposal, stored: list[dict], about) -> learnings.Verdict:
+        messages = [
+            {"role": "system", "content": learnings.JUDGE_INSTRUCTIONS},
+            {"role": "user", "content": learnings.judge_input(proposal, stored, about)},
+        ]
+        try:
+            answer = _complete(messages, JUDGE_TOKENS)
+        except Exception as exc:
+            raise Failed(f"safety and consistency call failed: {exc}") from exc
+        return learnings.parse_verdict(em.parse_response(answer))
 
     # writes ------------------------------------------------------------------
 

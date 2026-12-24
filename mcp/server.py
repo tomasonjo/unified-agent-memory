@@ -235,6 +235,7 @@ async def expand_episodic(
 @mcp.tool()
 async def search_learnings(
     query: str | None = None,
+    about: list[str] | None = None,
     kind: Literal["fact", "preference", "procedure", "pitfall"] | None = None,
     scope: Literal["project", "user"] | None = None,
     period: str | None = None,
@@ -245,7 +246,10 @@ async def search_learnings(
     one row per learning with its id and who stands behind it: a person who
     said it, or an agent that noticed it. expand_learning(id) opens one with
     its evidence.
-    Without a query, the newest. period (a date, a month such as 2026-07,
+    about: names of customers, files, or services. It returns every
+    learning that names one of them, which a query can miss. Before you
+    finish work on named records, pass all their names in one call.
+    Without a query or names, the newest. period (a date, a month such as 2026-07,
     a quarter such as 2026-Q2, or a range joined by '..') also returns
     older versions that held then; without it, only current versions."""
     try:
@@ -257,8 +261,21 @@ async def search_learnings(
 
     def search(run, _):
         _ensure_indexes()
+        if about:
+            named, left = serving.naming(run, about, scope_name, user, kind, scope, window)
+            text = serving.render_search(named, scope_name, serving.NAMED_CHARS) or (
+                f"No learning in {scope_name!r} names any of these.")
+            if left:
+                text += f"\n{left} more name them: ask for fewer names at a time."
+            if not query:
+                return text
         found = serving.search(run, query, _query_vector(query), scope_name, user, kind,
                                scope, window, limit)
+        if about:
+            seen = {row["l"]["id"] for row in named.rows}
+            found.rows = [row for row in found.rows if row["l"]["id"] not in seen]
+            return text + (f"\n\nFor the query:\n{serving.render_search(found, scope_name)}"
+                           if found.rows else "")
         if not found.rows:
             return f"No learnings {'matched' if query else 'stored yet'} in {scope_name!r}."
         return serving.render_search(found, scope_name)

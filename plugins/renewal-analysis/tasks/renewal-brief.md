@@ -14,10 +14,10 @@ date, use today's. Their customers are the ones they own in the sales data.
    the renewal at risk.
 2. Outreach to start. List their customers whose terms end after that, up to
    the close of next quarter. Say whom to contact first and when.
-3. Paying companies. Among the customers of the two lists together, find those whose
-   bills another customer pays. Call `search_learnings` once for each paying
-   company, by its name, and apply what comes back to that company's
-   customers.
+3. What the team knows. Find out which customers of the two lists have their
+   bills paid by another company. Call `search_learnings` once, with the names
+   of all these customers and paying companies in `about`, and apply what
+   comes back to the customers it names or whose bills the company pays.
 4. Write the brief to `briefs/<date>.md` in the project folder, where the
    date is the Monday the brief is for: the date in the request when it is a
    Monday, otherwise the Monday after it. Reply with a summary of at most

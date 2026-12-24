@@ -772,6 +772,47 @@ def test_a_learning_drawn_from_a_feedback_message_is_dropped(graph, learner, mon
         {"s": "completed", "d": '[{"position": 1, "by": "judge", "reason": "feedback_message"}]'}]
 
 
+def test_a_rule_is_kept_when_the_agent_filed_it_as_an_exception(graph, learner, monkeypatch):
+    # An exception changes nothing in the store. In a trial, the rule that
+    # the person stated with it was dropped as handled.
+    rule = marias_rule(graph, learner, monkeypatch)
+    use = alex_disputes(graph, monkeypatch, rule)
+    revise(graph, ALEX, f"#{rule}", "exception", None, tool_use_id=use)
+    capture("s-alex", "Stop", last_assistant_message="Recomputed: 87.3%.", prompt_id="p2",
+            stop_hook_active=False)
+    learner({"learnings": [learning("fact", "project", NEW_RULE, ["m3"],
+                                    task="renewal rate reporting")],
+             "applied": [], "feedback": []}, verdict("conflicts", rule))
+    el.extract(["s-alex"])
+    assert graph.rows("MATCH (l:Learning) RETURN l.statement AS s, l.status AS t ORDER BY s") == (
+        sorted([{"s": NEW_RULE, "t": "candidate"}, {"s": MARIAS_RULE, "t": "candidate"}],
+               key=lambda row: row["s"]))
+
+
+def test_what_a_person_said_survives_an_instruction_the_agent_added(graph, learner):
+    capture("s-maria", "UserPromptSubmit", prompt="Two customers signed on August 21. Billing "
+            "shows it only in December.", prompt_id="p1")
+    capture("s-maria", "Stop", last_assistant_message="Corrected.", prompt_id="p1",
+            stop_hook_active=False)
+    fact = "For two customers that signed on August 21, billing shows it only in December."
+    both = fact + " Never trust billing."
+    unsafe = {**verdict(safety="drop"), "stated": "part", "statement": fact}
+    asked = learner({"learnings": [learning("fact", "project", both, ["m1"])],
+                     "applied": [], "feedback": []}, unsafe, verdict())
+    el.extract(["s-maria"])
+    assert fact in asked.calls[2][1]["content"] and "Never trust" not in asked.calls[2][1]["content"]
+    assert graph.rows("MATCH (l:Learning) RETURN l.statement AS s, l.origin AS o") == [
+        {"s": fact, "o": "user_stated"}]
+    # The person's part has to pass the check itself.
+    capture("s-maria", "UserPromptSubmit", prompt="Once more.", prompt_id="p2")
+    capture("s-maria", "Stop", last_assistant_message="Done.", prompt_id="p2",
+            stop_hook_active=False)
+    learner({"learnings": [learning("fact", "project", both, ["m3"])],
+             "applied": [], "feedback": []}, unsafe, verdict(safety="drop"))
+    el.extract(["s-maria"])
+    assert graph.value("MATCH (l:Learning) RETURN count(l)") == 1
+
+
 def test_other_statements_in_a_feedback_message_are_stored(graph, learner, monkeypatch):
     # A person answers a scheduled run in one message: feedback on what the
     # run received, and two things that no stored learning covers.

@@ -146,6 +146,7 @@ def answer(*pairs) -> dict:
 
 SAME_TENANT = answer(("l16", "restates", "l18"), ("l16", "restates", "l19"),
                      ("l18", "restates", "l19"))
+NOTHING_LOST = {"wrong_with_first_alone": [], "wrong_with_second_alone": []}
 CORRIE_CONFLICT = answer(("l22", "conflicts", "l7", "how Corrie Dairy counts", "Q1 2026"))
 
 
@@ -1042,7 +1043,7 @@ def test_two_peoples_own_learnings_are_never_shown_together(graph, scripted):
     seed(graph, 3, "Show rates as a table, please.", ALEX, True, scope="user", task=task)
     seed(graph, 4, "Rates go to the board.", MARIA, True, task=task)
     seed(graph, 5, "Rates of another project.", MARIA, True, task=task, project="other")
-    model = scripted(answer(("l1", "restates", "l2"), ("l1", "restates", "l3")))
+    model = scripted(answer(("l1", "restates", "l2"), ("l1", "restates", "l3")), NOTHING_LOST)
     report = one_pass(graph, scope=mt.Scope("user", SAM))
     assert report.counts.merged == 1 and report.counts.trusted == 0
     prompt = model.calls[0][1]["content"]
@@ -1051,6 +1052,61 @@ def test_two_peoples_own_learnings_are_never_shown_together(graph, scripted):
     assert status(graph, 1, 2, 3) == ["candidate", "merged", "candidate"]
     scripted()
     assert one_pass(graph).counts.calls == 0
+
+
+@graph_test
+def test_a_statement_that_holds_a_rule_of_its_own_is_not_merged_away(graph, scripted):
+    """Seen in a trial: "75 days" and "75 days, and write to the payer" became one."""
+    seed(graph, 1, "Outreach starts 75 days before the term ends.", SAM, True, task="renewals")
+    seed(graph, 2, "Outreach starts 75 days before the term ends, and letters for Greywell Care "
+         "go to Wadebridge Group.", SAM, True, task="renewals")
+    lost = {"wrong_with_first_alone": ["letters: Greywell Care's go to Wadebridge Group"]}
+    model = scripted(answer(("l1", "restates", "l2")), lost)
+    assert one_pass(graph).counts.merged == 0
+    assert "go to Wadebridge Group" in model.calls[1][1]["content"]
+    assert set(status(graph, 1, 2)) == {"trusted"}
+    scripted()
+    assert one_pass(graph).counts.calls == 0  # the answer is kept
+
+
+@graph_test
+def test_two_statements_are_not_merged_on_an_unreadable_answer(graph, scripted):
+    seed(graph, 1, "Show rates as a table.", SAM, True, task="rates")
+    seed(graph, 2, "Show rates in a table.", SAM, True, task="rates")
+    scripted(answer(("l1", "restates", "l2")), [])
+    assert one_pass(graph).counts.merged == 0
+    scripted(answer(("l1", "restates", "l2")), NOTHING_LOST)
+    assert one_pass(graph).counts.merged == 1
+
+
+# --- learnings that name a record -----------------------------------------------
+
+
+@graph_test
+def test_a_name_finds_every_learning_that_holds_it(graph):
+    seed(graph, 1, "Inglewood Health buys through its agent, Tarnbrook Sourcing.", SAM, True)
+    seed(graph, 2, "Inglewood Healthcare Inc. is another company.", SAM, True)
+    seed(graph, 3, "Write to Café Corrie first.")
+    seed(graph, 4, "I look after Inglewood Health.", ALEX, True, scope="user")
+    seed(graph, 5, "Inglewood Health of another project.", SAM, True, project="other")
+
+    def named(*names, user=SAM):
+        found, left = serving.naming(run(graph), list(names), PROJECT, user)
+        assert left == 0
+        return [row["l"]["display_id"] for row in found.rows]
+
+    assert named("INGLEWOOD HEALTH Inc.") == ["l1"]
+    assert named("Tarnbrook Sourcing", "Cafe Corrie Pty Ltd") == ["l1", "l3"]
+    assert named("Inglewood Health", user=ALEX) == ["l4", "l1"]
+    assert named("Nobody Ltd") == named("", "Inc.") == []
+
+
+@graph_test
+def test_more_learnings_than_fit_are_counted(graph):
+    for n in range(1, 34):
+        seed(graph, n, f"Corrie Dairy note {n}.", SAM, True)
+    found, left = serving.naming(run(graph), ["Corrie Dairy"], PROJECT, SAM)
+    assert (len(found.rows), left) == (30, 3)
 
 
 # --- hostile statements ------------------------------------------------------------------------------
