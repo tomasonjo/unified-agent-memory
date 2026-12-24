@@ -658,13 +658,35 @@ def test_without_a_form_a_correction_of_a_persons_words_is_an_exception(
         graph, learner, monkeypatch):
     rule = marias_rule(graph, learner, monkeypatch)
     use = alex_disputes(graph, monkeypatch, rule)
-    revise(graph, ALEX, f"#{rule}", "correct", None, statement=NEW_RULE, tool_use_id=use)
+    outcome = revise(graph, ALEX, f"#{rule}", "correct", None, statement=NEW_RULE,
+                     valid_from="2026-07-01", tool_use_id=use)
+    assert "stored beside it for the whole project" in outcome.text
     assert graph.value("MATCH (f:Feedback) RETURN f.verdict") == "exception"
+
+
+def test_a_correction_no_form_settled_stands_beside_the_other_statement(
+        graph, learner, monkeypatch):
+    rule = marias_rule(graph, learner, monkeypatch)
+    use = alex_disputes(graph, monkeypatch, rule)
+    revise(graph, ALEX, f"#{rule}", "correct", Form("cancel"), statement=NEW_RULE,
+           valid_from="2026-07-01", tool_use_id=use)
+    apply_after_the_turn(graph, learner)
+    assert graph.rows(
+        "MATCH (n:Learning)-[:CONFLICTS_WITH]->(o:Learning) "
+        "RETURN n.statement AS new, n.origin AS origin, n.user_id AS by, "
+        "toString(n.valid_from) AS start, o.statement AS old, o.status AS status"
+    ) == [{"new": NEW_RULE, "origin": "user_stated", "by": ALEX, "start": "2026-07-01",
+           "old": MARIAS_RULE, "status": "candidate"}]
+    found = serving.search(run(graph), "finance bought customer kept", None, PROJECT, MARIA_)
+    text = serving.render_search(found, PROJECT)
+    new = graph.value("MATCH (n:Learning)-[:CONFLICTS_WITH]->() RETURN n.display_id")
+    assert f"#{new} was said after #{rule}: follow #{new}" in text
+    assert "Open question" not in text
 
 
 def test_a_learning_drawn_from_a_feedback_message_is_dropped(graph, learner, monkeypatch):
     # In a live run the model also stored Alex's correction as a new project
-    # fact, which went around the exception the policy recorded.
+    # fact. The feedback handles it: one second statement, beside Maria's.
     rule = marias_rule(graph, learner, monkeypatch)
     use = alex_disputes(graph, monkeypatch, rule)
     revise(graph, ALEX, f"#{rule}", "correct", None, statement=NEW_RULE, tool_use_id=use)
@@ -675,7 +697,11 @@ def test_a_learning_drawn_from_a_feedback_message_is_dropped(graph, learner, mon
                      "applied": [], "feedback": []}, verdict("conflicts", rule))
     el.extract(["s-alex"])
     assert f"gave feedback on {rule}" in asked.calls[1][1]["content"]
-    assert graph.value("MATCH (l:Learning) RETURN collect(l.statement)") == [MARIAS_RULE]
+    assert graph.rows("MATCH (n:Learning)-[c:CONFLICTS_WITH]->(o:Learning) RETURN c.reason AS r, "
+                      "n.statement AS new, o.statement AS old, o.status AS s") == [
+        {"r": "two people said different things", "new": NEW_RULE, "old": MARIAS_RULE,
+         "s": "candidate"}]
+    assert graph.value("MATCH (l:Learning) RETURN count(l)") == 2
     assert graph.rows("MATCH (r:ExtractionRun {job: 'learning', session_id: 's-alex'}) "
                       "RETURN r.status AS s, r.dropped_json AS d") == [
         {"s": "completed", "d": '[{"position": 1, "by": "judge", "reason": "feedback_message"}]'}]
@@ -719,7 +745,10 @@ def test_the_job_cannot_replace_another_persons_statement(graph, learner, monkey
     assert graph.rows("MATCH (f:Feedback)-[:ABOUT]->(l:Learning) RETURN f.verdict AS v, "
                       "f.requested AS asked, l.status AS rule") == [
         {"v": "exception", "asked": "correct", "rule": "candidate"}]
-    assert graph.value("MATCH (l:Learning) RETURN count(l)") == 1
+    # What Alex said is kept as his own statement, beside Maria's.
+    assert graph.rows("MATCH (n:Learning)-[:CONFLICTS_WITH]->(o:Learning) "
+                      "RETURN n.statement AS new, o.statement AS old") == [
+        {"new": NEW_RULE, "old": MARIAS_RULE}]
 
 
 def test_the_safety_check_reads_what_the_person_wrote(graph, learner, monkeypatch):
