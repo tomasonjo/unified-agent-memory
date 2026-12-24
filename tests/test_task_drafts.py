@@ -725,11 +725,20 @@ def test_an_agents_replacement_does_not_override_an_approved_line(brief):
     ("SET l.status = 'stale', l.stale_reason = 'The term list moved.'",
      "may no longer hold: The term list moved."),
     ("CREATE (l)-[:CONFLICTS_WITH]->(:Learning {id: 'x', display_id: 'l77', status: 'candidate', "
+     "scope: 'project', "
      "statement: 'List payers only.'})", "open conflict with #l77: “List payers only.”"),
 ])
 def test_other_changes_of_a_source_are_told(brief, change, said):
     brief.session.run(f"MATCH (l:Learning {{display_id: 'l1'}}) {change}").consume()
     assert said in deliver(brief)
+
+
+@graph_test
+def test_a_private_preference_stays_out_of_the_notice_about_a_source(brief):
+    learned(brief, "l77", "I want payers only.", scope="user")
+    brief.session.run("MATCH (a:Learning {display_id: 'l1'}), (b:Learning {display_id: 'l77'}) "
+                      "CREATE (b)-[:CONFLICTS_WITH]->(a)").consume()
+    assert "payers only" not in deliver(brief)
 
 
 @graph_test

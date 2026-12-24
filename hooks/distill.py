@@ -125,7 +125,8 @@ RETURN DISTINCT m.id AS id
 CANDIDATES = """
 MATCH (l:Learning)
 WHERE l.id IN $ids AND l.status = 'trusted'
-  AND NOT EXISTS { MATCH (l)-[:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served }
+  AND NOT EXISTS { MATCH (l)-[:CONFLICTS_WITH]-(o:Learning)
+                   WHERE o.status IN $served AND o.scope = 'project' }
 RETURN l {.id, .display_id, .statement, .kind, .origin, .created_at} AS l
 ORDER BY l.created_at, l.id
 """

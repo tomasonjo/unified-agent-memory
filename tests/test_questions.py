@@ -400,6 +400,19 @@ def test_a_private_learnings_question_stays_with_its_owner(graph, monkeypatch):
 
 
 @pytest.mark.graph
+def test_a_project_question_does_not_quote_a_private_learning(graph, monkeypatch):
+    Run(graph)
+    store_learning(graph)
+    store_learning(graph, "I skip Greywell Care.", scope="user", ref="l2", user=MARIA)
+    graph.session.run("MATCH (a:Learning {id: 'l1'}), (b:Learning {id: 'l2'}) "
+                      "CREATE (b)-[:CONFLICTS_WITH]->(a)").consume()
+    Run(graph).report({"text": SIGNER, "about": ["l1"]})
+    monkeypatch.setenv("UAM_USER_ID", ETHAN)
+    block, _ = hook(graph, "UserPromptSubmit", uuid.uuid4().hex, prompt="what is q1?")
+    assert "clinic manager" in block and "I skip" not in block
+
+
+@pytest.mark.graph
 def test_a_settled_conflict_is_no_longer_asked_about(graph):
     Run(graph)
     store_learning(graph)

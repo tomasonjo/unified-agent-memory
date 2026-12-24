@@ -206,6 +206,8 @@ def publish(session, project: str, task: dict, by: str | None = None,
 HOLDS = ("candidate", "trusted")
 PERSON_ORIGINS = ("user_stated", "user_confirmed")
 
+# A person's own preference that conflicts with a project learning is left
+# out: the notice about it would go to everyone who runs the task.
 SOURCE_ROWS = """
 MATCH (l:Learning)
 WHERE (l.id IN $ids OR l.display_id IN $refs)
@@ -213,7 +215,7 @@ WHERE (l.id IN $ids OR l.display_id IN $refs)
 RETURN l {.id, .display_id, .statement, .status, .origin, .stale_reason} AS l,
        [(l)-[:MERGED_INTO]->(m:Learning) | m.id] AS merged,
        [(n:Learning)-[:SUPERSEDES]->(l) | n.id] AS newer,
-       [(l)-[r:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served |
+       [(l)-[:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served AND o.scope = 'project' |
           {display_id: o.display_id, id: o.id, statement: o.statement,
            origin: o.origin}] AS conflicts
 """

@@ -356,6 +356,15 @@ def test_a_learning_in_an_open_conflict_waits(brief):
 
 
 @graph_test
+def test_a_private_preference_keeps_no_project_learning_out_of_a_draft(brief):
+    learned(brief, "l12", session="s-run")
+    learned(brief, "l13", "I want users only.", scope="user")
+    brief.session.run("MATCH (a:Learning {display_id: 'l12'}), (b:Learning {display_id: 'l13'}) "
+                      "CREATE (b)-[:CONFLICTS_WITH]->(a)").consume()
+    assert ready(brief) == ["l12"]
+
+
+@graph_test
 def test_agents_reports_need_the_sessions_of_two_people(brief):
     learned(brief, "l12", session="s-run", origin="agent_reported")
     run_session(brief, "s-again", MARIA)

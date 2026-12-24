@@ -228,9 +228,12 @@ MATCH (l:Learning {id: id})
 MERGE (q)-[:ABOUT]->(l)
 """
 
+# The question goes to the project's people, so a person's own preference
+# that conflicts with a project learning stays out of it.
 IN_CONFLICT = """
 MATCH (a:Learning)-[:CONFLICTS_WITH]-(b:Learning)
 WHERE a.id IN $ids AND a.status IN $served AND b.status IN $served
+  AND (b.scope = a.scope OR a.scope = 'user')
 RETURN collect(DISTINCT a.id) + collect(DISTINCT b.id) AS ids
 """
 
