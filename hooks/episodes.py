@@ -861,9 +861,9 @@ def expand(
 
 # --- recall -------------------------------------------------------------------
 
-RECAP_SESSIONS = 3
-RECAP_OBSERVATIONS = 5
-OWN_PROGRESS_CHARS = 300
+RECAP_SESSIONS = 2
+RECAP_OBSERVATIONS = 4
+OWN_PROGRESS_CHARS = 160
 RECALL_BLOCK_CHARS = 3000
 DELIVERY_BLOCK_CHARS = 8000
 
@@ -877,11 +877,18 @@ FRAMING = (
 # Recap rows carry what a delivery record needs as well: ``key``, the
 # stored id of the delivered memory. Only records extraction wrote are
 # selected (they have a display id), and never the receiving session's own.
-RECAP_SUMMARIES = """
+# A scheduled run that nobody answered reports to a person by its output.
+# In the recap it took the places of what people had said since the last
+# run, and the next run read its open points as questions to ask.
+ATTENDED = """NOT (coalesce(s.scheduled, false) AND NOT EXISTS {
+    MATCH (s)-[:HAS_EVENT]->(:SessionEvent {event_name: 'UserPromptSubmit',
+                                            prompt_origin: 'user'}) })"""
+RECAP_SUMMARIES = f"""
 MATCH (sum:SessionSummary)
 WHERE sum.project_id = $project AND sum.session_id <> $session_id
 MATCH (s:Session)-[:HAS_SUMMARY]->(sum)
 WHERE s.display_id IS NOT NULL AND ($user IS NULL OR s.user_id = $user)
+  AND {ATTENDED}
 WITH s, sum ORDER BY sum.source_end DESC LIMIT $limit
 RETURN 'session' AS kind, s.display_id AS display_id, s.session_id AS ref,
        'session' AS type, sum.headline AS text, s.user_id AS user,
@@ -890,10 +897,11 @@ RETURN 'session' AS kind, s.display_id AS display_id, s.session_id AS ref,
 
 # Observations from one window share their source_end; the id, which ends
 # in the output position, keeps them in the order they were written.
-RECAP_OBSERVATIONS_QUERY = """
+RECAP_OBSERVATIONS_QUERY = f"""
 MATCH (node:Observation)
 WHERE node.project_id = $project AND node.session_id <> $session_id
   AND node.display_id IS NOT NULL
+MATCH (s:Session {{session_id: node.session_id}}) WHERE {ATTENDED}
 WITH node ORDER BY node.source_end DESC, node.id LIMIT $limit
 RETURN 'observation' AS kind, node.display_id AS display_id, node.id AS ref,
        node.type AS type, node.title AS text, null AS user,
@@ -937,8 +945,9 @@ def session_state(run, session_id: str) -> dict | None:
 def recap_rows(run, project: str, session_id: str, user: str | None) -> dict:
     """What the session-start recap shows, selected by recency alone.
 
-    Up to three other sessions of the project with a summary and up to five
-    observations from other sessions, newest source first. The current
+    Up to two other sessions of the project with a summary and up to four
+    observations from other sessions, newest source first, none from a
+    scheduled run that nobody answered. The current
     user's own most recent other session is included even when it is not
     among the newest, so where they left off can be shown; other people's
     progress stays inside their summaries.
