@@ -9,6 +9,9 @@ Prints one line per check, ``ok``, ``warn`` or ``FAIL``, and exits 1 when a
 check failed. It reads the connection the hooks read and never prints a
 password or a key: a setting is reported as set or not set.
 
+``--mail`` also logs in to the mail account that scheduled runs report from.
+It sends nothing.
+
 ``--session ID`` also counts the events captured for that session, which
 shows whether the capture hook is writing.
 """
@@ -30,7 +33,9 @@ from common import (  # noqa: E402
     graph_driver,
     load_env,
     neo4j_config,
+    user_id,
 )
+import notices  # noqa: E402
 
 CONNECTION_KEYS = ("NEO4J_URI", "NEO4J_USERNAME", "NEO4J_PASSWORD", "NEO4J_DATABASE")
 SALES_LABELS = ("Customer", "Subscription", "Payment", "Opportunity")
@@ -129,13 +134,44 @@ def check_background_llm() -> None:
         report("warn", "background jobs use the claude CLI, which is not on the PATH")
 
 
+def check_mail(login: bool) -> None:
+    """The account that scheduled runs report from. Nothing is sent."""
+    try:
+        account = notices.account()
+    except notices.Settings as error:
+        report("FAIL", f"mail from scheduled runs: {error}")
+        return
+    if account is None:
+        report("ok", "no mail account is set; reports of scheduled runs wait for the next session")
+        return
+    report("ok", f"scheduled runs report by mail through {account.host}, port {account.port}")
+    if account.sender.lower() == account.to.lower():
+        report("warn", "UAM_MAIL_FROM and UAM_MAIL_TO are the same address; give the agent an account of its own")
+    elif account.sender.lower() == user_id().lower():
+        report("warn", "UAM_MAIL_FROM is your own address; give the agent an account of its own")
+    if account.to.lower() != user_id().lower():
+        report("warn", "UAM_MAIL_TO is not the address of the memory user; mails leave out what only that user may read")
+    if account.user and not account.password:
+        report("warn", "UAM_MAIL_USER is set and UAM_MAIL_PASSWORD is not")
+    if not login:
+        return
+    try:
+        notices.connect(account).quit()
+    except Exception as error:
+        report("FAIL", f"mail account: {notices.describe(error)}")
+    else:
+        report("ok", "the mail server accepts the login; nothing was sent")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--session", help="also count the events captured for this session id")
+    parser.add_argument("--mail", action="store_true", help="also log in to the mail account; sends nothing")
     args = parser.parse_args()
     check_settings()
     check_graph(args.session)
     check_background_llm()
+    check_mail(args.mail)
     sys.exit(1 if failed else 0)
 
 

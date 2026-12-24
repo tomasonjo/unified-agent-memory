@@ -41,10 +41,26 @@ file themselves.
    - The `claude` CLI not on the PATH: the background jobs that build
      episodes and learnings cannot run until it is, or until another
      backend is set in the same file.
-5. When this session has no captured events but the connection works, the
+   - The mail lines: see step 5.
+5. Mail from scheduled runs is optional. Offer it when the person has a
+   scheduled task or asks about one. A run that nobody attends then reports
+   by mail, one mail per run and only with news. The person answers in a
+   session, since nothing reads the mailbox.
+   - Ask them to make a mail account for the agent, never to use their own,
+     and to fill in the `UAM_MAIL_` lines of the same file themselves:
+     `UAM_MAIL_HOST`, `UAM_MAIL_USER`, `UAM_MAIL_PASSWORD` (many providers
+     want an app password), and `UAM_MAIL_TO`, which is their address. Do
+     not make the account, and do not ask for its password.
+   - Run the check once more with `--mail`. It logs in and sends nothing.
+   - A scheduled run cannot answer a permission prompt. The memory tools it
+     calls, `report_run` above all, have to be allowed in the project's
+     settings first: `mcp__plugin_unified-agent-memory_memory`. Say which
+     rule it is and add it only when the person agrees. One run started by
+     hand shows whether anything else still asks.
+6. When this session has no captured events but the connection works, the
    hooks started before the settings were right. Ask the person to start a
    new session and run this skill once more.
-6. Report what works in three or four lines. Then offer the project plugin
+7. Report what works in three or four lines. Then offer the project plugin
    once: `claude plugin install renewal-analysis@uam` adds the sales data
    connection and the renewal brief that the book's examples use, and its
    own `setup` skill loads the sample data. Install it only when the
