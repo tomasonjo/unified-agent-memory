@@ -1141,6 +1141,30 @@ def test_a_written_file_brings_what_is_stored_about_its_customers(graph):
     assert "pays in euros" in write("Edit", 3, tool_input=edit)
 
 
+@graph_test
+def test_a_written_file_that_names_its_reader_brings_nothing_about_other_customers(graph):
+    seed(graph, 1, "Complaints from Heronsgate Digital go straight to Ethan Brooks.", SAM, True)
+    seed(graph, 2, "Dana Whitlock signs for Wadebridge Group.", SAM, True)
+    for n, user in enumerate((SAM, "ethan@company.com")):
+        graph.session.run("MERGE (s:Session {session_id: $s}) SET s.user_id = $u, s.project_id = $p",
+                          s=f"s-{n}", u=user, p=PROJECT)
+
+    def named(text):
+        return [row["l"]["display_id"] for row in
+                serving.named_in(run(graph), text, PROJECT, SAM, "s-0")]
+
+    assert named("Renewal brief for Ethan Brooks") == []
+    assert named("For Ethan Brooks: Heronsgate Digital Ltd. ends on Nov 5") == ["l1"]
+    assert named("Write to Dana Whitlock") == ["l2"]  # she is not a user
+
+
+def test_a_colleague_is_known_by_the_usual_forms_of_an_address():
+    for user in ("ethan", "ethan brooks", "ethanbrooks", "ebrooks"):
+        assert serving.is_colleague("ethan brooks", {user})
+    assert not serving.is_colleague("ethan brooks", {"sam", "brooks"})
+    assert not serving.is_colleague("10099", {"10099"})
+
+
 # --- hostile statements ------------------------------------------------------------------------------
 
 

@@ -698,13 +698,27 @@ def naming(run, names: list[str], project: str, user: str, kind: str | None = No
 
 WRITTEN_LIMIT = 8
 COMMON_NAME = 10  # a name in more learnings than this says little about one record
+COLLEAGUES = """
+MATCH (s:Session) WHERE s.project_id = $project AND s.user_id IS NOT NULL
+RETURN DISTINCT s.user_id AS user
+"""
+
+
+def is_colleague(key: str, users: set[str]) -> bool:
+    """Whether a folded name belongs to a user, going by the usual forms
+    of an address: ethan@, ethan.brooks@, ethanbrooks@, or ebrooks@."""
+    words = key.split()
+    return len(words) >= 2 and bool(users & {
+        words[0], " ".join(words), "".join(words), words[0][0] + words[-1]})
 
 
 def named_in(run, text: str, project: str, user: str, session_id: str,
              limit: int = WRITTEN_LIMIT) -> list[dict]:
     """Learnings about a record that ``text`` names, which the main agent
     has not received yet. The names, and ids of five digits or more, come
-    from the learnings, so no list of customers is needed. The rarest names come first."""
+    from the learnings, so no list of customers is needed. The rarest names
+    come first. A person who works in the project does not count as a
+    record: a brief names its reader every time."""
     from maintenance import _fold, _names, mentions, name_key
 
     folded = f" {_fold(text)} "
@@ -716,9 +730,11 @@ def named_in(run, text: str, project: str, user: str, session_id: str,
         for key in {name_key(name) for name in _names(said)} | ids:
             if f" {key} " in folded:
                 named.setdefault(key, []).append(row["id"])
+    users = {_fold(str(row["user"]).split("@")[0]).strip()
+             for row in run(COLLEAGUES, project=project)} if named else set()
     score: dict[str, float] = {}
-    for ids in named.values():
-        if len(ids) <= COMMON_NAME:
+    for name, ids in named.items():
+        if len(ids) <= COMMON_NAME and not is_colleague(name, users):
             for key in ids:
                 score[key] = max(score.get(key, 0), 1 / len(ids))
     if not score:
