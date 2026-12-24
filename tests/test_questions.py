@@ -300,7 +300,8 @@ def test_a_question_that_was_put_off_is_left_alone(graph):
     assert "stays open" in answer(graph, here, "q1", words, outcome="later",
                                   text="Write to the clinic.")
     assert status(graph) == "open"
-    assert "Until it is answered: Write to the clinic." in Run(graph, "August 31, 2026").block
+    block = Run(graph, "August 31, 2026").block
+    assert "Until it is answered: Write to the clinic." in block and "leave it out" in block
     rows = questions.open_for(episodes.reader(graph.session), MARIA)
     assert questions.for_screen(rows, PROJECT) == ""
     assert "They put it off" in questions.render_session(rows, PROJECT, MARIA)
@@ -438,6 +439,9 @@ def test_a_run_cannot_repeat_a_waiting_question_by_calling_it_another(graph):
     second = Run(graph, "August 31, 2026")
     said = second.report({"text": SIGNER, "differs_from": ["q1"]})
     assert "already waits for an answer as q1" in said and f"for {ETHAN}" in said
+    again = answer(graph, person(graph, "for q1, ask Ethan"), "q1", "ask Ethan",
+                   outcome="ask_someone_else", to="Ethan")
+    assert f"waits for {ETHAN} already" in again
     assert graph.value("MATCH (q:Question) RETURN count(q)") == 1
 
 

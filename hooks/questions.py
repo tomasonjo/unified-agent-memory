@@ -534,6 +534,8 @@ def render_run(rows: list[dict], user: str) -> str:
         lines += [f"- {q['display_id']} · asked {episodes.age(q['created_at'])} · “{q['text']}”"
                   + (f" Until it is answered: {q['meanwhile']}" if q.get("meanwhile") else "")
                   + (f" It waits for {q['for_user']}." if q["for_user"] != user else "")
+                  + (" They put it off, so leave it out of the report." if q.get("put_off_at")
+                     else "")
                   + _suggestion(q) for q in waiting]
         lines.append("Keep to what was done until now for these, unless it could be wrong today.")
     return "\n".join(lines)
@@ -863,6 +865,9 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
     if found is None:
         return (f"The quote is not in a message that a person wrote in this session, so {name} "
                 "stays as it is. Copy the words of theirs that answer it, or ask them.")
+    if (outcome == "ask_someone_else" and q["for_user"] != user and q["for_user"] in
+            [p for p in person(run, q["project_id"], to or "")]):
+        return f"{name} waits for {q['for_user']} already. Nothing changed."
     if not shown_before(run, [q["id"]], found["event_id"]):
         return (f"This session had not shown {name} when the person wrote that. Put it to them "
                 f"now: “{q['text']}” Say what you take their answer to be, and call this again "
