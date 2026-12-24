@@ -594,7 +594,9 @@ with one relation:
   for the same record restate each other when the fact is the
   reason for the instruction: "Printer 14 is out of order" and "Do
   not send jobs to the second-floor printer, it is broken", when
-  printer 14 is on the second floor
+  printer 14 is on the second floor. Two statements that treat one
+  single record the same way restate each other even when only one
+  of them names a measure or gives the reason
 - conflicts: both describe the same thing for the same period,
   and they cannot both hold
 - differs: they look alike but describe different things; say
@@ -614,8 +616,9 @@ against is not met, whatever the statement says. When a condition
 is not met and the statement still gives the rule's result, the
 relation is conflicts, not differs: a person has to say which
 holds. When every condition is met and both give one result, the
-relation is differs: one case of a rule is not the rule. Check
-archived rules too: they answer for the period they held.
+relation is differs: a rule that covers many records says more than
+its result for one of them. Check archived rules too: they answer
+for the period they held.
 
 Answer for every pair whose learnings mention the same record, for
 every pair about a measure of the same name, whoever uses it, and
