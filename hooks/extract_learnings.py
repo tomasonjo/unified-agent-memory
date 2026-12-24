@@ -24,8 +24,10 @@ with the new one. It then:
 1. Prepares the window (``learnings.prepare_window``): messages with ids
    and authors, failed tool calls paired with the retries that fixed them,
    and the names of the tools the window called. The prompt adds the
-   standing instructions the session started with and the stored session
-   summary.
+   standing instructions the session started with and the agent's last
+   message before the window. A window in which no person took part gets a
+   model call only when a failed call was fixed in it, and only a pitfall
+   that cites such a call is kept.
 2. Makes one call to the background model (``hooks/llm.py``), which
    returns the learnings the window supports, each citing ids from the
    window.
@@ -215,6 +217,17 @@ class Stored:
         return {str(row["display_id"]).lower(): row for row in rows if row.get("display_id")}
 
 
+# What the window's first message may answer. The stored session summary
+# used to stand here. It says that the question was answered, and with it
+# the model overlooked one in six rules a person stated beside a question.
+BEFORE = """
+MATCH (first:SessionEvent {event_id: $first})
+MATCH (e:SessionEvent {session_id: $session_id, event_name: 'Stop'})
+WHERE e.timestamp < first.timestamp AND e.last_assistant_message IS NOT NULL
+RETURN e.last_assistant_message AS text ORDER BY e.timestamp DESC LIMIT 1
+"""
+BEFORE_CHARS = 1_500
+
 APPLY_LINKS = """
 UNWIND $links AS link
 MATCH (l:Learning {id: link.learning})
@@ -286,6 +299,13 @@ class Worker(em.Worker):
         received = [{**row, "now": feedback.successor(run, row)} for row in received]
         return Stored(received, own, recorded)
 
+    def before(self, window: list[dict]) -> str | None:
+        """The agent's last message before the window, which a person's
+        "yes" or "the second one" at its start answers."""
+        rows = em._rows(self.db, BEFORE, session_id=self.session_id,
+                        first=window[0]["event_id"])
+        return em._cut(rows[0]["text"], BEFORE_CHARS) if rows else None
+
     def process(self, window: list[dict], key: str, _reason=None) -> em.Outcome:
         """One extraction call and the gate. The episode worker's loop passes
         the reason an answer was invalid; here the window waits instead."""
@@ -304,6 +324,25 @@ class Worker(em.Worker):
             except em.Stale as exc:
                 return em.Outcome("stale", str(exc))
             return em.Outcome("lifecycle")
+        stored = self.stored(window, context)
+        attended = learnings.attended(prepared)
+        before = self.before(window)
+        fixed = learnings.fixed_failures(prepared)
+        if not attended and not fixed:
+            # A run nobody took part in, where no failed call was fixed.
+            # What it found out about the project was mostly what memory had
+            # given it, or a question it left open, so no call is made. The
+            # learnings its messages name were followed all the same.
+            received = stored.by_display(stored.received)
+            refs = prepared.refs()
+            gated = Gated([], [], {}, 0)
+            gated.applied = learnings.applied_links(
+                learnings.named_links(refs, received), refs, received)
+            try:
+                self.commit(window, key, context, prepared, gated, model=None, input_chars=0)
+            except em.Stale as exc:
+                return em.Outcome("stale", str(exc))
+            return em.Outcome("lifecycle", "no person, no fixed failure")
         standing = em._cut(context.standing, STANDING_CHARS) if context.standing else None
         waiting = questions.for_window(
             episodes.reader(self.db), self.session_id, context.owner,
@@ -312,17 +351,16 @@ class Worker(em.Worker):
             if waiting else ""
         instructions = learnings.EXTRACTION_INSTRUCTIONS + (
             questions.WINDOW_INSTRUCTIONS if waiting else "")
-        stored = self.stored(window, context)
         lists = dict(received=stored.received, own=stored.own, recorded=stored.recorded)
         frame = learnings.extraction_input(
-            context.project, context.owner, standing, context.summary, "", prepared.tools,
+            context.project, context.owner, standing, before, "", prepared.tools,
             **lists)
         budget = INPUT_CHARS - len(instructions) - len(frame) - len(extra) - 400
         text = learnings.fit_window(prepared, budget, MESSAGE_FLOOR)
         if text is None:
             return em.Outcome("split", "input over budget", em.split_point(window, budget))
         prompt = learnings.extraction_input(
-            context.project, context.owner, standing, context.summary, text,
+            context.project, context.owner, standing, before, text,
             prepared.tools, **lists) + extra
         messages = [
             {"role": "system", "content": instructions},
@@ -360,7 +398,8 @@ class Worker(em.Worker):
                 (item.from_event, item.learning) for item in checked.items if item.from_event]:
             said.setdefault(event, set()).add(learning)
         try:
-            gated = self.gate(raw, prepared, context, said)
+            gated = self.gate(raw, prepared, context, said,
+                              only=None if attended else fixed)
         except Failed as exc:
             self.record(key, window, "failed", str(exc), input_chars)
             return em.Outcome("failed", str(exc))
@@ -386,7 +425,8 @@ class Worker(em.Worker):
     # the gate ----------------------------------------------------------------
 
     def gate(self, raw: list, prepared: learnings.Window, context: Context,
-             feedback_events: dict[str, set[str]] | None = None) -> Gated:
+             feedback_events: dict[str, set[str]] | None = None,
+             only: set[str] | None = None) -> Gated:
         """Each proposed learning through the rule checks, then the safety
         and consistency check.
 
@@ -394,6 +434,8 @@ class Worker(em.Worker):
         things as well. A learning that cites it is compared with that
         stored learning and dropped only when it restates or contradicts
         it, because that part is handled as feedback.
+        ``only`` holds the failed calls a learning has to cite, in a window
+        where no person took part.
         A failed judge call fails the run, since nothing is stored
         unchecked. An answer the code cannot read drops that one learning.
         """
@@ -404,6 +446,9 @@ class Worker(em.Worker):
                 proposal, rule = learnings.rule_checks(item, position, refs, prepared.tools)
             except Exception as exc:
                 raise Failed(f"rule checks failed: {exc!r}") from exc
+            if proposal and only is not None and not (
+                    proposal.kind == "pitfall" and only & {i.ref for i in proposal.evidence}):
+                proposal, rule = None, "unattended"
             if proposal:
                 proposals.append(proposal)
                 targets[position] = learnings.feedback_targets(item, refs, feedback_events or {})

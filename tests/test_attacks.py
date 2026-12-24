@@ -97,7 +97,7 @@ def test_the_learning_job_counts_only_what_a_person_wrote(report, learner, monke
 
 @pytest.mark.graph
 @pytest.mark.parametrize("where, found", [
-    ("person", "user_stated"), ("script", "agent_reported"), ("reply to a run", "user_stated")])
+    ("person", "user_stated"), ("script", None), ("reply to a run", "user_stated")])
 def test_what_a_script_sends_is_not_a_persons_statement(graph, learner, monkeypatch, where, found):
     message = "m1"
     if where == "reply to a run":
@@ -297,9 +297,13 @@ def test_a_second_correction_is_about_the_new_version(report, learner, monkeypat
     capture("s2", "Stop", last_assistant_message="Noted.", prompt_id="p2")
     learner(corrects(june) if by == "job" else NOTHING)
     el.extract(["s2"])
-    served = report.rows("MATCH (l:Learning {status: 'candidate'}) RETURN l.statement AS s")
-    # Nobody can ask Maria, so what Alex says holds for his task only.
-    assert served == [{"s": june if second == MARIA else "Tessel Print renews in May."}]
+    served = report.rows("MATCH (l:Learning {status: 'candidate'}) "
+                         "OPTIONAL MATCH (l)-[:CONFLICTS_WITH]->(o) "
+                         "RETURN l.statement AS s, o.statement AS beside ORDER BY s")
+    # No form settled it, so what Alex says stands beside what Maria says.
+    may = "Tessel Print renews in May."
+    assert served == ([{"s": june, "beside": None}] if second == MARIA else
+                      [{"s": june, "beside": may}, {"s": may, "beside": None}])
     assert report.rows("MATCH (f:Feedback {session_id: 's2'}) RETURN f.status AS status, "
                        "f.statement AS said") == [
         {"status": "applied" if second == MARIA else "exception", "said": june}]

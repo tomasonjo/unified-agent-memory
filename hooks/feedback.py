@@ -30,7 +30,10 @@ never held)::
     (:Feedback)-[:PRODUCED]->(:Learning)            the new version
 
 Feedback statuses: ``accepted`` waits for the writer, ``applied`` is done,
-``exception`` is recorded only, ``dismissed`` was declined. Queries go
+``exception`` leaves the learning as it is, ``dismissed`` was declined. An
+exception with ``applies_to: "open"`` is a correction of another person's
+words that no form settled; the writer stores it as a second statement
+that ``CONFLICTS_WITH`` the first. Queries go
 through a ``run(cypher, **params)`` callable or a transaction; the module
 imports with the standard library alone.
 """
@@ -172,6 +175,13 @@ class Item:
         return feedback_id(self.learning, self.verdict, self.session_id,
                            self.from_event, self.statement, self.source)
 
+    def unsettled(self, requested: str) -> None:
+        """A change to another person's words that nobody signed off. The
+        learning stays; a corrected statement is stored beside it as this
+        person's own, so later work sees both."""
+        self.status, self.requested, self.verdict = "exception", requested, "exception"
+        self.applies_to = "open" if requested == "correct" and self.statement else "task"
+
     def props(self) -> dict:
         props = {
             "id": self.id, "verdict": self.verdict, "status": self.status,
@@ -243,7 +253,8 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
     prompt the session's owner typed, and the target must be a learning
     the session received, or one of the owner's own user learnings. A
     correction or retraction of another person's statement cannot be
-    asked about after the turn, so it is recorded as an exception.
+    asked about after the turn: the statement stays, and a correction is
+    stored beside it (see ``Item.unsettled``).
     """
     items, dropped = [], []
     for position, entry in enumerate(raw if isinstance(raw, list) else [], start=1):
@@ -281,20 +292,19 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
             dropped.append({"position": position, "reason": "no_statement"})
             continue
         valid_from = _date(entry.get("valid_from"))
-        status, requested = "accepted", None
-        if verdict in ("correct", "retract") and policy(learning, owner) == "ask":
-            status, requested, verdict = "exception", verdict, "exception"
-        elif verdict == "exception":
-            status = "exception"
-        items.append(Item(
+        ask = verdict in ("correct", "retract") and policy(learning, owner) == "ask"
+        item = Item(
             learning=learning["id"], verdict=verdict, user=owner, session_id=session_id,
-            project=project, source="extraction", status=status,
+            project=project, source="extraction",
+            status="exception" if verdict == "exception" else "accepted",
             from_event=message.event_id,
-            statement=statement if "correct" in (verdict, requested) else None,
+            statement=statement if verdict == "correct" else None,
             valid_from=valid_from if verdict == "correct" else None,
             reason=_clean(entry.get("reason")).lower() or None if verdict != "confirm" else None,
-            requested=requested,
-        ))
+        )
+        if ask:
+            item.unsettled(verdict)
+        items.append(item)
     return Checked(items, dropped)
 
 
@@ -310,11 +320,13 @@ def reason_for(item: dict) -> str:
 # --- applying feedback ----------------------------------------------------------
 
 ACCEPTED = """
-MATCH (f:Feedback {status: 'accepted', session_id: $session_id})-[:ABOUT]->(l:Learning)
+MATCH (f:Feedback {session_id: $session_id})-[:ABOUT]->(l:Learning)
+WHERE f.status = 'accepted' OR (f.status = 'exception' AND f.applies_to = 'open'
+                                AND NOT EXISTS { (f)-[:PRODUCED]->(:Learning) })
 OPTIONAL MATCH (f)-[:FROM_EVENT]->(e:SessionEvent)
 OPTIONAL MATCH (f)-[:ANSWERED_AT]->(a:SessionEvent)
 RETURN f {.id, .verdict, .statement, .reason, .answer, .user_id, .session_id,
-          .project_id, .valid_from, .created_at} AS f,
+          .project_id, .valid_from, .created_at, .applies_to} AS f,
        l.id AS about, e.event_id AS from_event, e.timestamp AS said_at, a.event_id AS answered
 ORDER BY f.created_at
 """
@@ -346,9 +358,18 @@ MATCH (f:Feedback {id: $id}), (l:Learning {id: $learning})
 SET l.status = 'retracted', l.retracted_at = datetime(), f.reason = $reason
 """
 
+_REPLACES = """MERGE (l)-[s:SUPERSEDES]->(old)
+SET s.reason = $reason, s.recorded_at = datetime(), s.by = f.user_id, s.feedback = f.id
+SET old.status = CASE WHEN $reason = 'mistaken' THEN 'retracted' ELSE 'archived' END,
+    old.valid_until = CASE WHEN $reason = 'outdated' THEN coalesce(l.valid_from, old.valid_until)
+                           ELSE old.valid_until END"""
+_DIFFERS = f"""MERGE (l)-[s:CONFLICTS_WITH]->(old)
+SET s.reason = '{serving.DIFFERS}', s.recorded_at = datetime(),
+    s.date = l.valid_from"""
+
 # The new version takes the old one's labels; the person's words, and the
 # form's answer when there was one, are its evidence.
-NEW_VERSION = """
+_NEW = """
 MATCH (f:Feedback {id: $id}), (old:Learning {id: $learning})
 MATCH (r:ExtractionRun {id: $run_id})
 MERGE (u:User {user_id: f.user_id})
@@ -383,17 +404,17 @@ FOREACH (_ IN CASE WHEN a IS NULL THEN [] ELSE [1] END |
   MERGE (l)-[x:EVIDENCED_BY]->(a) ON CREATE SET x.role = 'user', x.ref = 'form',
                                                  x.run_id = $run_id)
 WITH f, old, l
-MERGE (l)-[s:SUPERSEDES]->(old)
-SET s.reason = $reason, s.recorded_at = datetime(), s.by = f.user_id, s.feedback = f.id
-SET old.status = CASE WHEN $reason = 'mistaken' THEN 'retracted' ELSE 'archived' END,
-    old.valid_until = CASE WHEN $reason = 'outdated' THEN coalesce(l.valid_from, old.valid_until)
-                           ELSE old.valid_until END
+%s
 WITH l, old
 MATCH (l)-[:EVIDENCED_BY]->(ev:SessionEvent)
 WITH l, max(ev.timestamp) AS newest
 SET l.observed_at = coalesce(newest, datetime())
 RETURN l.id AS id
 """
+NEW_VERSION = _NEW % _REPLACES
+# A colleague's correction that no form settled: their statement stands
+# beside the one it disputes, which stays as it is.
+SECOND_STATEMENT = _NEW % _DIFFERS
 
 MARK_APPLIED = """
 MATCH (f:Feedback {id: $id})
@@ -478,6 +499,7 @@ def apply(tx, rows: list[dict], run_id: str, next_display_ids, embeddings: dict)
             run(MARK_EXCEPTION, id=f["id"], run_id=run_id)
             continue
         change = dict(id=f["id"], learning=old["id"])
+        beside = f.get("applies_to") == "open"
         if verdict == "separate":
             if merged:
                 applied.separated += maintenance.undo_merge(tx, about, f["user_id"], f["id"])
@@ -489,14 +511,19 @@ def apply(tx, rows: list[dict], run_id: str, next_display_ids, embeddings: dict)
         elif verdict == "retract":
             run(RETRACT, **change, reason=reason_for({**f, "valid_from": None}))
             applied.retracted += 1
-        elif verdict == "correct" and f.get("statement"):
+        elif (verdict == "correct" or beside) and f.get("statement"):
             learning_id = f"learning:{f['session_id']}:{f['id']}"
             number = next_display_ids(1)[0]
             props = version_props(f, old, learning_id, f"l{number}", embeddings.get(f["id"]))
-            run(NEW_VERSION, **change, run_id=run_id, props=props, reason=reason_for(f))
+            if beside:
+                props["reasoning"] = "A person said something else than the stored learning."
+            run(SECOND_STATEMENT if beside else NEW_VERSION, **change, run_id=run_id,
+                props=props, reason=reason_for(f))
+            applied.versions.append(learning_id)
+            if beside:
+                continue  # it stays an exception: nothing was replaced
             newer[old["id"]] = learning_id
             applied.corrected += 1
-            applied.versions.append(learning_id)
         run(MARK_APPLIED, id=f["id"], run_id=run_id)
     return applied
 
@@ -575,6 +602,10 @@ def _done(learning: dict, item: Item) -> str:
     name = f"#{learning.get('display_id')}"
     if item.status == "dismissed":
         return (f"The person kept {name} as it is. Work with: “{learning.get('statement')}”")
+    if item.status == "exception" and item.applies_to == "open":
+        return (f"{name} stays as the other person's statement, and what your user said is "
+                f"stored beside it for the whole project. Later work gets both and follows "
+                f"the later one. Work with “{item.statement}”")
     if item.status == "exception":
         rule = f" Work with “{item.statement}” here." if item.statement else ""
         return (f"{name} stays as it is for everyone else. Your correction is recorded "
@@ -660,11 +691,9 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
         item.status, item.applies_to = "exception", "task"
     elif verdict in ("correct", "retract") and policy(learning, user) == "ask":
         if run(DISMISSED_BEFORE, user=user, id=learning["id"])[0]["dismissed"]:
-            item.status, item.requested, item.verdict = "exception", verdict, "exception"
-            item.applies_to = "task"
+            item.unsettled(verdict)
         elif elicit is None:
-            item.status, item.requested, item.verdict = "exception", verdict, "exception"
-            item.applies_to = "task"
+            item.unsettled(verdict)
         else:
             stated_at = run(STATED_WHEN, id=learning["id"])[0]["at"]
             try:
@@ -692,9 +721,10 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
                 item.status = "dismissed"
             elif action == "decline":
                 item.status = "dismissed"
-            else:
-                # This task only, a dismissed form, or no form at all.
+            elif action == "accept":  # this task only
                 item.status, item.requested, item.verdict = "exception", verdict, "exception"
                 item.applies_to = "task"
+            else:  # a dismissed form, or no form at all
+                item.unsettled(verdict)
     write(record, item)
     return Outcome(_done(learning, item), item)

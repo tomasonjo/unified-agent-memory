@@ -24,7 +24,8 @@ import extract_learnings as el
 import feedback as fb
 import recall
 import serving
-from conftest import PROJECT, ROOT, capture, learning, turn, verdict
+import tasks
+from conftest import PROJECT, ROOT, beside_prompt, capture, learning, turn, verdict
 from test_learnings import (
     READ_CYPHER,
     SAM_OUTPUT,
@@ -128,15 +129,16 @@ def display(graph, statement_start: str) -> str:
 # --- rows, search, and expand ---------------------------------------------------
 
 
-def test_a_search_row_shows_status_origin_and_evidence_weight(graph, learner, monkeypatch):
+def test_a_search_row_says_who_stands_behind_the_learning(graph, learner, monkeypatch):
     sams_session(graph, learner, monkeypatch)
     found = serving.search(run(graph), "French Spanish renewal emails August", None,
                            PROJECT, SAM)
     text = serving.render_search(found, PROJECT)
     fact = display(graph, "Renewal emails")
     assert text.splitlines()[0].startswith(
-        f"#{fact} · fact · project · candidate · agent_reported · unconfirmed · "
-        "1 person · 1 session · Renewal emails sent to French and Spanish")
+        f"#{fact} · fact · project · noticed by an agent, not checked by a person · "
+        "Renewal emails sent to French and Spanish")
+    assert serving.NOTICED in text and serving.SAID not in text and "candidate" not in text and "unconfirmed" not in text
     assert text.endswith("expand_learning(id) opens one with its evidence.")
 
 
@@ -158,11 +160,11 @@ def test_expand_numbers_the_evidence_and_names_the_call_for_the_turn(
     fact = display(graph, "Renewal emails")
     text = serving.render_expand(run(graph), _id(graph, fact))
     lines = text.splitlines()
-    assert lines[0] == f"#{fact} · fact · project · candidate · agent_reported"
+    assert lines[0] == (f"#{fact} · fact · project · noticed by an agent, "
+                        "not checked by a person")
     assert "Evidence: 1 person · 1 session" in lines
     assert any(line.startswith(f"1. {SAM} · agent · “Five of the six") for line in lines)
     assert any(line.startswith(f"2. {SAM} · agent · “In 2025, every French") for line in lines)
-    assert "Last confirmed by a person: never" in lines
     assert "History: stored as new by the learning gate" in lines
     assert "Received by: no session yet" in lines
     assert lines[-1] == (f'expand_learning("#{fact}", evidence=1) reads the turn that '
@@ -213,8 +215,8 @@ def test_the_prompt_hook_delivers_a_matching_learning_once(
     fact = display(graph, "Renewal emails")
     lines = block.splitlines()
     assert lines[0] == f"Stored learnings that match this prompt, from {PROJECT}:"
-    assert lines[1].startswith(f"- #{fact} · fact · project · candidate")
-    assert "\n".join(lines[-4:]) == serving.FRAMING
+    assert lines[1].startswith(f"- #{fact} · fact · project · noticed by an agent")
+    assert "\n".join(lines[-4:]) == serving.NOTICED + "\n" + serving.FRAMING
     assert delivered(graph, "s-alex") == [fact]
     event = graph.rows("MATCH (l:Learning)-[x:INJECTED_AT]->(e:SessionEvent) "
                        "RETURN e.event_name AS name, x.channel AS channel, "
@@ -439,7 +441,25 @@ def test_a_confirmation_makes_the_origin_user_confirmed_and_counts_a_repeat(
            "words": "UserPromptSubmit"}]
     text = serving.render_search(serving.search(run(graph), "French Spanish August", None,
                                                 PROJECT, ALEX), PROJECT)
-    assert "1 repeat" in text and f"confirmed {datetime.now(timezone.utc).date().isoformat()}" in text
+    today = datetime.now(timezone.utc).date().isoformat()
+    assert f"#{fact} · fact · project · {ALEX} confirmed this on {today} · " in text
+
+
+@pytest.mark.parametrize("row, words", [
+    ({"l": {"origin": "user_stated"}, "said_by": [SAM], "said_at": datetime(2026, 8, 31)},
+     f"{SAM} said this on 2026-08-31"),
+    ({"l": {"origin": "user_stated"}, "said_by": [ALEX, SAM], "said_at": datetime(2026, 9, 2)},
+     f"{ALEX} and 1 other said this on 2026-09-02"),
+    ({"l": {"origin": "user_stated", "user_id": SAM}}, f"{SAM} said this"),
+    ({"l": {"origin": "user_confirmed", "confirmed_by": ALEX,
+            "confirmed_at": datetime(2026, 9, 3)}}, f"{ALEX} confirmed this on 2026-09-03"),
+    ({"l": {"origin": "agent_reported"}, "said_by": []},
+     "noticed by an agent, not checked by a person"),
+    ({"l": {"origin": "agent_reported", "status": "trusted"}},
+     "noticed by an agent, not checked by a person"),
+])
+def test_a_row_names_who_stands_behind_it(row, words):
+    assert serving.behind(row) == words
 
 
 def test_feedback_on_a_learning_the_session_never_received_is_dropped(
@@ -681,13 +701,37 @@ def test_without_a_form_a_correction_of_a_persons_words_is_an_exception(
         graph, learner, monkeypatch):
     rule = marias_rule(graph, learner, monkeypatch)
     use = alex_disputes(graph, monkeypatch, rule)
-    revise(graph, ALEX, f"#{rule}", "correct", None, statement=NEW_RULE, tool_use_id=use)
+    outcome = revise(graph, ALEX, f"#{rule}", "correct", None, statement=NEW_RULE,
+                     valid_from="2026-07-01", tool_use_id=use)
+    assert "stored beside it for the whole project" in outcome.text
     assert graph.value("MATCH (f:Feedback) RETURN f.verdict") == "exception"
+
+
+def test_a_correction_no_form_settled_stands_beside_the_other_statement(
+        graph, learner, monkeypatch):
+    rule = marias_rule(graph, learner, monkeypatch)
+    use = alex_disputes(graph, monkeypatch, rule)
+    revise(graph, ALEX, f"#{rule}", "correct", Form("cancel"), statement=NEW_RULE,
+           valid_from="2026-07-01", tool_use_id=use)
+    apply_after_the_turn(graph, learner)
+    assert graph.rows(
+        "MATCH (n:Learning)-[:CONFLICTS_WITH]->(o:Learning) "
+        "RETURN n.statement AS new, n.origin AS origin, n.user_id AS by, "
+        "toString(n.valid_from) AS start, o.statement AS old, o.status AS status"
+    ) == [{"new": NEW_RULE, "origin": "user_stated", "by": ALEX, "start": "2026-07-01",
+           "old": MARIAS_RULE, "status": "candidate"}]
+    found = serving.search(run(graph), "finance bought customer kept", None, PROJECT, MARIA_)
+    text = serving.render_search(found, PROJECT)
+    new = graph.value("MATCH (n:Learning)-[:CONFLICTS_WITH]->() RETURN n.display_id")
+    assert f"#{new} was said after #{rule}: follow #{new}" in text
+    assert "Open question" not in text
+    second = graph.value("MATCH (l:Learning {display_id: $id}) RETURN l.id", id=new)
+    assert "stored as the correction of a person" in serving.render_expand(run(graph), second)
 
 
 def test_a_learning_drawn_from_a_feedback_message_is_dropped(graph, learner, monkeypatch):
     # In a live run the model also stored Alex's correction as a new project
-    # fact, which went around the exception the policy recorded.
+    # fact. The feedback handles it: one second statement, beside Maria's.
     rule = marias_rule(graph, learner, monkeypatch)
     use = alex_disputes(graph, monkeypatch, rule)
     revise(graph, ALEX, f"#{rule}", "correct", None, statement=NEW_RULE, tool_use_id=use)
@@ -698,7 +742,11 @@ def test_a_learning_drawn_from_a_feedback_message_is_dropped(graph, learner, mon
                      "applied": [], "feedback": []}, verdict("conflicts", rule))
     el.extract(["s-alex"])
     assert f"gave feedback on {rule}" in asked.calls[1][1]["content"]
-    assert graph.value("MATCH (l:Learning) RETURN collect(l.statement)") == [MARIAS_RULE]
+    assert graph.rows("MATCH (n:Learning)-[c:CONFLICTS_WITH]->(o:Learning) RETURN c.reason AS r, "
+                      "n.statement AS new, o.statement AS old, o.status AS s") == [
+        {"r": "two people said different things", "new": NEW_RULE, "old": MARIAS_RULE,
+         "s": "candidate"}]
+    assert graph.value("MATCH (l:Learning) RETURN count(l)") == 2
     assert graph.rows("MATCH (r:ExtractionRun {job: 'learning', session_id: 's-alex'}) "
                       "RETURN r.status AS s, r.dropped_json AS d") == [
         {"s": "completed", "d": '[{"position": 1, "by": "judge", "reason": "feedback_message"}]'}]
@@ -742,7 +790,10 @@ def test_the_job_cannot_replace_another_persons_statement(graph, learner, monkey
     assert graph.rows("MATCH (f:Feedback)-[:ABOUT]->(l:Learning) RETURN f.verdict AS v, "
                       "f.requested AS asked, l.status AS rule") == [
         {"v": "exception", "asked": "correct", "rule": "candidate"}]
-    assert graph.value("MATCH (l:Learning) RETURN count(l)") == 1
+    # What Alex said is kept as his own statement, beside Maria's.
+    assert graph.rows("MATCH (n:Learning)-[:CONFLICTS_WITH]->(o:Learning) "
+                      "RETURN n.statement AS new, o.statement AS old") == [
+        {"new": NEW_RULE, "old": MARIAS_RULE}]
 
 
 def test_the_safety_check_reads_what_the_person_wrote(graph, learner, monkeypatch):
@@ -893,3 +944,55 @@ def test_an_archived_learning_without_an_end_is_never_served_for_a_period():
     assert not serving.overlaps({"status": "retracted"}, period)
     assert serving.overlaps({"status": "candidate"}, None)
     assert not serving.overlaps({"status": "archived"}, None)
+
+
+# --- what people said about a task ------------------------------------------------
+
+RUN = ('<scheduled-task name="renewal-brief" file="/x/SKILL.md">\nThis is an automated run of a '
+       "scheduled task.\n\nPrepare the brief as of {day}.\n</scheduled-task>")
+LEAD = "Renewal outreach starts 75 days before a customer's term ends."
+LEAD_NOW = "Renewal outreach starts 100 days before a customer's term ends."
+
+
+def a_corrected_run(graph, learner, monkeypatch) -> None:
+    """A scheduled run that Alex corrects in its own session, and another
+    rule Alex states in a session about something else."""
+    tasks.publish(graph.session, PROJECT, {
+        "name": "renewal-brief", "title": "weekly renewal brief", "description": "",
+        "instructions": "1. List the renewals."})
+    start("s-run", ALEX, monkeypatch)
+    beside_prompt(graph.session, prompt_payload("s-run", RUN.format(day="Monday")))
+    turn("s-run", "Our outreach starts 75 days before the term ends.", [], "I moved the dates.")
+    learner({"learnings": [
+        learning("fact", "project", LEAD, ["m2"], task="renewal outreach dates"),
+        learning("fact", "project", "The sales graph holds 178 customers of Ethan's team.",
+                 ["m3"], task="renewal outreach dates")]}, verdict(), verdict())
+    el.extract(["s-run"])
+    start("s-chat", ALEX, monkeypatch)
+    turn("s-chat", "Trial accounts are no customers.", [], "Noted.")
+    learner({"learnings": [learning("fact", "project", "Trial accounts do not count as customers.",
+                                    ["m1"], task="customer counts")]}, verdict())
+    el.extract(["s-chat"])
+
+
+def test_a_scheduled_run_receives_what_people_said_about_its_task(graph, learner, monkeypatch):
+    a_corrected_run(graph, learner, monkeypatch)
+    start("s-next", SAM, monkeypatch)
+    block = beside_prompt(graph.session, prompt_payload("s-next", RUN.format(day="Tuesday")))
+    assert "What people said about this task in earlier sessions:" in block
+    assert LEAD in block and f"{ALEX} said this on " in block and block.endswith(
+        serving.SAID + "\n" + serving.FRAMING)
+    assert "178 customers" not in block and "Trial accounts" not in block
+    assert delivered(graph, "s-next") == [display(graph, LEAD)]
+
+
+def test_the_rule_that_replaced_one_of_a_task_reaches_its_next_run(graph, learner, monkeypatch):
+    a_corrected_run(graph, learner, monkeypatch)
+    graph.session.run(
+        "MATCH (o:Learning {statement: $old}) SET o.status = 'archived' "
+        "CREATE (n:Learning) SET n = o {.*, id: 'new', display_id: 'l90', "
+        "  statement: $new, status: 'candidate'} "
+        "CREATE (n)-[:SUPERSEDES {reason: 'outdated'}]->(o)", old=LEAD, new=LEAD_NOW).consume()
+    start("s-next", SAM, monkeypatch)
+    block = beside_prompt(graph.session, prompt_payload("s-next", RUN.format(day="Tuesday")))
+    assert LEAD_NOW in block and LEAD not in block

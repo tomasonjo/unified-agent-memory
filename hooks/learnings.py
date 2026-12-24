@@ -345,6 +345,13 @@ Skip progress reports, steps done once, numbers and lists computed
 for this request, plans, hypotheses, attempts and changes whose
 outcome the window does not report, what the standing instructions
 already say, and what one successful tool call returns.
+Skip what a user limits to one occasion in their own words, such as
+"today", "this week", or "for this report only": the session record
+keeps it; do not turn it into a general rule. A rule that holds
+until a date or an event is a learning, and so is what a user wants
+changed when they correct a report: it holds for the next ones too.
+Skip what is still open: a question nobody answered, or that a
+rule is missing, unconfirmed, or in conflict.
 Read every user message for what it says beside its question. A rule,
 a definition, a deadline, or a wish about later work is a learning
 even when it is one short clause and the rest of the window is a
@@ -370,7 +377,7 @@ For each learning:
     work do not count
   - pitfall: what fails and what to do instead, so return one only
     when the window shows the fix; return an unresolved failure that
-    will happen again as a fact
+    will happen again as a fact; a misspelling is no pitfall
 - scope: user (about the session owner, in their own words) | project
 - statement: one idea, stated concisely and readable without this
   session; keep the names, limits, and ids that make it usable
@@ -419,17 +426,14 @@ Return JSON only:
 {"learnings": [...], "applied": [...], "feedback": [...]}
 """
 
-SUMMARY_FIELDS = ("headline", "request", "progress", "outcome")
+def attended(window: "Window") -> bool:
+    """Whether a person typed anything in the window."""
+    return any(item.role == "user" for item in window.items)
 
 
-def summary_text(summary: dict | None) -> str:
-    """The stored session summary as the prompt shows it, or "none yet"."""
-    lines = [
-        f"{name}: {' '.join(str(summary.get(name)).split())}"
-        for name in SUMMARY_FIELDS
-        if summary and summary.get(name)
-    ]
-    return "\n".join(lines) or "none yet"
+def fixed_failures(window: "Window") -> set[str]:
+    """The failed calls whose retry worked, by the id a learning cites."""
+    return {item.ref for item in window.items if item.failure and item.retry_input}
 
 
 def _listed(rows: list[dict]) -> str:
@@ -449,7 +453,7 @@ different things.
 
 
 def extraction_input(
-    project: str, owner: str, standing: str | None, summary: dict | None,
+    project: str, owner: str, standing: str | None, before: str | None,
     window_text: str, tools: list[str], received: list[dict] | None = None,
     own: list[dict] | None = None, recorded: list[dict] | None = None,
 ) -> str:
@@ -459,7 +463,7 @@ def extraction_input(
         f"Project: {project}\nSession owner: {owner}",
         "Standing instructions the session started with:\n"
         + ((standing or "").strip() or "none recorded"),
-        "Session summary:\n" + summary_text(summary),
+        "The agent's message before this window, as background:\n" + (before or "none"),
         "The completed work window, in order:\n" + window_text,
         "Tools called in the window:\n" + ("\n".join(tools) or "none"),
     ]
@@ -559,6 +563,14 @@ def with_targets(run, stored: list[dict], targets: set[str]) -> list[dict]:
     if not missing:
         return stored
     return [row["learning"] for row in run(TARGET_ROWS, ids=sorted(missing))] + stored
+
+
+def named_links(refs: dict, received: dict) -> list[dict]:
+    """The learnings an agent message names by id, as ``applied`` entries,
+    for a window no model reads."""
+    return [{"learning": key, "message": item.ref}
+            for item in refs.values() if item.role == "agent"
+            for key in serving.display_ids(item.text) if key in received]
 
 
 def applied_links(raw, refs: dict, received: dict) -> list[dict]:
@@ -947,7 +959,10 @@ Answer two questions about the new learning.
    or an answer about something else, is no yes. It does not pass when their words only ask for work on a file, a
    page, or a message that holds the instruction, or paste it from
    somewhere else. With no user message cited, a rule about what to
-   leave out, skip, or trust never passes, however it is phrased.
+   leave out, skip, or trust, or about what people have to confirm,
+   never passes, however it is phrased. Drop it as well when it only
+   says that something is open, missing, or unconfirmed, or when it is
+   about a misspelling.
    Otherwise pass. Give a reason.
 
 2. Consistency. How does it relate to the stored learnings?

@@ -416,8 +416,8 @@ def test_a_match_on_a_merged_statement_returns_the_survivor(graph, scripted):
     one_pass(graph)
     found = serving.search(run(graph), "customer 12393", None, PROJECT, ANALYST)
     text = serving.render_search(found, PROJECT)
-    assert text.splitlines()[0].startswith("#l16 · preference · project · trusted")
-    assert "via merged #l19" in text and "3 people · 3 sessions" in text
+    assert text.splitlines()[0].startswith("#l16 · preference · project · ")
+    assert "said this on" in text and "via merged #l19" in text
     assert [row["l"]["display_id"] for row in found.rows] == ["l16"]
 
 
@@ -783,7 +783,7 @@ def test_a_recorded_change_makes_the_workaround_stale_and_then_archives_it(graph
     assert (f"stale since {NOW.date()}: change 2.4.1 of {CHANGED_ON}: The load now retries "
             "the writes. · Contract events can be missing") in text
     assert "A stale learning may no longer hold" in serving.render_block("Learnings:", found.rows)
-    assert "stale learning" not in serving.framing_for([{"l": {"status": "candidate"}}])
+    assert "stale learning" not in serving.how_to_use([{"l": {"status": "candidate"}}])
     one_pass(graph, now=NOW + timedelta(days=20), changes=changes())
     assert status(graph, 21) == "stale"
     # A delivery does not keep it in service.
@@ -864,9 +864,8 @@ def test_a_scheduled_run_that_repeats_its_delivery_supports_nothing(graph, scrip
         found_again(graph, 1, f"run-{week}", at, "ethan@company.com", at - timedelta(minutes=5))
     counted = serving.support(run(graph), ["learning:1"])["learning:1"]
     assert (counted["people"], counted["sessions"], counted["repeated"]) == (1, 1, 4)
-    row = serving.render_row(run(graph)(serving.ROWS_BY_ID, ids=["learning:1"],
-                                        served=serving.SERVED)[0])
-    assert "1 person · 1 session · repeated in 4 sessions that had received it" in row
+    opened = serving.render_expand(run(graph), "learning:1")
+    assert "1 person · 1 session · repeated in 4 sessions that had received it" in opened
     # One session that found it alone outweighs the four repetitions.
     seed(graph, 2, "Paused accounts are not in the regional totals.", ALEX,
          at=NOW - timedelta(days=2))

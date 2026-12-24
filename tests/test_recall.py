@@ -105,6 +105,17 @@ def test_an_empty_project_gets_no_block(graph):
     assert recall.recap(graph.session, start("s-first")) is None
 
 
+def test_a_scheduled_run_nobody_answered_is_left_out_of_the_recap(maria_worked):
+    graph = maria_worked
+    graph.session.run("MATCH (s:Session {session_id: 's-maria'}) SET s.scheduled = true").consume()
+    assert HEADLINE in recall.recap(graph.session, start("s-analyst"))  # Maria took part
+    graph.session.run(
+        "MATCH (:Session {session_id: 's-maria'})-[:HAS_EVENT]->"
+        "(e:SessionEvent {event_name: 'UserPromptSubmit'}) SET e.prompt_origin = 'scheduled-task'"
+    ).consume()
+    assert recall.recap(graph.session, start("s-analyst-2")) is None
+
+
 def test_each_session_start_records_its_own_recap(maria_worked):
     graph = maria_worked
     first = recall.recap(graph.session, start("s-analyst"))

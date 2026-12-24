@@ -26,8 +26,7 @@ date, use today's.
 ## What the brief says about memory
 
 - Name the version of the task instructions you followed.
-- For each line that a stored learning shaped, quote the start of the
-  learning's statement and give its id.
+- For each line that a stored learning shaped, give the learning's id.
 - When two learnings you received are in an open conflict, show both and
   say which one the brief follows. When one query can give the result under
   the other, give that too.
@@ -45,9 +44,11 @@ Call `report_run` once when the brief is written, before the reply:
   order.
 - `result`: the path of the brief.
 - `questions`: what the person has to decide and no learning, no earlier
-  answer, and no query settles. Ask about whom to contact, which rule
-  holds, or whether a customer leaves. Do not ask for approval of the
-  brief or how to read these instructions. In `meanwhile`, say what the brief does until they answer.
+  answer, and no query settles. What a person already said is settled.
+  Ask about whom to contact, which rule holds, or whether a customer
+  leaves. Do not ask for approval of the brief or how to read these
+  instructions. In `meanwhile`, say what the brief does until they
+  answer.
 - `applied`: the earlier answers that the brief follows.
 
 The same questions go under "Needs your decision" in the brief.

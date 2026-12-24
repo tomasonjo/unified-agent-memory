@@ -188,7 +188,10 @@ learning has a kind (`fact`, `preference`, `procedure`, `pitfall`), a scope
 (`user` or `project`), and the messages or failed calls it rests on. Before
 it is stored, code checks the evidence, the scope, and that it holds no
 credential. A model then checks that it is safe to serve, and whether it is
-new, restates a stored learning, or conflicts with one.
+new, restates a stored learning, or conflicts with one. From a run that
+nobody attended, the job keeps only a failure together with its fix. A
+window whose model call fails three times is stored without learnings, and
+tries during an outage do not count.
 
 ```
 (:Learning)-[:EVIDENCED_BY {role, ref}]->(:SessionEvent)
@@ -220,7 +223,9 @@ learning the session received: `confirm`, `correct`, `retract`, `exception`
 (for this task only), or `separate` (undo a merge). The server asks the
 person through a form when the learning rests on someone else's words. A
 correction is stored as a new version, and the people who received the old
-one see a notice.
+one see a notice. A correction of a colleague's words that no form settled
+replaces nothing. It is stored beside them, linked as a conflict, and later
+work sees both.
 
 **Maintenance.** At `startup`, `maintain.py` starts a pass over the
 project's learnings and one over the person's own, when 20 learnings have
@@ -307,7 +312,7 @@ What a session receives, chosen by queries and without a model call:
 | when | what |
 |---|---|
 | session start | the profile, recent sessions and observations, learnings for all work on the project, changes to learnings the person received |
-| a prompt that names a task | the task's instructions, notices about their sources, an open draft |
+| a prompt that names a task | the task's instructions, notices about their sources, an open draft, what people said about the task in earlier sessions |
 | a prompt a person typed | up to three learnings close to it |
 | a failed tool call | one pitfall close to the error |
 

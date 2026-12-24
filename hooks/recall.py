@@ -17,7 +17,7 @@ One script, five entry points, chosen by the hook event:
   must stand alone.
 - ``UserPromptSubmit``, for a typed prompt or a scheduled task's stored
   prompt: the instructions of the task the prompt names, when the project
-  has one.
+  has one, and what people said about that task in earlier sessions.
 - ``UserPromptSubmit``, for a prompt a person typed: up to three learnings
   whose statement, or whose task pattern's requests, is close to the
   prompt, skipping any the main agent already received.
@@ -246,7 +246,18 @@ def prompt_task(db, payload: dict) -> str | None:
         notices, proposed, learned = [], None, []
     db.execute_write(tasks.record_delivery, event_id, row["key"], learned,
                      proposed["id"] if proposed else None)
-    return tasks.render(row, state["project"], notices, proposed)
+    block = tasks.render(row, state["project"], notices, proposed)
+    try:
+        said = serving.task_learnings(run, state["project"], row["key"], session_id)
+    except Exception as exc:
+        print(f"[recall] task learnings skipped: {exc!r}", file=sys.stderr)
+        said = []
+    if not said:
+        return block
+    db.execute_write(serving.record_delivery, event_id, None, "task",
+                     serving.learning_ids(said))
+    return block + "\n\n" + serving.render_block(
+        "What people said about this task in earlier sessions:", said)
 
 
 def note_attendance(db, payload: dict) -> None:

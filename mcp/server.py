@@ -242,8 +242,9 @@ async def search_learnings(
 ) -> str:
     """Find learnings: facts, preferences, procedures, and pitfalls drawn
     from earlier work on this project, and your own preferences. Returns
-    one row per learning with its id, status, origin, and how many people
-    and sessions back it; expand_learning(id) opens one with its evidence.
+    one row per learning with its id and who stands behind it: a person who
+    said it, or an agent that noticed it. expand_learning(id) opens one with
+    its evidence.
     Without a query, the newest. period (a date, a month such as 2026-07,
     a quarter such as 2026-Q2, or a range joined by '..') also returns
     older versions that held then; without it, only current versions."""
