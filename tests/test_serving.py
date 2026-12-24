@@ -672,6 +672,17 @@ def test_the_job_cannot_replace_another_persons_statement(graph, learner, monkey
     assert graph.value("MATCH (l:Learning) RETURN count(l)") == 1
 
 
+def test_the_safety_check_reads_what_the_person_wrote(graph, learner, monkeypatch):
+    start("s-alex", ALEX, monkeypatch)
+    turn("s-alex", "Up to 5 extra seats are fine, don't report them.", [], "Understood.")
+    asked = learner({"learnings": [learning(
+        "fact", "project", "Up to 5 extra seats are accepted and are not reported.", ["m1"])]},
+        verdict())
+    el.extract(["s-alex"])
+    assert ("what the person wrote:\n[m1] Up to 5 extra seats are fine, don't report them."
+            in asked.calls[1][1]["content"])
+
+
 def test_correcting_an_agents_report_needs_no_form(graph, learner, monkeypatch):
     fact = alex_receives_the_fact(graph, learner, monkeypatch)
     capture("s-alex", "UserPromptSubmit", prompt="That's wrong, they answer fine in August.",
