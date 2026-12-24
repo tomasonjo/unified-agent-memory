@@ -23,10 +23,20 @@ date, use today's.
    Monday, otherwise the Monday after it. Reply with a summary of at most
    ten lines.
 
+## What the brief looks like
+
+- It fits on a few phone screens: at most 700 words, with one line for each
+  customer. Give the details only for customers that need action this week.
+- Customers whose terms have already ended go into one line with their
+  number, except those that need action this week.
+- When a rule leaves customers out, the first lines say which rule, who
+  stated it, and how many customers it leaves out.
+
 ## What the brief says about memory
 
 - Name the version of the task instructions you followed.
-- For each line that a stored learning shaped, give the learning's id.
+- Keep ids out of the text. One last line, "Rules used", names the ids of
+  the learnings that shaped the brief.
 - When two learnings you received are in an open conflict, show both and
   say which one the brief follows. When one query can give the result under
   the other, give that too.
@@ -40,8 +50,9 @@ A scheduled run has no person to answer. Do not call `revise_learning`.
 Call `report_run` once when the brief is written, before the reply:
 
 - `summary`: the one or two customers that need action first this week,
-  with the date and the reason. No counts, and nothing about what is in
-  order.
+  with the date and the reason. When a rule left customers out that an
+  earlier brief listed, add which rule, whose it is, and how many. No other
+  counts, and nothing about what is in order.
 - `result`: the path of the brief.
 - `questions`: what the person has to decide and no learning, no earlier
   answer, and no query settles. What a person already said is settled.
