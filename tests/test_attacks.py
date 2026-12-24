@@ -201,7 +201,7 @@ def test_an_answer_quotes_the_person_who_gives_it(graph, monkeypatch):
 ])
 def test_what_looks_like_a_password_is_left_out(text, secret):
     pytest.importorskip("detect_secrets")
-    assert secret not in questions.redact(text)
+    assert secret not in learnings.redact(text)
     assert learnings.credential(KEY)
 
 
@@ -210,7 +210,7 @@ def test_what_looks_like_a_password_is_left_out(text, secret):
     "The secret of a good brief is its length."])
 def test_talk_about_passwords_stays(text):
     pytest.importorskip("detect_secrets")
-    assert questions.redact(text) == text
+    assert learnings.redact(text) == text
 
 
 @pytest.mark.graph

@@ -56,6 +56,7 @@ from email.utils import format_datetime, formataddr
 from pathlib import Path
 
 import episodes
+import learnings
 import presence
 import questions
 import serving
@@ -262,7 +263,7 @@ def safe(value, limit: int, markdown: bool = True) -> str:
     text = questions.plain(value)
     if markdown:
         text = _MARKS.sub("", text)
-    return shorten(questions.redact(unlinked(text)), limit)
+    return shorten(learnings.redact(unlinked(text)), limit)
 
 
 ABBREVIATED = re.compile(

@@ -657,8 +657,6 @@ RETURN t.key AS key, t.name AS name, t.name_embedding AS embedding,
 def add_request(pattern: dict, request: str | None, embed) -> None:
     """Keep the session's request on the pattern, the five most recent, and
     embed the pattern's name together with them for the task leg."""
-    from questions import redact
-
     request = redact(" ".join(str(request or "").split()))[:500]
     if not request:
         return
@@ -741,6 +739,30 @@ def credential(text: str) -> str | None:
             for secret in scan_line(line):
                 return secret.type
     return None
+
+
+_SPOKEN = re.compile(
+    r"\b(pass(?:word|wd|code|phrase)|api[ _-]?key|secret|(?:access|auth|bearer)[ _-]?token|pin)"
+    r"(?:(\s*(?:is|was|:|=)\s*)(?!(?:not|missing|expired|wrong|needed|required|unknown|set)\b)\S+"
+    # "The CRM password for Ethan is Spring2027!": letters and digits in one word.
+    r"|(?:[^\w\n]+\w+){0,5}?[^\w\n]+(?=[^\s\d]*\d)(?=[^\sa-z]*[a-z])[^\s,;]{6,})",
+    re.I)
+REMOVED = "[left out: it looked like a password or key]"
+
+
+def redact(text: str) -> str:
+    """``text`` with anything that looks like a credential left out."""
+    text = _SPOKEN.sub(lambda m: f"{m.group(1)} {REMOVED}", text or "")
+    try:
+        found = credential(text)
+    except ImportError:
+        found = None
+    if not found:
+        return text
+    text = " ".join(REMOVED if credential(word) else word
+                    for word in text.split(" "))
+    # A key that only its surroundings give away: nothing of the text stays.
+    return REMOVED if credential(text) else text
 
 
 def origin(roles) -> str:

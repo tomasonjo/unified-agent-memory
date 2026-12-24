@@ -45,7 +45,7 @@ from dataclasses import dataclass
 
 import episodes
 import instructions as text_of
-import questions
+import learnings
 import serving
 from common import create_schema
 from instructions import MAX_INSTRUCTION_CHARS, Rejected  # noqa: F401
@@ -597,8 +597,6 @@ def reword(row: dict, item: int | None, text: str | None, by: str,
     learning that the new draft no longer uses counts as left out by the
     person, so it is not proposed again.
     """
-    import learnings
-
     current = row["current"]
     if learnings.credential(text or ""):
         raise Rejected("credential", "the text holds a credential")
@@ -680,7 +678,7 @@ async def decide(run, write, *, user: str, project: str, name: str, decision: st
     row = draft(run, name)
     if row is None or row["project"] != project:
         return f"No draft {name} in project {project}. Nothing changed."
-    note = episodes.clip(questions.redact(note), 500) or None
+    note = episodes.clip(learnings.redact(note), 500) or None
     try:
         who = caller(run, user, "decide_task_draft", tool_use_id)
     except Refused as exc:

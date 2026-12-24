@@ -41,6 +41,7 @@ import hashlib
 from dataclasses import dataclass, field
 from datetime import date
 
+import learnings
 import presence
 import serving
 
@@ -208,9 +209,7 @@ def _clean(value) -> str:
 def _statement(text: str | None) -> str | None:
     """A corrected statement on one line, without anything that looks like
     a credential: no judge reads a correction before it is stored."""
-    from questions import redact
-
-    return " ".join(redact(text or "").split()) or None
+    return " ".join(learnings.redact(text or "").split()) or None
 
 
 def _date(value) -> str | None:
@@ -459,7 +458,6 @@ def apply(tx, rows: list[dict], run_id: str, next_display_ids, embeddings: dict)
     in the meantime, a change becomes an exception, because nobody can be
     asked after the turn.
     """
-    import learnings
     import maintenance
 
     def run(cypher: str, **params) -> list[dict]:

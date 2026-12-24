@@ -43,6 +43,7 @@ import unicodedata
 import uuid
 
 import episodes
+import learnings
 import presence
 import serving
 from common import create_all
@@ -74,32 +75,6 @@ def ensure_schema(session) -> None:
 
 # --- text -----------------------------------------------------------------------
 
-_SPOKEN = re.compile(
-    r"\b(pass(?:word|wd|code|phrase)|api[ _-]?key|secret|(?:access|auth|bearer)[ _-]?token|pin)"
-    r"(?:(\s*(?:is|was|:|=)\s*)(?!(?:not|missing|expired|wrong|needed|required|unknown|set)\b)\S+"
-    # "The CRM password for Ethan is Spring2027!": letters and digits in one word.
-    r"|(?:[^\w\n]+\w+){0,5}?[^\w\n]+(?=[^\s\d]*\d)(?=[^\sa-z]*[a-z])[^\s,;]{6,})",
-    re.I)
-REMOVED = "[left out: it looked like a password or key]"
-
-
-def redact(text: str) -> str:
-    """``text`` with anything that looks like a credential left out."""
-    import learnings
-
-    text = _SPOKEN.sub(lambda m: f"{m.group(1)} {REMOVED}", text or "")
-    try:
-        found = learnings.credential(text)
-    except ImportError:
-        found = None
-    if not found:
-        return text
-    text = " ".join(REMOVED if learnings.credential(word) else word
-                    for word in text.split(" "))
-    # A key that only its surroundings give away: nothing of the text stays.
-    return REMOVED if learnings.credential(text) else text
-
-
 def plain(value) -> str:
     """One line of text without control, zero-width, or direction marks."""
     text = "".join(" " if unicodedata.category(c) in ("Cc", "Zl", "Zp") else
@@ -109,7 +84,7 @@ def plain(value) -> str:
 
 
 def clean(value, limit: int) -> str:
-    return episodes.clip(redact(plain(value)), limit)
+    return episodes.clip(learnings.redact(plain(value)), limit)
 
 
 # --- telling questions apart --------------------------------------------------------
@@ -288,8 +263,6 @@ def ask(tx, *, session_id: str, event_id: str, project: str, user: str, task_key
     later call of the same run adds to the first; a question it was asked
     about and leaves out is withdrawn.
     """
-    import learnings
-
     tx.run(LOCK_PROJECT, project=project).consume()
     earlier = [_row(r) for r in tx.run(EARLIER, project=project, user=user,
                                        limit=COMPARED).data()]
