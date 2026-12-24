@@ -361,6 +361,10 @@ Skip progress reports, steps done once, numbers and lists computed
 for this request, plans, hypotheses, attempts and changes whose
 outcome the window does not report, what the standing instructions
 already say, and what one successful tool call returns.
+Read every user message for what it says beside its question. A rule,
+a definition, a deadline, or a wish about later work is a learning
+even when it is one short clause and the rest of the window is a
+plain question and answer.
 Never record credentials, secrets, or personal data beyond how a
 person likes to work.
 

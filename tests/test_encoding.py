@@ -132,3 +132,33 @@ def test_the_claude_cli_round_trip_is_utf8(tmp_path):
         env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
     )
     assert got == TEXT
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in CLI is a shebang script")
+def test_a_background_call_runs_no_hooks(tmp_path):
+    """The call turns hooks off, so no hook adds text to it, and still falls
+    back to a CLI that does not know the flags."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "claude"
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import json, os, sys\n"
+        "args = sys.argv[1:]\n"
+        "if '--settings' in args and os.environ.get('OLD_CLI'):\n"
+        "    sys.stderr.write(\"error: unknown option '--settings'\")\n"
+        "    sys.exit(1)\n"
+        "print(json.dumps({'result': json.dumps(args), 'is_error': False}))\n",
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+    code = """
+        import json, llm
+        result = llm._complete_claude_cli_once([{"role": "user", "content": "hello"}])
+        sys.stdout.buffer.write(json.dumps(json.loads(result)).encode())
+        """
+    env = {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+    args = run_child(code, tmp_path, env=env)
+    assert json.loads(args[args.index("--settings") + 1]) == {"disableAllHooks": True}
+    assert args[args.index("--tools") + 1] == ""
+    assert "--settings" not in run_child(code, tmp_path, env={**env, "OLD_CLI": "1"})
