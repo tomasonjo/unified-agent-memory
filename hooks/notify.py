@@ -95,7 +95,8 @@ Leave out what needs nothing from them, such as that a check found no problem.
 earlier answer settles. Usually none, at most three. When your instructions leave room, choose, \
 and say in the result what you chose. Ask about their work, never about a stored learning or its \
 id: where the data shows that one is wrong, follow the data and say so in the result. Each is one question a person can answer \
-without opening the file, with the names in it. title names its subject in three to six words. \
+without opening the file, with the names in it. title names its subject in three to six words and \
+asks nothing (contact for paid-by-parent customers). \
 In meanwhile, say in a few words what you did \
 about it for now. Put the learnings it is about in about.
 - applied: the ids of the answers below that your result follows.

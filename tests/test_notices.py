@@ -341,7 +341,7 @@ def test_a_question_has_a_title_for_later_mails(graph, mail, tmp_path):
     third = Brief(graph, tmp_path, "September 7, 2026")
     third.report(result=third.write("c.md"), applied=["q1"])
     third.end()
-    assert "Your answer to q1 was used: who signs for Greywell Care\n" in mail.bodies()[2]
+    assert "Your answer on “who signs for Greywell Care” (q1) was used.\n" in mail.bodies()[2]
 
 
 def test_a_reply_stands_in_for_a_report():

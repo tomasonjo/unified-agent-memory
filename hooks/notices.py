@@ -373,7 +373,7 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
             serving.resolve(run, str(ref), state["project"], user)
             for ref in entry.get("about") or []) if found]
         items.append({"text": text, "about": about,
-                      "title": safe(entry.get("title"), TITLE_CHARS),
+                      "title": safe(entry.get("title"), TITLE_CHARS).rstrip("?. "),
                       "meanwhile": safe(entry.get("meanwhile"), questions.MEANWHILE_CHARS),
                       "differs_from": entry.get("differs_from")})
     vectors = None
@@ -724,7 +724,8 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     if hidden:
         lines.append(f"{len(hidden)} more about personal preferences: a session shows it.")
     applied = [a for a in answers if a["id"] in (notice.get("run_applied") or [])]
-    lines += [f"Your answer to {a['id']} was used: {a['title'] or safe(a['answer'], 100)}" for a in applied]
+    lines += [f"Your answer on “{a['title']}” ({a['id']}) was used." if a["title"] else
+              f"Your answer to {a['id']} was used: {safe(a['answer'], 100)}" for a in applied]
     unused = [a["id"] for a in answers if a not in applied]
     if unused:
         lines.append(f"Your answer to {_list(unused)} reached the run, which did not say that it "
