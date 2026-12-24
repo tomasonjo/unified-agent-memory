@@ -436,6 +436,18 @@ def test_learnings_of_the_same_pattern_belong_to_the_task_and_others_do_not(brie
     assert ready(brief) == ["l12", "l13"]
 
 
+@graph_test
+def test_a_rule_that_names_the_task_belongs_to_it_wherever_it_was_stated(brief):
+    capture("s-else", "UserPromptSubmit", prompt="Note this down, please.")
+    learned(brief, "l12", "Renewal briefs say how many days are left.", session="s-else")
+    learned(brief, "l13", "Outreach starts 60 days before the term ends.", session="s-else")
+    learned(brief, "l14", "Forecasts use the closing rate.", session="s-else")
+    brief.session.run("MATCH (l:Learning {display_id: 'l13'}) "
+                      "MERGE (t:TaskPattern {id: 't', name: 'writing renewal briefs'}) "
+                      "MERGE (l)-[:FOR_TASK]->(t)").consume()
+    assert ready(brief) == ["l12", "l13"]
+
+
 # --- the job ---------------------------------------------------------------------------------------
 
 

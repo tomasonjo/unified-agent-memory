@@ -116,6 +116,15 @@ WHERE m.scope = 'project' AND m.project_id = $project
 RETURN DISTINCT m.id AS id
 """
 
+# People state a rule for a task in sessions that never ran it, and the
+# learning job names the same work in more than one way.
+WORDING = """
+MATCH (l:Learning)
+WHERE l.scope = 'project' AND l.project_id = $project AND l.status = 'trusted'
+OPTIONAL MATCH (l)-[:FOR_TASK]->(t:TaskPattern)
+RETURN l.id AS id, l.statement AS statement, collect(t.name) AS patterns
+"""
+
 CANDIDATES = """
 MATCH (l:Learning)
 WHERE l.id IN $ids AND l.status = 'trusted'
@@ -132,8 +141,14 @@ def supported(origin: str, people: int) -> bool:
 
 
 def qualifying(run, project: str, task_key: str) -> list[dict]:
-    """The learnings settled enough for the task's instructions."""
+    """The learnings settled enough for the task's instructions. Whether one
+    belongs in them is the drafting model's decision."""
     ids = {r["id"] for r in run(FROM_TASK_SESSIONS, key=task_key, project=project)}
+    named = run(tasks.FOR_PROJECT, project=project)
+    for row in run(WORDING, project=project):
+        about = (tasks.match(text, named) for text in [*row["patterns"], row["statement"]] if text)
+        if any(found and found["key"] == task_key for found in about):
+            ids.add(row["id"])
     if ids:
         ids |= {r["id"] for r in run(SAME_PATTERN, ids=sorted(ids), project=project)}
     if not ids:

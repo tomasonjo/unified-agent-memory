@@ -832,8 +832,11 @@ ORDER BY p.name
 
 
 def _words(text: str) -> str:
-    """Lower case, with every run of other characters as one space."""
-    return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+    """Lower case, with every run of other characters as one space and
+    without a plural s: a rule for "the renewal briefs" is about the task
+    that a run calls "the renewal brief"."""
+    return " ".join(re.sub(r"(?<=[a-z]{2}[^siu])s$", "", word)
+                    for word in re.findall(r"[a-z0-9]+", text.lower()))
 
 
 def match_name(name: str, rows: list[dict]) -> dict | None:
@@ -852,7 +855,8 @@ def match(prompt: str, rows: list[dict], scheduled_task: str | None = None) -> d
     ``Task:`` line in the prompt decides when it is there. Otherwise a
     task matches when the prompt contains its name or its title as
     whole words, so ``renewal-brief``, ``renewal brief`` and
-    ``/renewal-analysis:renewal-brief`` all name the same one. When more
+    ``/renewal-analysis:renewal-brief`` all name the same one, and so does
+    their plural. When more
     than one matches, the longest name wins.
     """
     if not isinstance(prompt, str) or not rows:

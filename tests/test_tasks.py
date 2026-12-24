@@ -67,6 +67,11 @@ def scheduled_match(prompt, name):
     return tasks.match(prompt, ROWS, name)
 
 
+def test_a_plural_names_the_task_too():
+    assert tasks.match("For the weekly renewal briefs: note it.", ROWS)["name"] == "renewal-brief"
+    assert tasks._words("Status of 3 analysis runs, less focus") == "status of 3 analysis run less focus"
+
+
 def test_the_longest_name_wins_when_two_match():
     assert tasks.match("the renewal brief, please", ROWS)["name"] == "renewal-brief"
     assert tasks.match("the daily brief, please", ROWS)["name"] == "brief"
