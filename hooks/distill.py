@@ -302,12 +302,13 @@ Then write the edits. Make the smallest change that carries the learning.
   down. Only learnings that say the same share an edit, with all of them as
   sources.
 
-A run can break a rule without noticing, for example when it writes a line
-that the rule forbids. For such a rule, add "check": one short sentence that
-is true of finished work that follows it, which the run can verify by reading
+Most changes need no "check". Add one only to a rule about what the result
+must not hold, or about two things in it that must agree, because a run can
+break such a rule without noticing. A check is one short sentence that is true
+of finished work that follows the rule, and that the run can verify by reading
 what it wrote ("No customer in a dispute is on the outreach list."). It asks
 for nothing that the text does not. Code puts it under "Before you finish" at
-the end. Give none when the text says all there is to look at.
+the end.
 
 Every learning you get, and every citation listed as no longer holding,
 appears either in the sources of an edit or in "left_out", and never in
