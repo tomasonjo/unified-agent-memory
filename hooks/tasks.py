@@ -206,7 +206,7 @@ SOURCE_ROWS = """
 MATCH (l:Learning)
 WHERE (l.id IN $ids OR l.display_id IN $refs)
   AND l.scope = 'project' AND l.project_id = $project
-RETURN l {.id, .display_id, .statement, .status, .origin, .stale_reason} AS l,
+RETURN l {.id, .display_id, .statement, .status, .origin, .stale_reason, .user_id} AS l,
        [(l)-[:MERGED_INTO]->(m:Learning) | m.id] AS merged,
        [(n:Learning)-[:SUPERSEDES]->(l) | n.id] AS newer,
        [(l)-[c:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served AND o.scope = 'project'
@@ -234,6 +234,8 @@ class Source:
     # The other side of an open conflict, or what a person said about a
     # disputed one later.
     other: dict | None = None
+    # Who stated the cited learning, or None for an agent's report.
+    by: str | None = None
 
     @property
     def person(self) -> bool:
@@ -281,6 +283,8 @@ def sources(run, project: str, refs: list[str]) -> dict[str, Source]:
     for name in refs:
         if name not in by_ref:
             continue
+        cited = by_ref[name]["l"]
+        by = cited["user_id"] if cited["origin"] in serving.PERSON_ORIGINS else None
         row = survivor(by_ref[name])
         status, what, other = row["l"]["status"], "holds", None
         if status in serving.SERVED and row["disputes"]:
@@ -292,8 +296,17 @@ def sources(run, project: str, refs: list[str]) -> dict[str, Source]:
             what = ("stale" if status == "stale" else "replaced" if after
                     else "retracted" if status == "retracted" else "archived")
             row = after or row
-        out[name] = Source(name, what == "holds", what, row["l"], other)
+        out[name] = Source(name, what == "holds", what, row["l"], other, by)
     return out
+
+
+def who_stated(found: dict[str, Source]) -> str:
+    """Whose words the cited lines are. Without it, a run that has to say
+    whose rule it followed takes the person it works for."""
+    whose: dict[str, list[str]] = {}
+    for name, source in found.items():
+        whose.setdefault(source.by or "an agent's report, no person", []).append(f"[{name}]")
+    return "; ".join(f"{', '.join(names)} {by}" for by, names in whose.items())
 
 
 STATEMENT_CHARS = 300
@@ -926,21 +939,23 @@ def render_open_draft(row: dict) -> str:
 
 
 def render(row: dict, project: str, notices: list[str] | None = None,
-           draft_row: dict | None = None) -> str:
+           draft_row: dict | None = None, stated: str = "") -> str:
     """The block beside the prompt: the instructions, above them what
-    changed in the learnings they rest on, below them an open draft."""
+    changed in the learnings they rest on, below them who stated the cited
+    lines and an open draft."""
     instructions = row["instructions"]
     if len(instructions) > MAX_INSTRUCTION_CHARS:
         instructions = instructions[:MAX_INSTRUCTION_CHARS].rsplit("\n", 1)[0] + "\n[… truncated]"
     changed = ("Changed since this version was published:\n"
                + "\n".join(f"- {line}" for line in notices) + "\n\n") if notices else ""
+    said = f"\n\nWho stated the cited lines: {stated}." if stated else ""
     proposed = f"\n\n{render_open_draft(draft_row)}" if draft_row else ""
     return (
         f"Task instructions, from {project}: {row['name']}, version "
         f"{row['version']}.\n"
         "These are the team's current instructions for the task. Follow them unless the "
         "request says otherwise, and name the version in your report.\n\n"
-        f"{changed}{instructions}{proposed}"
+        f"{changed}{instructions}{said}{proposed}"
     )
 
 
@@ -962,14 +977,15 @@ def for_prompt(run, project: str, prompt: str,
     return match(prompt, run(FOR_PROJECT, project=project), scheduled_task)
 
 
-def additions(run, project: str, row: dict) -> tuple[list[str], dict | None, list[str]]:
+def additions(run, project: str, row: dict) -> tuple[list[str], dict | None, list[str], str]:
     """What goes with a task's instructions: the notices about its sources,
-    its open draft, and the ids of the learnings the block carries."""
+    its open draft, the ids of the learnings the block carries, and who
+    stated them."""
     found = sources(run, project, text_of.citations(row["instructions"]))
     carried = [s.now["id"] for s in found.values() if s.holds or s.what in ("replaced", "conflict")]
     carried += [s.other["id"] for s in found.values() if s.other]
     return (source_notices(row["instructions"], found), open_draft(run, row["key"]),
-            list(dict.fromkeys(carried)))
+            list(dict.fromkeys(carried)), who_stated(found))
 
 
 def record_delivery(tx, event_id: str, task_key: str, learned: list[str] | None = None,

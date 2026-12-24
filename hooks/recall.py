@@ -240,13 +240,13 @@ def prompt_task(db, payload: dict) -> str | None:
     if not row:
         return None
     try:
-        notices, proposed, learned = tasks.additions(run, state["project"], row)
+        notices, proposed, learned, stated = tasks.additions(run, state["project"], row)
     except Exception as exc:  # the instructions go out without what belongs to them
         print(f"[recall] task sources not checked: {exc!r}", file=sys.stderr)
-        notices, proposed, learned = [], None, []
+        notices, proposed, learned, stated = [], None, [], ""
     db.execute_write(tasks.record_delivery, event_id, row["key"], learned,
                      proposed["id"] if proposed else None)
-    block = tasks.render(row, state["project"], notices, proposed)
+    block = tasks.render(row, state["project"], notices, proposed, stated)
     try:
         said = serving.task_learnings(run, state["project"], row["key"], session_id)
     except Exception as exc:

@@ -760,6 +760,15 @@ def test_a_replaced_source_puts_a_notice_above_the_instructions(brief):
 
 
 @graph_test
+def test_the_block_says_who_stated_each_cited_line(brief):
+    """A trial run credited a colleague's rule to the person it worked for."""
+    by = brief.session.run("MATCH (l:Learning {display_id: 'l1'}) RETURN l.user_id AS by").single()["by"]
+    assert f"Who stated the cited lines: [l1] {by}." in deliver(brief)
+    brief.session.run("MATCH (l:Learning {display_id: 'l1'}) SET l.origin = 'agent_reported'").consume()
+    assert "[l1] an agent's report, no person." in deliver(brief, "s-two")
+
+
+@graph_test
 def test_an_agents_replacement_does_not_override_an_approved_line(brief):
     learned(brief, "l2", "Skip the list.", status="candidate", origin="agent_reported")
     replace(brief, "l1", "l2")
