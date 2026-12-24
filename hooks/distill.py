@@ -59,7 +59,14 @@ import instructions as text_of  # noqa: E402
 import learnings  # noqa: E402
 import serving  # noqa: E402
 import tasks  # noqa: E402
-from common import graph_driver, in_llm_subprocess, load_env, neo4j_config, project_id  # noqa: E402
+from common import (  # noqa: E402
+    create_schema,
+    graph_driver,
+    in_llm_subprocess,
+    load_env,
+    neo4j_config,
+    project_id,
+)
 from instructions import Edit, Edited, Rejected  # noqa: E402
 
 JOB = "distill"
@@ -660,7 +667,7 @@ def run_tasks(db, project: str, name: str | None = None, dry_run: bool = False,
                                              "seed-task publishes its first version")]
         rows = [row]
     if rows and not dry_run:
-        db.run(tasks.DRAFT_SCHEMA).consume()
+        create_schema(db, tasks.DRAFT_SCHEMA)
     out = []
     for row in rows:
         try:

@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from hashlib import sha1
 from pathlib import Path
@@ -412,6 +414,25 @@ def _unique_keys(session) -> set[tuple[str, str]] | None:
         return None
 
 
+def create_schema(session, statement: str, attempts: int = 6) -> None:
+    """Run one schema statement, again when it lost a race.
+
+    Several hooks can meet an empty database at the same moment, and Neo4j
+    then ends one of them with a deadlock. The code of such an error is
+    ``Neo.TransientError``: the same statement works a moment later, or
+    finds the constraint that the other hook made.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            session.run(statement).consume()
+            return
+        except Exception as exc:
+            transient = str(getattr(exc, "code", "") or "").startswith("Neo.TransientError")
+            if not transient or attempt == attempts:
+                raise
+            time.sleep(random.uniform(0.02, 0.1) * 2 ** attempt)
+
+
 def _ensure_session_schema(session) -> None:
     """Create the uniqueness constraints and the range indexes, tolerating
     pre-existing schema.
@@ -437,7 +458,7 @@ def _ensure_session_schema(session) -> None:
         if existing is not None and (label, prop) in existing:
             continue
         try:
-            session.run(statement).consume()
+            create_schema(session, statement)
         except Exception as exc:
             print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
     indexed = _range_indexes(session)
@@ -445,7 +466,7 @@ def _ensure_session_schema(session) -> None:
         if indexed is not None and (label, props) in indexed:
             continue
         try:
-            session.run(statement).consume()
+            create_schema(session, statement)
         except Exception as exc:
             print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
 

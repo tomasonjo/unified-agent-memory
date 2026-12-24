@@ -48,6 +48,7 @@ from difflib import SequenceMatcher
 
 import episodes
 import serving
+from common import create_schema
 from extract_memory import Message, _cut, window_messages
 
 KINDS = ("fact", "preference", "procedure", "pitfall")
@@ -143,7 +144,7 @@ def ensure_learning_schema(session, vectors: bool = False) -> None:
     """
     for name, statement in LEARNING_SCHEMA:
         try:
-            session.run(statement).consume()
+            create_schema(session, statement)
         except Exception as exc:
             print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
     indexes = [(FULLTEXT_INDEX, FULLTEXT_INDEX_QUERY)]
@@ -151,7 +152,7 @@ def ensure_learning_schema(session, vectors: bool = False) -> None:
         serving.ensure_serving_indexes(session)
     for name, statement in indexes:
         try:
-            session.run(statement).consume()
+            create_schema(session, statement)
             session.run("CALL db.awaitIndex($name, 30)", name=name).consume()
         except Exception as exc:
             print(f"[uam] index {name} unavailable: {exc}", file=sys.stderr)

@@ -65,6 +65,7 @@ import extract_memory as em  # noqa: E402
 import learnings  # noqa: E402
 import maintenance as mt  # noqa: E402
 from common import (  # noqa: E402
+    create_schema,
     graph_driver,
     in_llm_subprocess,
     load_env,
@@ -393,7 +394,7 @@ def _prepare_schema(db) -> None:
 
     learnings.ensure_learning_schema(db, embeddings_ready())
     try:
-        db.run(mt.COMPARISON_SCHEMA).consume()
+        create_schema(db, mt.COMPARISON_SCHEMA)
     except Exception as exc:
         log(f"schema: uam_comparison_id not created: {exc}")
 

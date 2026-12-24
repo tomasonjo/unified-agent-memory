@@ -39,6 +39,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import episodes
 import extract_memory as em
+from common import create_schema
 
 # Statuses a learning is served in. ``merged``, ``archived``, and
 # ``retracted`` learnings stay on record. A match on a merged one returns
@@ -151,7 +152,7 @@ def ensure_serving_indexes(session) -> None:
     for name, statement in (("learning_embedding", LEARNING_VECTOR_INDEX_QUERY),
                             (TASK_VECTOR_INDEX, TASK_VECTOR_INDEX_QUERY)):
         try:
-            session.run(statement).consume()
+            create_schema(session, statement)
             session.run("CALL db.awaitIndex($name, 30)", name=name).consume()
         except Exception as exc:
             print(f"[uam] index {name} unavailable: {exc}", flush=True)
