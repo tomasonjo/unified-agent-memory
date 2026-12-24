@@ -46,6 +46,7 @@ from dataclasses import dataclass
 import episodes
 import instructions as text_of
 import serving
+from common import create_schema
 from instructions import MAX_INSTRUCTION_CHARS, Rejected  # noqa: F401
 from presence import CALL, Caller, Refused, approval, caller, check_prompt, typed_refusal
 
@@ -196,7 +197,7 @@ def publish(session, project: str, task: dict, by: str | None = None,
     if len(task["instructions"]) > MAX_INSTRUCTION_CHARS:
         raise Rejected("too_long", f"the instructions have {len(task['instructions'])} "
                                    f"characters; the limit is {MAX_INSTRUCTION_CHARS}")
-    session.run(ENSURE_SCHEMA).consume()
+    create_schema(session, ENSURE_SCHEMA)
     return session.execute_write(_publish, project, task, by, over)
 
 

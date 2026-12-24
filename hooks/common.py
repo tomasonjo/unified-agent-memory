@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from hashlib import sha1
 from pathlib import Path
@@ -412,6 +414,25 @@ def _unique_keys(session) -> set[tuple[str, str]] | None:
         return None
 
 
+def create_schema(session, statement: str, attempts: int = 6) -> None:
+    """Run one schema statement, again when it lost a race.
+
+    Several hooks can meet an empty database at the same moment, and Neo4j
+    then ends one of them with a deadlock. The code of such an error is
+    ``Neo.TransientError``: the same statement works a moment later, or
+    finds the constraint that the other hook made.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            session.run(statement).consume()
+            return
+        except Exception as exc:
+            transient = str(getattr(exc, "code", "") or "").startswith("Neo.TransientError")
+            if not transient or attempt == attempts:
+                raise
+            time.sleep(random.uniform(0.02, 0.1) * 2 ** attempt)
+
+
 def _ensure_session_schema(session) -> None:
     """Create the uniqueness constraints and the range indexes, tolerating
     pre-existing schema.
@@ -437,7 +458,7 @@ def _ensure_session_schema(session) -> None:
         if existing is not None and (label, prop) in existing:
             continue
         try:
-            session.run(statement).consume()
+            create_schema(session, statement)
         except Exception as exc:
             print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
     indexed = _range_indexes(session)
@@ -445,7 +466,7 @@ def _ensure_session_schema(session) -> None:
         if indexed is not None and (label, props) in indexed:
             continue
         try:
-            session.run(statement).consume()
+            create_schema(session, statement)
         except Exception as exc:
             print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
 
@@ -812,6 +833,22 @@ ENV_KEYS = (
     "UAM_TASK_MATCH_THRESHOLD",
     "UAM_PROFILE",
     "UAM_PROFILE_CHARS",
+    "UAM_MAINTENANCE",
+    "UAM_MAINTENANCE_NEW",
+    "UAM_MAINTENANCE_HOURS",
+    "UAM_MAINTENANCE_CALLS",
+    "UAM_MAINTENANCE_MODEL",
+    "UAM_STALE_DAYS",
+    "UAM_ARCHIVE_DAYS",
+    "UAM_RECORD_LOOKUP",
+    "UAM_CHANGE_LOG",
+    "UAM_MAIL_HOST",
+    "UAM_MAIL_PORT",
+    "UAM_MAIL_USER",
+    "UAM_MAIL_PASSWORD",
+    "UAM_MAIL_FROM",
+    "UAM_MAIL_TO",
+    "UAM_QUESTION_DAYS",
     "ANTHROPIC_API_KEY",
     "OPENAI_API_KEY",
     "GEMINI_API_KEY",
@@ -863,6 +900,20 @@ ENV_TEMPLATE = """\
 # UAM_EMBEDDING_MODEL=local
 # UAM_EMBEDDING_MODEL=openai/text-embedding-3-small
 # UAM_EMBEDDING_MODEL=off
+
+# Mail from scheduled runs. A run that nobody attends reports from a mail
+# account of the agent's own to one address, yours. Give it an account
+# made for this, never your personal one. The mail goes one way: nothing
+# reads the account, and you answer in a session. The connection is
+# encrypted. Without these lines the next session shows the reports.
+# UAM_MAIL_HOST=smtp.example.com
+# UAM_MAIL_PORT=587
+# UAM_MAIL_USER=
+# UAM_MAIL_PASSWORD=
+# UAM_MAIL_FROM=
+# UAM_MAIL_TO=
+# Days after which mails stop naming an open question (default 14).
+# UAM_QUESTION_DAYS=14
 """
 
 

@@ -33,6 +33,8 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 
+from common import create_schema
+
 KINDS = ("observation", "session", "both")
 
 MAX_SEARCH_LIMIT = 50
@@ -147,7 +149,7 @@ def ensure_episode_schema(session) -> None:
     """Create the episode constraints and recency indexes that are missing."""
     for name, statement in EPISODE_SCHEMA:
         try:
-            session.run(statement).consume()
+            create_schema(session, statement)
         except Exception as exc:
             print(f"[uam] schema: {name} not created: {exc}", file=sys.stderr)
 
@@ -171,7 +173,7 @@ def ensure_retrieval_indexes(session, vectors: bool = False) -> None:
         statements.append((VECTOR_INDEX, VECTOR_INDEX_QUERY))
     for name, statement in statements:
         try:
-            session.run(statement).consume()
+            create_schema(session, statement)
             session.run("CALL db.awaitIndex($name, 30)", name=name).consume()
         except Exception as exc:
             print(f"[uam] index {name} unavailable: {exc}", file=sys.stderr)

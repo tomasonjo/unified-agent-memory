@@ -1,0 +1,68 @@
+"""The schema: several hooks can meet an empty database at the same moment."""
+
+from concurrent.futures import ThreadPoolExecutor
+
+import common
+import episodes
+import learnings
+import pytest
+from conftest import TEST_DATABASE
+
+
+class Error(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+class Session:
+    def __init__(self, *codes):
+        self.codes, self.calls = list(codes), 0
+
+    def run(self, statement):
+        self.calls += 1
+        if self.codes:
+            raise Error(self.codes.pop(0))
+        return self
+
+    def consume(self):
+        return None
+
+
+DEADLOCK = "Neo.TransientError.Transaction.DeadlockDetected"
+
+
+def test_a_statement_that_lost_a_race_runs_again(monkeypatch):
+    monkeypatch.setattr(common.time, "sleep", lambda seconds: None)
+    session = Session(DEADLOCK, DEADLOCK)
+    common.create_schema(session, "CREATE CONSTRAINT x")
+    assert session.calls == 3
+    session = Session(*[DEADLOCK] * 9)
+    with pytest.raises(Error):
+        common.create_schema(session, "CREATE CONSTRAINT x")
+    assert session.calls == 6
+
+
+def test_another_error_is_raised_at_once():
+    session = Session("Neo.ClientError.Schema.ConstraintWithNameAlreadyExists")
+    with pytest.raises(Error):
+        common.create_schema(session, "CREATE CONSTRAINT x")
+    assert session.calls == 1
+
+
+@pytest.mark.graph
+def test_hooks_that_start_together_create_the_schema_once(graph, capsys):
+    for row in graph.rows("SHOW CONSTRAINTS YIELD name RETURN name"):
+        graph.session.run(f"DROP CONSTRAINT `{row['name']}` IF EXISTS").consume()
+
+    def hook(number):
+        with graph.driver.session(database=TEST_DATABASE) as session:
+            common._ensure_session_schema(session)
+            episodes.ensure_episode_schema(session)
+            learnings.ensure_learning_schema(session)
+
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(hook, range(6)))
+    assert "not created" not in capsys.readouterr().err
+    names = {r["name"] for r in graph.rows("SHOW CONSTRAINTS YIELD name RETURN name")}
+    assert {n for n, *_ in common.SESSION_SCHEMA} | {"uam_learning_id", "uam_observation_id"} <= names

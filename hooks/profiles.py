@@ -57,6 +57,7 @@ import episodes
 import extract_memory as em
 import learnings
 import serving
+from common import create_schema
 
 JOB = "profile"
 CHANNEL = "profile"
@@ -684,7 +685,7 @@ def _refresh(db, run, user: str, owner: str, session_id: str | None) -> tuple[st
             return f"{status}: {exc}", False
     else:
         result = pruned(state)
-    db.run(ENSURE_SCHEMA).consume()
+    create_schema(db, ENSURE_SCHEMA)
     try:
         version = commit(db, state, result, owner, session_id)
     except em.Stale as exc:

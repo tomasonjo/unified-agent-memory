@@ -63,6 +63,8 @@ hooks/
   extract_memory.py    # consolidation: captured events -> observations + summary
   extract_learnings.py # learning job: captured events -> gated learnings
   learnings.py         # the learning window, the learning gate, the learning writer
+  maintain.py          # maintenance job: reads the stored learnings as a whole
+  maintenance.py       # its parts: groups, merges, conflicts, stale, trusted
   recall.py            # recall: session-start recap, delivery records
   tasks.py             # task versions, drafts, and who may publish one
   instructions.py      # a task's text: lines, citations, edits, checks
@@ -422,6 +424,84 @@ RETURN l.display_id, l.kind, l.scope, l.origin, l.status, l.statement,
 ORDER BY l.created_at DESC
 ```
 
+**`maintain.py`** resolves what no single session shows. It is wired to
+`SessionStart` (startup) and starts a detached worker, which looks at two
+scopes: the session's project, and its owner's own user learnings. Two
+people's user learnings are never read together. A pass over a scope runs
+when 20 learnings have arrived since the last one, or a day has gone by.
+It works in this order:
+
+- **Groups, in code.** Learnings share a group when they mention the same
+  record (an id, a domain, a number of four or more digits, a name), have
+  the same task pattern, or name the same tool. A learning no pass has seen
+  also joins its five nearest neighbors by embedding. A group in which every
+  pair was compared before makes no model call.
+- **One model call per group**, which answers `restates`, `conflicts`, or
+  `differs` for pairs of learnings, archived versions included. Code rejects
+  an unknown id, a conflict without a thing and a period, two learnings
+  whose windows do not overlap, a merge of an archived version, and answers
+  that contradict each other.
+- **Merges.** Restatements become one learning: the one that rests on a
+  person's words, else the one with the most people and sessions behind it,
+  else the oldest. It receives a marked copy of the others' evidence links.
+  The others get the status `merged` and stay searchable, and a match on
+  one returns the learning it was merged into.
+- **Conflicts** are linked with `CONFLICTS_WITH` and stay open until a
+  person settles them. The pass never supersedes anything.
+- **Stale learnings.** One that rests on an agent's words turns `stale`
+  after 90 days in which no person confirmed it and no session found it
+  again on its own, and so does one that a recorded change has overtaken,
+  when a short model call agrees. A delivery restarts no clock. A stale
+  learning is served at half its score, and its row says why and since
+  when. A person's confirmation or an independent finding restores it, and
+  after 30 more days it is archived.
+- **Trusted learnings.** A project learning that was compared with every
+  group it is in and has no open conflict turns `trusted`. An agent's
+  report cannot supersede it.
+
+```
+(:Learning {status: 'merged'})-[:MERGED_INTO {reason, recorded_at, run_id}]->(:Learning)
+(:Learning)-[:EVIDENCED_BY {role, ref, merged_from}]->(:SessionEvent)
+(:Learning)-[:DIFFERS_FROM {by, feedback, recorded_at}]->(:Learning)
+(:Learning)-[:COMPARED_IN]->(:Comparison {label, members, answers})
+(:ExtractionRun {job: 'maintenance', scope})-[:MADE]->(:Comparison)
+```
+
+A session that states a learning after it received it repeats a delivery, so
+`serving.support` counts such evidence apart: it adds nothing to the people
+and sessions behind a learning, to a merge, or to the clock. A scheduled run
+that writes the same sentence every week therefore counts once.
+
+Nothing is deleted. The people whose learning was merged or archived get a
+notice at their next session start. When one of them says that two merged
+learnings mean different things, the verdict `separate` takes the copied
+evidence out again and serves the learning as before, and no later pass
+merges that pair.
+
+`maintain.py --now` runs both passes in the foreground. The worker's log is
+`~/.unified-agent-memory/logs/maintain.log`. Settings, all optional:
+
+```
+UAM_MAINTENANCE=off          # turn the job off
+UAM_MAINTENANCE_NEW=20       # learnings that make a pass due
+UAM_MAINTENANCE_HOURS=24     # or hours since the last one
+UAM_MAINTENANCE_CALLS=40     # model calls per pass; the rest waits
+UAM_MAINTENANCE_MODEL=sonnet # the model of the pass alone; this is the default on headless Claude
+UAM_STALE_DAYS=90            # days without a confirmation or a new finding
+UAM_ARCHIVE_DAYS=30          # days as stale before the archive
+UAM_RECORD_LOOKUP=/path/team.py:lookup      # names the records behind mentions
+UAM_CHANGE_LOG=/path/changes.jsonl          # or /path/team.py:changes
+```
+
+The last two connect the pass to the team's own data, whose schema the
+plugin does not know, and are off by default. Both run code or read files
+that you name, so point them at your own. `lookup(mentions, project)` gets
+the lower-case ids, domains, and names found in the statements and returns
+`{mention: [{"key": ..., "label": ...}]}`. Two learnings that lead to one
+key share a group, and the label goes into the prompt, so it should say what
+the team's data knows about the record. The change log is a list of
+`{"id", "date", "component", "description"}`.
+
 **`recall.py`** pushes episodes into the session and records what it
 received. At every `SessionStart` it injects a recap, selected by recency
 with no model call:
@@ -603,6 +683,87 @@ A `Task` is not a `TaskPattern`. The learning job creates task patterns
 from finished work, to group learnings by the kind of work they help with.
 A person publishes a task and replaces its instructions.
 
+## Questions and mail from scheduled runs
+
+A scheduled run has nobody to ask and nobody who sees how it ended.
+`notify.py` is the channel in both directions. The run reports and asks
+through the memory server, code writes one mail from the graph, and the
+person answers in any later session. Nothing reads a mailbox.
+
+```
+(:Session)-[:ASKED]->(:Question)-[:ANSWERED_IN]->(:SessionEvent)
+(:Question)-[:ABOUT]->(:Learning)
+(:Question)-[:INJECTED_AT {channel, fresh}]->(:SessionEvent)
+(:Notice)-[:REPORTS]->(:Session)
+(:Notice)-[:LISTS {full}]->(:Question)
+```
+
+**The run.** Beside the prompt of a scheduled run stand the answers to
+earlier questions of the same task and the way to report. The run calls
+`report_run` once: how it went, one or two sentences, the path of the
+result, and at most three questions. The call returns at once what became of
+each question. One that is already open is not asked again. One that was
+answered comes back as its answer. One that resembles an earlier question is
+held until the run says that it is another one.
+
+**The mail.** A detached worker waits for the run's learning job and then
+writes the notice from the record. It checks that a named result file exists
+and changed during the run. It reads the final reply when the run reported
+nothing. A mail goes out for a result, a question, a proposed change to the
+task, or trouble. What the run learned is not in it, since later sessions get
+that where it applies. Trouble includes a run that:
+
+- ended with an error, or was closed halfway;
+- waits for a permission for two minutes;
+- went silent for three hours;
+- did not start when its rhythm said it should. The plugin does not see the
+  schedule, so this needs at least four earlier starts.
+
+A later session or run on the same machine notices the last two. A question
+is written out in one mail and named by its title in later ones, for
+`UAM_QUESTION_DAYS` days. The same trouble is mailed once a day.
+
+**Sending.** One notice is one mail, however many workers start. A notice is
+claimed before it is sent and marked after. When a worker dies in between,
+the same text goes out again under the same `Message-ID`. A server that is
+down is tried for about two hours and then at each session start, for a
+week. When the next run of the task is mailed first, that mail names the
+report that never left and writes out its questions. The next session shows a report that no mail brought, with the error.
+
+**What cannot get in.** The recipient comes from `UAM_MAIL_TO` alone. Text
+from the run is flattened, clipped, scanned for credentials, and stripped of
+links. When the recipient is not the memory user's own address, that user's
+private learnings and questions stay out. Off the machine the connection is
+always encrypted.
+
+**The answer.** A session start lists the open questions, for the agent and
+on the person's screen. `answer_question` takes the id and the person's own
+words. The server checks in the captured record that the main agent called
+it, that the latest prompt came from a person, that the session had shown
+the question before that person wrote, and that the quoted words stand in
+what they wrote. An answer from someone the question was not for is kept as
+a suggestion. "Ask Maria" passes a question on to Maria's next session. A
+question the person puts off stays open, runs go by what they said about the
+meantime, and no mail names it again. An answer that is already stored
+changes only when the agent says that it replaces it, and both stay on
+record.
+
+```
+UAM_MAIL_HOST=smtp.example.com
+UAM_MAIL_PORT=587                  # the default; 465 for TLS from the start
+UAM_MAIL_USER=
+UAM_MAIL_PASSWORD=
+UAM_MAIL_FROM=                     # defaults to UAM_MAIL_USER
+UAM_MAIL_TO=
+UAM_QUESTION_DAYS=14
+```
+
+Use an account made for the agent. A scheduled run cannot answer a
+permission prompt, so allow `mcp__plugin_unified-agent-memory_memory` in the
+project's settings. Without a mail account the next session shows the
+reports. A run counts as scheduled when the desktop app started it or when
+`CLAUDE_CODE_HOST_SCHEDULED_RUN=1` is exported, for example in a cron entry.
+
 ## A plugin for one project
 
 Wiring that only one project needs belongs in a plugin of its own, so the
@@ -624,7 +785,10 @@ The hooks are a push channel: the record flows out because events fire.
 `mcp.json` adds the pull channel back in with one server, `memory`
 ([mcp/server.py](mcp/server.py)). It is a uv script like the hooks and
 loads the same canonical env file (exported variables win, whitelist
-only). It announces four tools:
+only). `report_run`, `list_questions` and `answer_question` are described under
+"Questions and mail from scheduled runs", and `search_learnings`,
+`expand_learning` and `revise_learning` read and change learnings. These
+four read the record:
 
 - **`search_episodic(query?, project?, kind?, since?, until?, limit?)`**
   returns one-line rows for episodic records, best match first, or the

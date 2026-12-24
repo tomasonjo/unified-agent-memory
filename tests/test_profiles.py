@@ -539,7 +539,7 @@ def test_a_stale_learning_leaves_the_text_and_shows_its_status(sam, monkeypatch)
     block = recap(sam, monkeypatch, SAM, "s-next")
     head, _, rows = block.partition("Stored learnings for all work")
     assert QUERY not in head
-    assert re.search(r"#l3 · preference · user · [^·]+ said this[^·]* · may be outdated", rows)
+    assert re.search(r"#l3 · preference · user · [^·]+ said this[^·]* · stale since ", rows)
 
 
 @pytest.mark.graph

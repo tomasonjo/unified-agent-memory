@@ -292,7 +292,7 @@ def test_the_task_leg_leaves_out_what_an_agent_reported(vectors, learner, monkey
     assert pattern
     hits = run(graph)(serving.PROMPT_TASK_QUERY, vector=pattern, project=PROJECT,
                       user=SAM, session_id="none", served=serving.SERVED,
-                      statuses=serving.SERVED, kind=None, scope=None, limit=10,
+                      statuses=serving.SERVED, kind=None, scope=None, candidates=10,
                       task_threshold=0.0)
     fact = _id(graph, display(graph, "Renewal emails"))
     assert fact not in [hit["id"] for hit in hits]
@@ -458,7 +458,8 @@ def test_a_confirmation_makes_the_origin_user_confirmed_and_counts_a_repeat(
             "confirmed_at": datetime(2026, 9, 3)}}, f"{ALEX} confirmed this on 2026-09-03"),
     ({"l": {"origin": "agent_reported"}, "said_by": []},
      "noticed by an agent, not checked by a person"),
-    ({"l": {"origin": "agent_reported", "status": "trusted"}}, "approved by the team"),
+    ({"l": {"origin": "agent_reported", "status": "trusted"}},
+     "noticed by an agent, not checked by a person"),
 ])
 def test_a_row_names_who_stands_behind_it(row, words):
     assert serving.behind(row) == words

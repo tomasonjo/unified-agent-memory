@@ -76,6 +76,7 @@ import extract_memory as em  # noqa: E402
 import feedback  # noqa: E402
 import learnings  # noqa: E402
 import profiles  # noqa: E402
+import questions  # noqa: E402
 import serving  # noqa: E402
 from common import (  # noqa: E402
     append_event,
@@ -238,6 +239,7 @@ class Gated:
     returned: int
     feedback: list = None
     applied: list = None
+    answers: list = None  # to questions the session was shown
 
 
 @dataclass
@@ -396,7 +398,8 @@ class Worker:
         own = run(learnings.OWN_USER_LEARNINGS, owner=context.owner, served=serving.SERVED)
         recorded = run(learnings.RECORDED_FEEDBACK, session_id=self.session_id,
                        event_ids=[e["event_id"] for e in window])
-        return Stored(feedback.with_people(run, received), own, recorded)
+        received = learnings.with_survivors(run, feedback.with_people(run, received))
+        return Stored(received, own, recorded)
 
     def before(self, window: list[dict]) -> str | None:
         """The agent's last message before the window, which a person's
@@ -438,23 +441,29 @@ class Worker:
                 return em.Outcome("stale", str(exc))
             return em.Outcome("lifecycle", "no person, no fixed failure")
         standing = em._cut(context.standing, STANDING_CHARS) if context.standing else None
+        waiting = questions.for_window(
+            episodes.reader(self.db), self.session_id, context.owner,
+            [e["event_id"] for e in window])
+        extra = "\n\n" + questions.window_part(waiting, prepared.refs(), context.project) \
+            if waiting else ""
+        instructions = learnings.EXTRACTION_INSTRUCTIONS + (
+            questions.WINDOW_INSTRUCTIONS if waiting else "")
         lists = dict(received=stored.received, own=stored.own, recorded=stored.recorded)
         frame = learnings.extraction_input(
             context.project, context.owner, standing, before, "", prepared.tools,
             **lists)
-        budget = (INPUT_CHARS - len(learnings.EXTRACTION_INSTRUCTIONS)
-                  - len(frame) - 400)
+        budget = INPUT_CHARS - len(instructions) - len(frame) - len(extra) - 400
         text = learnings.fit_window(prepared, budget, MESSAGE_FLOOR)
         if text is None:
             return em.Outcome("split", "input over budget", em.split_point(window, budget))
         prompt = learnings.extraction_input(
             context.project, context.owner, standing, before, text,
-            prepared.tools, **lists)
+            prepared.tools, **lists) + extra
         messages = [
-            {"role": "system", "content": learnings.EXTRACTION_INSTRUCTIONS},
+            {"role": "system", "content": instructions},
             {"role": "user", "content": prompt},
         ]
-        input_chars = len(learnings.EXTRACTION_INSTRUCTIONS) + len(prompt)
+        input_chars = len(instructions) + len(prompt)
         started = time.monotonic()
         try:
             answer = _complete(messages, OUTPUT_TOKENS)
@@ -491,6 +500,8 @@ class Worker:
         gated.feedback = checked.items
         gated.dropped += [{**d, "by": "feedback"} for d in checked.dropped]
         gated.applied = learnings.applied_links(output.get("applied"), refs, received)
+        gated.answers = questions.check_answers(
+            output.get("answers"), waiting, refs, episodes.reader(self.db), self.session_id)
         try:
             written = self.commit(window, key, context, prepared, gated,
                                   model=self.model, input_chars=input_chars)
@@ -652,6 +663,11 @@ class Worker:
                 context.owner, gated.tasks, display_numbers)
             for item in gated.feedback or []:
                 feedback.record(tx, item)
+            for item in gated.answers or []:
+                questions.store_answer(
+                    tx, item["q"], by=context.owner, event_id=item["event_id"],
+                    answer=item["answer"], quote=item["quote"], outcome="answered",
+                    source="extraction")
             if gated.applied:
                 tx.run(APPLY_LINKS, links=gated.applied).consume()
             rows = [record.data() for record in
