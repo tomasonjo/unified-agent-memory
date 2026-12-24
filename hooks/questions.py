@@ -411,12 +411,20 @@ ORDER BY coalesce(q.answered_at, q.created_at) DESC
 """ + ROW.rstrip() + ", fresh\n"
 
 # What replaced a learning that rests on the message with the answer.
+# What a person said after an answer, about a learning that the answer
+# produced or that the question was about.
 CHANGED_SINCE = """
 MATCH (q:Question)-[r:ANSWERED_IN {status: 'current'}]->(e:SessionEvent)
 WHERE q.id IN $ids
-MATCH (l:Learning)-[:EVIDENCED_BY]->(e)
-MATCH (new:Learning)-[s:SUPERSEDES]->(l)
+CALL (q, e) {
+  MATCH (l:Learning)-[:EVIDENCED_BY]->(e) RETURN l
+  UNION
+  MATCH (q)-[:ABOUT]->(l:Learning) RETURN l
+}
+MATCH (new:Learning)-[s:SUPERSEDES|CONFLICTS_WITH]->(l)
 WHERE new.status IN $served AND s.recorded_at > q.answered_at
+  AND (type(s) = 'SUPERSEDES' OR s.reason = $differs)
+  AND (new.scope = 'project' OR new.user_id = $user)
 RETURN q.id AS id, l.statement AS was, new.display_id AS display_id,
        new.statement AS statement
 """
@@ -443,7 +451,8 @@ def for_run(run, project: str, user: str, task_key: str | None, session_id: str)
             + [q for q in closed if not q["fresh"]])[:RUN_ANSWERS]
     changed: dict[str, dict] = {}
     if kept:
-        for c in run(CHANGED_SINCE, ids=[q["id"] for q in kept], served=serving.SERVED):
+        for c in run(CHANGED_SINCE, ids=[q["id"] for q in kept], served=serving.SERVED,
+                     differs=serving.DIFFERS, user=user):
             q = next(q for q in kept if q["id"] == c["id"])
             # One message can answer several questions; only a learning that
             # shares the answer's words is about this one.

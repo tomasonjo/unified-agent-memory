@@ -334,8 +334,9 @@ async def revise_learning(
     """Pass on what the user said about a learning this session received.
     verdict: confirm (it holds), correct (it no longer holds or never
     did; give the corrected statement in one sentence and, if it changed
-    on a date, valid_from), retract (do not use it), or exception (set it
-    aside for this task only). For a learning that a notice says was
+    on a date, valid_from), retract (do not use it, and the user said
+    nothing that holds instead), or exception (set it aside for this
+    session only). For a learning that a notice says was
     merged into another, separate says the two mean different things and
     restores it. Only call this for the user's own words.
     Do not ask the user to confirm the change yourself: the server asks

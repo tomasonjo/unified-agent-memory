@@ -120,15 +120,23 @@ RETURN DISTINCT m.id AS id
 # learning job names the same work in more than one way.
 WORDING = """
 MATCH (l:Learning)
-WHERE l.scope = 'project' AND l.project_id = $project AND l.status = 'trusted'
+WHERE l.scope = 'project' AND l.project_id = $project AND l.status IN ['candidate', 'trusted']
 OPTIONAL MATCH (l)-[:FOR_TASK]->(t:TaskPattern)
 RETURN l.id AS id, l.statement AS statement, collect(t.name) AS patterns
 """
 
+# A person's correction of a colleague's words is ready although the two
+# conflict: the draft is where a person decides between them.
 CANDIDATES = """
 MATCH (l:Learning)
-WHERE l.id IN $ids AND l.status = 'trusted'
-  AND NOT EXISTS { MATCH (l)-[:CONFLICTS_WITH]-(o:Learning)
+WHERE l.id IN $ids
+  AND (l.status = 'trusted' OR l.status = 'candidate' AND EXISTS {
+         MATCH (l)-[:CONFLICTS_WITH {reason: $differs}]->(o:Learning)
+         WHERE o.status IN $served AND o.scope = 'project' })
+  AND NOT EXISTS { MATCH (l)-[c:CONFLICTS_WITH]-(o:Learning)
+                   WHERE o.status IN $served AND o.scope = 'project'
+                     AND coalesce(c.reason, '') <> $differs }
+  AND NOT EXISTS { MATCH (l)<-[:CONFLICTS_WITH {reason: $differs}]-(o:Learning)
                    WHERE o.status IN $served AND o.scope = 'project' }
 RETURN l {.id, .display_id, .statement, .kind, .origin, .created_at} AS l
 ORDER BY l.created_at, l.id
@@ -153,7 +161,7 @@ def qualifying(run, project: str, task_key: str) -> list[dict]:
         ids |= {r["id"] for r in run(SAME_PATTERN, ids=sorted(ids), project=project)}
     if not ids:
         return []
-    rows = run(CANDIDATES, ids=sorted(ids), served=serving.SERVED)
+    rows = run(CANDIDATES, ids=sorted(ids), served=serving.SERVED, differs=serving.DIFFERS)
     backing = serving.support(run, [row["l"]["id"] for row in rows])
     out = []
     for row in rows:
@@ -232,9 +240,10 @@ def plan(run, project: str, task: dict) -> Plan:
     # A replaced source waits until its new version has settled; the notice
     # above the instructions covers the time between.
     broken = [s for s in cited.values()
-              if s.what in ("replaced", "retracted", "archived", "stale")
+              if s.what in ("replaced", "retracted", "archived", "stale", "disputed")
               and _state(s) not in answered
-              and (s.what != "replaced" or s.now["display_id"] in ready)]
+              and (s.what != "replaced" or s.now["display_id"] in ready)
+              and (s.what != "disputed" or s.other["display_id"] in ready)]
     found = Plan(task, offered[:MAX_OFFERED], broken, cited,
                  turned_down=turned_down[:MAX_TURNED_DOWN])
     refs = sorted({s for c in found.turned_down for s in c["sources"]} - set(cited))
@@ -325,6 +334,8 @@ Return JSON only:
 def _happened(source: tasks.Source) -> str:
     if source.what == "replaced":
         return f"was replaced by {source.now['display_id']}"
+    if source.what == "disputed":
+        return f"was contradicted later by a person, in {source.other['display_id']}"
     return {"retracted": "was retracted", "stale": "may no longer hold"}.get(
         source.what, "is no longer current")
 

@@ -2,7 +2,7 @@
 
 A person can deliver four verdicts about a learning: ``confirm`` it,
 ``correct`` it, ``retract`` it, or make an ``exception`` to it for the
-current task. A fifth, ``separate``, is about a learning that the
+current session. A fifth, ``separate``, is about a learning that the
 maintenance pass merged into another one: the two mean different things,
 and the merge is undone. The other verdicts on a merged learning are about
 the one it is served as. Feedback reaches memory two ways:
@@ -276,6 +276,7 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
             continue
         if verdict != "separate":
             learning = learning.get("survivor") or learning
+        verdict = intended(verdict, _statement(_clean(entry.get("statement"))), learning)
         if verdict == "correct":
             learning = learning.get("now") or learning
         if learning.get("scope") == "user" and learning.get("user_id") != owner:
@@ -306,6 +307,14 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
             item.unsettled(verdict)
         items.append(item)
     return Checked(items, dropped)
+
+
+def intended(verdict: str, statement: str | None, learning: dict) -> str:
+    """A retraction that says what holds instead is a correction."""
+    if (verdict == "retract" and statement and len(statement.split()) >= MIN_WORDS
+            and _clean(statement).lower() != _clean(learning.get("statement")).lower()):
+        return "correct"
+    return verdict
 
 
 def reason_for(item: dict) -> str:
@@ -566,7 +575,7 @@ def form_schema(project: str, statement: str | None, valid_from: str | None) -> 
             "type": "string", "title": "Apply the change to",
             "oneOf": [
                 {"const": "project", "title": f"Everyone on {project}"},
-                {"const": "task", "title": "This task only"},
+                {"const": "task", "title": "This session only"},
                 {"const": "none", "title": "Leave the rule as it is"},
             ],
         },
@@ -608,8 +617,12 @@ def _done(learning: dict, item: Item) -> str:
                 f"the later one. Work with “{item.statement}”")
     if item.status == "exception":
         rule = f" Work with “{item.statement}” here." if item.statement else ""
-        return (f"{name} stays as it is for everyone else. Your correction is recorded "
-                f"as an exception for this task only.{rule}")
+        instead = ("" if item.requested != "retract" or item.answer == "accept" else
+                   " It rests on another person's words. If your user said what holds "
+                   "instead, call this again with verdict correct and that as the statement, "
+                   "so that later work gets it.")
+        return (f"{name} stays as it is. Your user's change counts for this session only, and "
+                f"later sessions and runs still follow {name}: tell them.{rule}{instead}")
     if item.verdict == "confirm":
         return f"Confirmation of {name} recorded."
     if item.verdict == "retract":
@@ -619,11 +632,30 @@ def _done(learning: dict, item: Item) -> str:
                 f"into. The memory layer serves {name} again after this turn: "
                 f"“{learning.get('statement')}”")
     if item.verdict == "exception":
-        return f"Exception to {name} recorded for this task only; {name} stays as it is."
+        return f"Exception to {name} recorded for this session only; {name} stays as it is."
     since = f" from {item.valid_from}" if item.valid_from else ""
     return (f"Correction of {name} recorded. Work with the corrected rule{since}: "
             f"“{item.statement}” The memory layer stores it as a new version after "
             f"this turn, and tells the people who relied on {name}.")
+
+
+def _in_instructions(run, project: str, item: Item, name: str) -> str:
+    """What the agent tells the person when published instructions rest on
+    the learning they just changed."""
+    import tasks
+
+    if item.status == "dismissed" or item.verdict in ("confirm", "separate"):
+        return ""
+    titles = [f"{row['title']} (version {row['version']})"
+              for row in run(tasks.FOR_PROJECT, project=project)
+              if name.lstrip("#") in tasks.text_of.citations(row["instructions"])]
+    if not titles:
+        return ""
+    after = ("Runs still follow that line."
+             if item.status == "exception" and item.applies_to != "open" else
+             "Runs are told about the change, and the next maintenance pass proposes new "
+             "instructions, which a person approves.")
+    return f" The instructions of {' and '.join(titles)} rest on {name}. {after}"
 
 
 async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
@@ -663,6 +695,8 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
     elif verdict == "separate":
         return Outcome(f"{name} was not merged into another learning. Pass the id of the "
                        "merged one. Nothing changed.")
+    if intended(verdict, statement, learning) != verdict:
+        verdict, reason = "correct", reason or "mistaken"
     if verdict == "correct":
         learning = successor(run, learning)
         name = f"#{learning.get('display_id')}"
@@ -721,10 +755,10 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
                 item.status = "dismissed"
             elif action == "decline":
                 item.status = "dismissed"
-            elif action == "accept":  # this task only
+            elif action == "accept":  # this session only
                 item.status, item.requested, item.verdict = "exception", verdict, "exception"
                 item.applies_to = "task"
             else:  # a dismissed form, or no form at all
                 item.unsettled(verdict)
     write(record, item)
-    return Outcome(_done(learning, item), item)
+    return Outcome(_done(learning, item) + _in_instructions(run, project, item, name), item)

@@ -437,6 +437,16 @@ def test_learnings_of_the_same_pattern_belong_to_the_task_and_others_do_not(brie
 
 
 @graph_test
+def test_a_correction_of_a_colleagues_rule_is_ready_at_once(brief):
+    learned(brief, "l12", session="s-run")
+    learned(brief, "l13", "Outreach starts with the user.", session="s-run", status="candidate")
+    brief.session.run("MATCH (a:Learning {display_id: 'l12'}), (b:Learning {display_id: 'l13'}) "
+                      "CREATE (b)-[:CONFLICTS_WITH {reason: $r}]->(a)",
+                      r=distill.serving.DIFFERS).consume()
+    assert ready(brief) == ["l13"]
+
+
+@graph_test
 def test_a_rule_that_names_the_task_belongs_to_it_wherever_it_was_stated(brief):
     capture("s-else", "UserPromptSubmit", prompt="Note this down, please.")
     learned(brief, "l12", "Renewal briefs say how many days are left.", session="s-else")

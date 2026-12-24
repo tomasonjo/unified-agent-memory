@@ -225,7 +225,7 @@ learning.
 
 **Feedback.** `revise_learning` passes on what a person said about a
 learning the session received: `confirm`, `correct`, `retract`, `exception`
-(for this task only), or `separate` (undo a merge). The server asks the
+(for this session only), or `separate` (undo a merge). The server asks the
 person through a form when the learning rests on someone else's words. A
 correction is stored as a new version, and the people who received the old
 one see a notice. A correction of a colleague's words that no form settled

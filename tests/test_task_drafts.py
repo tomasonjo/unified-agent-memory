@@ -17,6 +17,7 @@ import common
 import episodes
 import instructions as text_of
 import presence
+import serving
 import tasks
 from conftest import MARIA, PROJECT, ROOT, TEST_DATABASE, beside_prompt, capture
 
@@ -587,6 +588,27 @@ def test_a_draft_that_removes_a_line_can_be_reworded(brief):
 
 
 @graph_test
+def test_a_persons_wording_replaces_a_line_whose_source_failed(brief):
+    learned(brief, "l15", "Small customers stay out.")
+    learned(brief, "l16", "A brief names its version.")
+    name = drafted(brief, text_of.Edit("add", 3, "Start with the payer. Skip small customers.",
+                                       ["l12", "l15"], "a"),
+                   text_of.Edit("add", 3, "1. Name the version.", ["l16"], "b"))
+    seen(brief)
+    brief.session.run("MATCH (l:Learning) WHERE l.display_id IN ['l15', 'l16'] "
+                      "SET l.status = 'retracted'").consume()
+    assert "rests on a learning that changed since" in decide(
+        brief, name, "publish", calls("s1", says("s1", f"publish {name}")))
+    said = decide(brief, name, "change", calls("s1", says("s1", "Keep the small ones.")),
+                  item=1, text="Start with the payer. Small customers stay in.")
+    assert "“Start with the payer. Small customers stay in. [l12]”" in said
+    assert "#l16" in decide(brief, "draft-2", "publish", calls("s1", says("s1", "publish draft-2")))
+    decide(brief, "draft-2", "change", calls("s1", says("s1", "Drop the version.")), item=2)
+    assert decide(brief, "draft-3", "publish",
+                  calls("s1", says("s1", "publish draft-3"))).startswith("Published version 2")
+
+
+@graph_test
 def test_one_sentence_of_a_draft_can_be_reworded(brief):
     name = drafted(brief, text_of.Edit("replace", 3, "Say whom to write to first.", ["l12"], "w",
                                        "Say whom to contact first."))
@@ -746,6 +768,20 @@ def test_an_agents_replacement_does_not_override_an_approved_line(brief):
 def test_other_changes_of_a_source_are_told(brief, change, said):
     brief.session.run(f"MATCH (l:Learning {{display_id: 'l1'}}) {change}").consume()
     assert said in deliver(brief)
+
+
+@graph_test
+def test_a_later_correction_by_a_colleague_is_followed(brief):
+    brief.session.run(
+        "MATCH (l:Learning {display_id: 'l1'}) "
+        "CREATE (l)<-[:CONFLICTS_WITH {reason: $r, recorded_at: datetime()}]-(:Learning {"
+        "id: 'x', display_id: 'l77', status: 'candidate', scope: 'project', "
+        "origin: 'user_stated', statement: 'List payers only.'})", r=serving.DIFFERS).consume()
+    block = deliver(brief)
+    assert "disputed later with #l77: “List payers only.” Apply that in its place" in block
+    brief.session.run("MATCH (l:Learning {display_id: 'l1'}) "
+                      "SET l.confirmed_at = datetime() + duration('PT1H')").consume()
+    assert "l77" not in deliver(brief, "s-two")
 
 
 @graph_test

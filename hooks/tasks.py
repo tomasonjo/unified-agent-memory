@@ -209,9 +209,15 @@ WHERE (l.id IN $ids OR l.display_id IN $refs)
 RETURN l {.id, .display_id, .statement, .status, .origin, .stale_reason} AS l,
        [(l)-[:MERGED_INTO]->(m:Learning) | m.id] AS merged,
        [(n:Learning)-[:SUPERSEDES]->(l) | n.id] AS newer,
-       [(l)-[:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served AND o.scope = 'project' |
+       [(l)-[c:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served AND o.scope = 'project'
+          AND coalesce(c.reason, '') <> $differs |
           {display_id: o.display_id, id: o.id, statement: o.statement,
-           origin: o.origin}] AS conflicts
+           origin: o.origin}] AS conflicts,
+       [(l)<-[c:CONFLICTS_WITH {reason: $differs}]-(o:Learning)
+          WHERE o.status IN $served AND o.scope = 'project'
+            AND (l.confirmed_at IS NULL OR l.confirmed_at < c.recorded_at) |
+          {display_id: o.display_id, id: o.id, statement: o.statement,
+           origin: o.origin}] AS disputes
 """
 
 
@@ -223,9 +229,11 @@ class Source:
 
     ref: str
     holds: bool
-    what: str  # holds | replaced | retracted | archived | stale | conflict
+    what: str  # holds | replaced | retracted | archived | stale | conflict | disputed
     now: dict
-    other: dict | None = None  # the other side of an open conflict
+    # The other side of an open conflict, or what a person said about a
+    # disputed one later.
+    other: dict | None = None
 
     @property
     def person(self) -> bool:
@@ -240,7 +248,8 @@ def sources(run, project: str, refs: list[str]) -> dict[str, Source]:
     rows: dict[str, dict] = {}
     wanted = {"ids": [], "refs": list(refs)}
     for _ in range(10):
-        found = run(SOURCE_ROWS, project=project, served=serving.SERVED, **wanted)
+        found = run(SOURCE_ROWS, project=project, served=serving.SERVED,
+                    differs=serving.DIFFERS, **wanted)
         rows.update({row["l"]["id"]: row for row in found})
         ahead = {i for row in found for i in row["merged"] + row["newer"]} - set(rows)
         if not ahead:
@@ -274,7 +283,9 @@ def sources(run, project: str, refs: list[str]) -> dict[str, Source]:
             continue
         row = survivor(by_ref[name])
         status, what, other = row["l"]["status"], "holds", None
-        if status in serving.SERVED and row["conflicts"]:
+        if status in serving.SERVED and row["disputes"]:
+            what, other = "disputed", row["disputes"][-1]
+        elif status in serving.SERVED and row["conflicts"]:
             what, other = "conflict", row["conflicts"][0]
         elif status not in serving.HOLDS:
             after = newest(row) if status != "stale" else None
@@ -314,6 +325,11 @@ def source_notices(instructions: str, found: dict[str, Source]) -> list[str]:
             elif source.what == "replaced":
                 out.append(f"{head} an agent's report replaced, #{now['display_id']}: {said} "
                            "Nobody has confirmed it. Keep the line and raise the question.")
+            elif source.what == "disputed":
+                other = source.other
+                out.append(f"{head} a person disputed later with #{other['display_id']}: "
+                           f"“{episodes.clip(other.get('statement'), STATEMENT_CHARS)}” "
+                           "Apply that in its place, and say so in the result.")
             elif source.what == "conflict":
                 other = source.other
                 out.append(f"{head} is in an open conflict with #{other['display_id']}: "
@@ -583,13 +599,14 @@ def _settle(tx, row: dict, decision: str, by: str, event_id: str, note: str | No
 
 
 def reword(row: dict, item: int | None, text: str | None, by: str,
-           note: str | None = None) -> dict:
+           note: str | None = None, gone=()) -> dict:
     """The properties of the draft that a person's wording makes.
 
     With ``item``, the text takes the place of that change, or drops it when
     there is none. Without, it is the whole of the instructions. A
     learning that the new draft no longer uses counts as left out by the
-    person, so it is not proposed again.
+    person, so it is not proposed again. ``gone`` names the learnings that
+    no longer hold: the line a person worded does not rest on them.
     """
     current = row["current"]
     if learnings.credential(text or ""):
@@ -617,8 +634,10 @@ def reword(row: dict, item: int | None, text: str | None, by: str,
             op = "replace" if number == item and c["op"] == "remove" else c["op"]
             # A line that rested on a learning that failed now rests on the
             # person's words.
+            names = [] if op != c["op"] else [
+                s for s in c["sources"] if number != item or s not in gone]
             edits.append(text_of.Edit(
-                op, c["line"], words or "", [] if op != c["op"] else c["sources"], c["why"],
+                op, c["line"], words or "", names, c["why"],
                 c.get("within") or ""))
         edited = text_of.apply(current, edits)
         text_of.check(edited.text, current)
@@ -694,11 +713,15 @@ async def decide(run, write, *, user: str, project: str, name: str, decision: st
                     f"{row['version']}. Its changes are remembered as turned down, and they come "
                     "back only when a new learning supports them.")
         if decision == "change":
-            props = reword(row, item, text, user, note)
+            cited = sorted({s for c in row["changes"] for s in c["sources"]})
+            failed = {s.ref for s in sources(run, project, cited).values() if not s.holds}
+            props = reword(row, item, text, user, note, failed)
             refs = {s for c in props["changes"] if c["op"] != "remove" for s in c["sources"]}
             gone = [f"#{s.ref}" for s in sources(run, project, sorted(refs)).values()
                     if not s.holds]
-            if gone:
+            # Another change can still wait for its own wording; publishing
+            # checks them all.
+            if gone and item is None:
                 return (f"{', '.join(gone)} no longer holds, so the text cannot rest on it. "
                         "Nothing changed.")
             ids = learning_ids(run, project, refs)
@@ -721,7 +744,7 @@ async def decide(run, write, *, user: str, project: str, name: str, decision: st
                             for s in gone)
             return (f"{row['id']} rests on a learning that changed since: {why}. Nothing is "
                     "published. The next maintenance pass makes a new draft, or the person "
-                    "words the line themselves without it.")
+                    "words the change that cites it themselves (decision change, with item).")
         how, sentence = None, approval(who.prompt["prompt"], row["id"])
         refusal = None
         if sentence:

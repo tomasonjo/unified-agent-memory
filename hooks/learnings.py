@@ -408,8 +408,8 @@ Also return what the window shows about stored learnings:
    "reason": "outdated|mistaken" | null}
   confirm: the user says it holds; correct: it no longer holds or
   never held, and the user says what holds instead; retract: it
-  should not be used at all; exception: the user sets it aside for
-  the current task only. outdated means it held until something
+  should not be used at all, and the user says nothing that holds
+  instead; exception: the user sets it aside for this session only. outdated means it held until something
   changed; mistaken means it never held. Skip feedback the window
   already recorded. A remark about a learning that is not listed is
   not feedback; return what it states as a learning.

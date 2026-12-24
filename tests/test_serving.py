@@ -666,7 +666,7 @@ def test_this_task_only_records_an_exception_and_the_rule_stays(
     use = alex_disputes(graph, monkeypatch, rule)
     outcome = revise(graph, ALEX, f"#{rule}", "correct", Form("accept", {"applies_to": "task"}),
                      statement=NEW_RULE, tool_use_id=use)
-    assert "exception for this task only" in outcome.text
+    assert "counts for this session only" in outcome.text
     apply_after_the_turn(graph, learner)
     assert graph.rows("MATCH (f:Feedback)-[:ABOUT]->(l:Learning) RETURN f.verdict AS v, "
                       "f.requested AS asked, f.status AS s, l.status AS rule") == [
@@ -727,6 +727,26 @@ def test_a_correction_no_form_settled_stands_beside_the_other_statement(
     assert "Open question" not in text
     second = graph.value("MATCH (l:Learning {display_id: $id}) RETURN l.id", id=new)
     assert "stored as the correction of a person" in serving.render_expand(run(graph), second)
+
+
+def test_taking_a_rule_back_with_what_holds_instead_is_a_correction(graph, learner, monkeypatch):
+    rule = marias_rule(graph, learner, monkeypatch)
+    use = alex_disputes(graph, monkeypatch, rule)
+    outcome = revise(graph, ALEX, f"#{rule}", "retract", None, statement=NEW_RULE,
+                     tool_use_id=use)
+    assert "stored beside it for the whole project" in outcome.text
+    apply_after_the_turn(graph, learner)
+    assert graph.value("MATCH (n:Learning)-[:CONFLICTS_WITH]->(o:Learning) "
+                       "RETURN n.statement") == NEW_RULE
+
+
+def test_taking_a_colleagues_rule_back_without_a_form_asks_what_holds(
+        graph, learner, monkeypatch):
+    rule = marias_rule(graph, learner, monkeypatch)
+    use = alex_disputes(graph, monkeypatch, rule)
+    text = revise(graph, ALEX, f"#{rule}", "retract", None, tool_use_id=use).text
+    assert f"later sessions and runs still follow #{rule}" in text
+    assert "call this again with verdict correct" in text
 
 
 def test_a_learning_drawn_from_a_feedback_message_is_dropped(graph, learner, monkeypatch):

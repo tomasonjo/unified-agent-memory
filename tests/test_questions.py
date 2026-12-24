@@ -413,6 +413,24 @@ def test_a_project_question_does_not_quote_a_private_learning(graph, monkeypatch
 
 
 @pytest.mark.graph
+@pytest.mark.parametrize("scope, told", [("project", True), ("user", False)])
+def test_an_answer_gives_way_to_what_a_person_said_later(graph, scope, told):
+    Run(graph)
+    store_learning(graph)
+    Run(graph).report({"text": SIGNER, "about": ["l1"]})
+    answer(graph, person(graph, "publish draft-2"), "q1", "publish draft-2",
+           text="No, the letters go to the clinic manager.")
+    assert "Changed since then" not in Run(graph).block
+    store_learning(graph, "Renewal letters for Greywell Care go to procurement.", ref="l2",
+                   scope=scope)
+    graph.session.run("MATCH (a:Learning {id: 'l1'}), (b:Learning {id: 'l2'}) "
+                      "CREATE (b)-[:CONFLICTS_WITH {reason: $r, recorded_at: datetime()}]->(a)",
+                      r=questions.serving.DIFFERS).consume()
+    assert ("Changed since then: #l2 “Renewal letters for Greywell Care go to procurement.” "
+            "Follow this one." in Run(graph).block) == told
+
+
+@pytest.mark.graph
 def test_a_settled_conflict_is_no_longer_asked_about(graph):
     Run(graph)
     store_learning(graph)
