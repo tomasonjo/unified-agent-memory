@@ -888,6 +888,16 @@ def test_only_an_independent_finding_restores_a_stale_learning(
 
 
 @graph_test
+def test_the_model_reads_the_whole_note_of_a_record(graph):
+    seed(graph, 1, "Corrie Dairy GmbH was acquired, so finance counts it as kept.")
+    note = "x" * 250 + " and the parent company already uses another tool"
+    state = mt.load(run(graph), SCOPE, embeddings=False)
+    mt.look_up(state.items, lambda mentions, project: {
+        m: [{"key": "customer:11190", "label": note}] for m in mentions}, PROJECT)
+    assert note in mt.group_input(mt.Group("record", state.items), state)
+
+
+@graph_test
 def test_a_doubtful_learning_is_never_served_as_a_bare_statement(graph):
     seed(graph, 1, "S" * 700, status="stale", stale_at=NOW, stale_reason="change 9: " + "r" * 300)
     seed(graph, 2, "Stale without a recorded reason.", status="stale")

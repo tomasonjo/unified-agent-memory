@@ -72,6 +72,9 @@ NEIGHBORS = 5
 GROUP_TOKENS = 4_000
 CHANGE_TOKENS = 500
 STATEMENT_CHARS = 600
+# What a lookup says about a record. The words that decide whether a rule
+# covers it can come last, in a note.
+RECORD_CHARS = 600
 REASON_CHARS = 300
 
 SERVED = serving.SERVED
@@ -650,7 +653,7 @@ def group_input(group: Group, state: State | None = None) -> str:
             lines.append(f"  also stated as: {_quoted(text)}")
         if item.records:
             lines.append("  records it mentions: " + "; ".join(
-                episodes.clip(label, 200) for label in item.records.values()))
+                episodes.clip(label, RECORD_CHARS) for label in item.records.values()))
         elif item.mentions:
             lines.append("  records it mentions: " + "; ".join(item.mentions.values()))
         for old in item.versions:
