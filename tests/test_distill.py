@@ -498,6 +498,37 @@ def drafter(monkeypatch):
     return install
 
 
+STAYS = {"sentence_decides": "a", "learning_decides": "b", "same_thing": False, "sentence": "stands"}
+WRONG = {**STAYS, "same_thing": True, "sentence": "wrong"}
+SWAP = {"op": "replace", "line": 2, "sources": ["l17"], "why": "w",
+        "was": "List the customers whose terms end by the close of next month.",
+        "text": "List the customers whose terms end within 90 days."}
+STARTS = settled("l17", "Outreach starts 90 days before the term ends.")
+
+
+def test_a_sentence_that_a_learning_does_not_contradict_stays(drafter):
+    """Seen in a trial: a rule about when outreach starts shortened the list."""
+    add = {**ADD, "text": "Start 90 days before the term ends.", "sources": ["l17"]}
+    model = drafter(answer(SWAP), STAYS, answer(add))
+    checked, rejected = distill.propose(planned(STARTS))
+    assert [r["code"] for r in rejected] == ["still_stands"]
+    assert "close of next month" in checked.edited.text and "Start 90 days" in checked.edited.text
+    assert "List the customers whose terms end by the close" in model.calls[1][1]["content"]
+    # When the second answer does it again, only that change is left out.
+    drafter(answer(SWAP, ADD), STAYS, answer(SWAP, ADD), STAYS)
+    checked, _ = distill.propose(planned(STARTS, L12))
+    assert "close of next month" in checked.edited.text and "company that pays" in checked.edited.text
+    assert checked.waiting == ["l17"]
+    drafter(answer(SWAP), STAYS, answer(SWAP), STAYS)
+    assert distill.propose(planned(STARTS))[0] is None
+
+
+def test_a_sentence_that_a_learning_contradicts_is_replaced(drafter):
+    drafter(answer(SWAP), WRONG)
+    checked, rejected = distill.propose(planned(settled("l17", "The list covers 90 days.")))
+    assert "within 90 days" in checked.edited.text and rejected == []
+
+
 def job(graph, **more) -> distill.Outcome:
     [outcome] = distill.run_tasks(graph.session, PROJECT, **more)
     return outcome
