@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import sys
 import threading
 import time
@@ -1259,3 +1260,17 @@ def test_the_pass_can_use_a_model_of_its_own(monkeypatch, backend, name):
     assert seen[0] == ("claude-cli/sonnet" if backend == "claude-cli" else usual)
     assert seen[1].endswith("stronger")
     assert llm.completion_model() == usual and name not in os.environ
+
+
+def test_the_neighbors_in_a_large_store_are_found_fast():
+    """The pass looks for them again after every write."""
+    draw = random.Random(7)
+    items = [item(n) for n in range(300)]
+    vectors = {i.id: [draw.gauss(0, 1) for _ in range(384)] for i in items}
+    state = mt.State(items, [], vectors)
+    started = time.process_time()
+    found = {item.id: mt.neighbors(item, state) for item in items}
+    assert time.process_time() - started < 1.5
+    assert all(len(near) == mt.NEIGHBORS for near in found.values())
+    best = max(items[1:], key=lambda o: learnings.cosine(vectors[items[0].id], vectors[o.id]))
+    assert found[items[0].id][0] is best

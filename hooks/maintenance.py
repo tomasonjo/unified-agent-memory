@@ -437,6 +437,7 @@ class State:
     embeddings: dict[str, list[float]]
 
     def __post_init__(self):
+        self.embeddings = {i: learnings.unit(v) for i, v in self.embeddings.items()}
         self._seen: dict[str, set[int]] = {}
         for number, members in enumerate(self.comparisons):
             for token in members:
@@ -521,8 +522,10 @@ def neighbors(item: Item, state: State, count: int = NEIGHBORS) -> list[Item]:
     vector = state.embeddings.get(item.id)
     if not vector:
         return []
-    scored = [(learnings.cosine(vector, state.embeddings.get(other.id) or []), other)
+    others = [(state.embeddings.get(other.id) or [], other)
               for other in state.items if other.id != item.id]
+    scored = [(learnings.dot(vector, near), other)
+              for near, other in others if len(near) == len(vector)]
     scored = sorted((s for s in scored if s[0] > 0), key=lambda s: (-s[0], s[1].id))
     return [other for _, other in scored[:count]]
 

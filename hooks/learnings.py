@@ -39,6 +39,7 @@ and the module imports with the standard library alone.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 from dataclasses import dataclass, field
@@ -629,12 +630,21 @@ def task_key(name: str) -> str:
     return " ".join(name.lower().split())
 
 
+# In C from Python 3.12 on. A pass over a large store compares every pair.
+dot = getattr(math, "sumprod", None) or (lambda a, b: sum(x * y for x, y in zip(a, b)))
+
+
+def unit(vector: list[float]) -> list[float]:
+    """``vector`` at length 1: the ``dot`` of two such is their cosine."""
+    length = math.sqrt(dot(vector, vector))
+    return [x / length for x in vector] if length else []
+
+
 def cosine(a: list[float], b: list[float]) -> float:
     if not a or not b or len(a) != len(b):
         return -1.0
-    dot = sum(x * y for x, y in zip(a, b))
-    norm = (sum(x * x for x in a) ** 0.5) * (sum(y * y for y in b) ** 0.5)
-    return dot / norm if norm else -1.0
+    norm = math.sqrt(dot(a, a) * dot(b, b))
+    return dot(a, b) / norm if norm else -1.0
 
 
 TASK_PATTERNS = """
