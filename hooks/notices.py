@@ -370,14 +370,13 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
             text = text[:text.rindex("?") + 1]
         elif text != full and "?" in full and len(full) <= 2 * questions.TEXT_CHARS:
             text = full  # one long sentence, and what it asks comes last
-            notes.append(f"Question {number} has {len(full)} characters. Call report_run again "
-                         f"with the same questions and this one in {questions.TEXT_CHARS}.")
         if not text:
             notes.append(f"Question {number} has no text and was left out.")
             continue
         if text != full:
-            notes.append(f"Question {number} was cut. Ask one thing in at most "
-                         f"{questions.TEXT_CHARS} characters.")
+            # No second call: the new wording would be stored as another question.
+            notes.append(f"Question {number} was cut to {questions.TEXT_CHARS} characters. Do "
+                         "not send it again. Keep the rest in your result.")
         about = [found for found in (
             serving.resolve(run, str(ref), state["project"], user)
             for ref in entry.get("about") or []) if found]
