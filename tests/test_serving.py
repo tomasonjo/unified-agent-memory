@@ -25,6 +25,7 @@ import extract_learnings as el
 import feedback as fb
 import recall
 import serving
+import tasks
 from conftest import PROJECT, ROOT, capture, learning, turn, verdict
 from test_learnings import (
     AUGUST_FACT,
@@ -868,3 +869,54 @@ def test_an_archived_learning_without_an_end_is_never_served_for_a_period():
     assert not serving.overlaps({"status": "retracted"}, period)
     assert serving.overlaps({"status": "candidate"}, None)
     assert not serving.overlaps({"status": "archived"}, None)
+
+
+# --- what people said about a task ------------------------------------------------
+
+RUN = ('<scheduled-task name="renewal-brief" file="/x/SKILL.md">\nThis is an automated run of a '
+       "scheduled task.\n\nPrepare the brief as of {day}.\n</scheduled-task>")
+LEAD = "Renewal outreach starts 75 days before a customer's term ends."
+LEAD_NOW = "Renewal outreach starts 100 days before a customer's term ends."
+
+
+def a_corrected_run(graph, learner, monkeypatch) -> None:
+    """A scheduled run that Alex corrects in its own session, and another
+    rule Alex states in a session about something else."""
+    tasks.publish(graph.session, PROJECT, {
+        "name": "renewal-brief", "title": "weekly renewal brief", "description": "",
+        "instructions": "1. List the renewals."})
+    start("s-run", ALEX, monkeypatch)
+    recall.prompt_context(graph.session, prompt_payload("s-run", RUN.format(day="Monday")))
+    turn("s-run", "Our outreach starts 75 days before the term ends.", [], "I moved the dates.")
+    learner({"learnings": [
+        learning("fact", "project", LEAD, ["m2"], task="renewal outreach dates"),
+        learning("fact", "project", "The sales graph holds 178 customers of Ethan's team.",
+                 ["m3"], task="renewal outreach dates")]}, verdict(), verdict())
+    el.extract(["s-run"])
+    start("s-chat", ALEX, monkeypatch)
+    turn("s-chat", "Trial accounts are no customers.", [], "Noted.")
+    learner({"learnings": [learning("fact", "project", "Trial accounts do not count as customers.",
+                                    ["m1"], task="customer counts")]}, verdict())
+    el.extract(["s-chat"])
+
+
+def test_a_scheduled_run_receives_what_people_said_about_its_task(graph, learner, monkeypatch):
+    a_corrected_run(graph, learner, monkeypatch)
+    start("s-next", SAM, monkeypatch)
+    block = recall.prompt_context(graph.session, prompt_payload("s-next", RUN.format(day="Tuesday")))
+    assert "What people said about this task in earlier sessions:" in block
+    assert LEAD in block and f"{ALEX} said this on " in block and block.endswith(serving.FRAMING)
+    assert "178 customers" not in block and "Trial accounts" not in block
+    assert delivered(graph, "s-next") == [display(graph, LEAD)]
+
+
+def test_the_rule_that_replaced_one_of_a_task_reaches_its_next_run(graph, learner, monkeypatch):
+    a_corrected_run(graph, learner, monkeypatch)
+    graph.session.run(
+        "MATCH (o:Learning {statement: $old}) SET o.status = 'archived' "
+        "CREATE (n:Learning) SET n = o {.*, id: 'new', display_id: 'l90', "
+        "  statement: $new, status: 'candidate'} "
+        "CREATE (n)-[:SUPERSEDES {reason: 'outdated'}]->(o)", old=LEAD, new=LEAD_NOW).consume()
+    start("s-next", SAM, monkeypatch)
+    block = recall.prompt_context(graph.session, prompt_payload("s-next", RUN.format(day="Tuesday")))
+    assert LEAD_NOW in block and LEAD not in block

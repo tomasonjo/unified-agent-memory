@@ -21,9 +21,10 @@ holds the parts the memory server and the recall hook share:
 - ``expand``, behind ``expand_learning``: one learning with its evidence,
   history, and deliveries, and with ``evidence=n`` the captured turn
   behind its n-th evidence message.
-- The three pushes: learnings beside a person's prompt, pitfalls beside a
-  failed tool call, and the session-start block of learnings with no task
-  and of changes to learnings that reached the user's work.
+- The four pushes: what people said about a task beside a prompt that names
+  it, learnings beside a person's prompt, pitfalls beside a failed tool
+  call, and the session-start block of learnings with no task and of
+  changes to learnings that reached the user's work.
 
 Every path that serves one side of an open conflict serves the other side
 too. Queries go through a ``run(cypher, **params) -> list[dict]`` callable,
@@ -55,6 +56,9 @@ PROJECT_PREFERENCE_WEIGHT = 0.9
 
 PROMPT_LIMIT = 3
 FAILURE_LIMIT = 1
+# What people said about a task goes with every run of it. The rest is
+# found by search.
+TASK_LIMIT = 12
 RECAP_PER_SCOPE = 5
 NOTICE_DAYS = 30
 NOTICE_LIMIT = 5
@@ -786,6 +790,35 @@ PROMPT_TASK_QUERY = (
     + "\n}\nWITH l, score, via WHERE " + FROM_A_PERSON + NOT_RECEIVED
     + "\nRETURN l.id AS id, score, via ORDER BY score DESC LIMIT $limit")
 
+# What people said about a task: in its runs and in sessions whose prompt
+# named it, or about the same kind of work as something said there, with
+# the versions that replaced or contradict it. The link is where it was
+# said and not how close it is to the task's text, because rules of one
+# task and of its neighbors score alike there.
+TASK_LEARNINGS = f"""
+MATCH (p:Task {{key: $key}})
+CALL (p) {{
+  MATCH (s:Session)-[:RUN_OF]->(p) RETURN s.session_id AS sid
+  UNION
+  MATCH (p)-[:INJECTED_AT]->(e:SessionEvent) RETURN e.session_id AS sid
+}}
+WITH collect(DISTINCT sid) AS sids
+MATCH (said:Learning)-[:EVIDENCED_BY {{role: 'user'}}]->(e:SessionEvent)
+WHERE e.session_id IN sids AND said.scope = 'project' AND said.project_id = $project
+WITH collect(DISTINCT said) AS said
+CALL (said) {{
+  UNWIND said AS l RETURN l
+  UNION
+  UNWIND said AS a MATCH (a)-[:FOR_TASK]->(:TaskPattern)<-[:FOR_TASK]-(l:Learning) RETURN l
+  UNION
+  UNWIND said AS a MATCH (l:Learning)-[:SUPERSEDES*1..10]->(a) RETURN l
+}}
+WITH DISTINCT l
+WHERE l.scope = 'project' AND l.project_id = $project AND l.status IN $served
+  AND {FROM_A_PERSON}{NOT_RECEIVED}
+RETURN l.id AS id ORDER BY l.observed_at DESC LIMIT $limit
+"""
+
 FAILURE_QUERY = f"""CYPHER 25
 MATCH (l:Learning)
   SEARCH l IN (
@@ -834,6 +867,18 @@ def prompt_learnings(run, vector, project: str, user: str, session_id: str,
         return [], {}
     rows = {r["l"]["id"]: r for r in run(ROWS_BY_ID, ids=ordered, served=SERVED)}
     return with_partners(run, [rows[k] for k in ordered if k in rows]), vias
+
+
+def task_learnings(run, project: str, key: str, session_id: str,
+                   limit: int = TASK_LIMIT) -> list[dict]:
+    """What people said about a task, newest first, with conflict partners:
+    the learnings beside its instructions."""
+    ids = [r["id"] for r in run(TASK_LEARNINGS, key=key, project=project,
+                                session_id=session_id, served=SERVED, limit=limit)]
+    if not ids:
+        return []
+    rows = {r["l"]["id"]: r for r in run(ROWS_BY_ID, ids=ids, served=SERVED)}
+    return with_partners(run, [rows[k] for k in ids if k in rows])
 
 
 def failure_pitfalls(run, vector, project: str, session_id: str, server: str,
