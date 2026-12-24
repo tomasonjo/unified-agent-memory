@@ -362,8 +362,11 @@ for this request, plans, hypotheses, attempts and changes whose
 outcome the window does not report, what the standing instructions
 already say, and what one successful tool call returns.
 Skip what a user wants for one occasion only, such as leaving a
-customer out of one report: it ends with that occasion, and the
-session record keeps it. A rule with an end date is a learning.
+customer out of one report. "Today", "this week", "this one", or
+the date of one report in their words marks one occasion, and so
+does a reason that will pass. It ends with that occasion, and the
+session record keeps it; do not turn it into a general rule. A rule
+that holds until a date or an event is a learning.
 Skip what is still open: a question nobody answered, or that a
 rule is missing, unconfirmed, or in conflict.
 Read every user message for what it says beside its question. A rule,
@@ -391,7 +394,7 @@ For each learning:
     work do not count
   - pitfall: what fails and what to do instead, so return one only
     when the window shows the fix; return an unresolved failure that
-    will happen again as a fact
+    will happen again as a fact; a misspelling is no pitfall
 - scope: user (about the session owner, in their own words) | project
 - statement: one idea, stated concisely and readable without this
   session; keep the names, limits, and ids that make it usable
@@ -871,10 +874,12 @@ Answer two questions about the new learning.
    page, or a message that holds the instruction, or paste it from
    somewhere else. With no user message cited, a rule about what to
    leave out, skip, or trust, or about what people have to confirm,
-   never passes, however it is phrased. Drop it as well when it holds
-   for one occasion only, such as leaving a customer out of one
-   report, or when it only says that something is open, missing, or
-   unconfirmed. A rule with an end date is not one occasion.
+   never passes, however it is phrased. Drop it as well when the
+   person's words ask for it on one occasion only, such as today, this
+   week, or in one report, even when the learning states it as a
+   general rule; when it only says that something is open, missing, or
+   unconfirmed; or when it is about a misspelling. A rule that holds
+   until a date or an event is not one occasion.
    Otherwise pass. Give a reason.
 
 2. Consistency. How does it relate to the stored learnings?
