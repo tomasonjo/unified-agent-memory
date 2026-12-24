@@ -775,7 +775,7 @@ _UNDECIDED = re.compile(
     r"\s*(?:i\s+(?:do\s*n[o'’]?t|do\s+not)\s+know|(?:i\s*['’]?a?m\s+)?not\s+sure|no\s+idea"
     r"|later\b|not\s+now|let\s+me\s+(?:think|check|get\s+back)"
     r"|i\s*(?:['’]ll|\s+will|\s+need\s+to|\s+have\s+to)\s+(?:think|check|ask|get\s+back))", re.I)
-_ASK = re.compile(r"\b(?:ask|check\s+with|talk\s+to)\s+([A-Z][\w.@-]+)")
+_ASK = re.compile(r"\b(?:ask|check\s+with|talk\s+to)\s+([A-Z][\w@-]*(?:\.[\w@-]+)*)")
 
 
 def _folded(text: str) -> str:
@@ -928,7 +928,8 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
     if asked:
         return (f"“{quote}” names {asked}, who works on {q['project_id']}. To pass "
                 f"{name} on, call this again with outcome ask_someone_else and to "
-                f"\"{asked}\". Otherwise quote the words that decide it.")
+                f"\"{asked}\". When that is one part of the question, quote the words that "
+                f"decide the rest, and say in answer which part still waits for {asked}.")
     before = q if q["status"] in ("answered", "not_needed") else None
     if before and owner and not replaces and _folded(before["answer"]) != _folded(text):
         return (f"{name} has an answer already: {before['answer']} Nothing changed. When the "

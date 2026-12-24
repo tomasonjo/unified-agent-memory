@@ -299,7 +299,8 @@ def test_someone_who_will_ask_a_colleague_has_not_put_it_off(graph, monkeypatch)
     capture("hers", "UserPromptSubmit", prompt="hello")
     graph.session.run("MATCH (s:Session {session_id: 'hers'}) SET s.user_id = $m", m=MARIA)
     Run(graph).report(SIGNER, user=ETHAN)
-    said = answer(graph, person(graph, "q1: I'll ask Maria"), "q1", "I'll ask Maria", user=ETHAN)
+    said = answer(graph, person(graph, "q1: I'll ask Maria."), "q1", "I'll ask Maria.",
+                  user=ETHAN)
     assert "ask_someone_else" in said
     assert not graph.value("MATCH (q:Question) RETURN q.put_off_at IS NOT NULL")
 
