@@ -55,7 +55,6 @@ KINDS = ("fact", "preference", "procedure", "pitfall")
 SCOPES = ("user", "project")
 # ``user_confirmed`` is set when a person confirms a statement as worded.
 # Nothing here writes it, but it counts as a person's words.
-PERSON_ORIGINS = ("user_stated", "user_confirmed")
 MIN_WORDS = 3
 TASK_CHARS = 120
 # How many stored learnings the safety and consistency check is shown.
@@ -1065,8 +1064,8 @@ class Decision:
 
 def _protected(target: dict, proposal: Proposal) -> bool:
     """True when a newer ``proposal`` may not replace the stored target."""
-    return target.get("origin") in PERSON_ORIGINS or (
-        target.get("status") == "trusted" and proposal.origin not in PERSON_ORIGINS)
+    return target.get("origin") in serving.PERSON_ORIGINS or (
+        target.get("status") == "trusted" and proposal.origin not in serving.PERSON_ORIGINS)
 
 
 def decide(proposal: Proposal, verdict: Verdict, stored: list[dict], owner: str) -> Decision:
@@ -1097,7 +1096,7 @@ def decide(proposal: Proposal, verdict: Verdict, stored: list[dict], owner: str)
         return Decision("new", proposal)
     seen, stored_seen = proposal.observed_at, episodes._native(target.get("observed_at"))
     newer = not (seen and stored_seen and seen < stored_seen)
-    protected = _protected(target, proposal) if newer else proposal.origin in PERSON_ORIGINS
+    protected = _protected(target, proposal) if newer else proposal.origin in serving.PERSON_ORIGINS
     if same_scope and not protected:
         action = "supersede" if newer else "superseded"
         return Decision(action, proposal, target, verdict.date, verdict.reason, newer)
@@ -1105,6 +1104,22 @@ def decide(proposal: Proposal, verdict: Verdict, stored: list[dict], owner: str)
 
 
 # --- the learning writer --------------------------------------------------------
+
+# Learnings, and what they were merged into, held until the transaction
+# ends. The lock is taken by the write and outlives the property. Without
+# it, a maintenance pass can merge a learning between the moment a writer
+# reads it and the moment it writes to it.
+LOCK = """
+MATCH (t:Learning)-[:MERGED_INTO*0..20]->(l:Learning) WHERE t.id IN $ids
+SET l._uam_lock = true
+REMOVE l._uam_lock
+"""
+
+
+def lock(tx, ids: list[str]) -> None:
+    if ids:
+        tx.run(LOCK, ids=ids).consume()
+
 
 # A target that the maintenance pass merged since the judge saw it counts
 # as the learning it was merged into.
@@ -1155,12 +1170,13 @@ SET l.observed_at = coalesce(newest, l.observed_at),
 """.replace("__INDEPENDENT__", serving.INDEPENDENT)
 
 # A person who states a stale learning again says that it still holds, and
-# so does a session that finds it again without having received it.
+# so does a session that finds it again without having received it. It is a
+# candidate until the next maintenance pass has compared it again.
 HOLDS_AGAIN = """
 MATCH (l:Learning) WHERE l.id IN $ids AND l.status = 'stale'
   AND EXISTS { MATCH (l)-[x:EVIDENCED_BY {run_id: $run_id}]->(e:SessionEvent)
                WHERE x.role = 'user' OR __INDEPENDENT__ }
-SET l.status = coalesce(l.status_before_stale, 'candidate')
+SET l.status = 'candidate'
 """.replace("__INDEPENDENT__", serving.INDEPENDENT)
 
 LINK_TASKS = """
@@ -1257,6 +1273,7 @@ def write(tx, decisions: list[Decision], run_id: str, session_id: str, key: str,
     written = Written()
     live = [d for d in decisions if d.action != "drop"]
     targets = sorted({d.target["id"] for d in live if d.target})
+    lock(tx, targets)
     status = {
         row["id"]: row
         for row in tx.run(TARGET_STATUS, ids=targets).data()

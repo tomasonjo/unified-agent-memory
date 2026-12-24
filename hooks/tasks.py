@@ -203,9 +203,6 @@ def publish(session, project: str, task: dict, by: str | None = None,
 
 # --- the learnings a version cites ----------------------------------------------
 
-HOLDS = ("candidate", "trusted")
-PERSON_ORIGINS = ("user_stated", "user_confirmed")
-
 # A person's own preference that conflicts with a project learning is left
 # out: the notice about it would go to everyone who runs the task.
 SOURCE_ROWS = """
@@ -235,7 +232,7 @@ class Source:
 
     @property
     def person(self) -> bool:
-        return self.now.get("origin") in PERSON_ORIGINS
+        return self.now.get("origin") in serving.PERSON_ORIGINS
 
 
 def sources(run, project: str, refs: list[str]) -> dict[str, Source]:
@@ -282,7 +279,7 @@ def sources(run, project: str, refs: list[str]) -> dict[str, Source]:
         status, what, other = row["l"]["status"], "holds", None
         if status in serving.SERVED and row["conflicts"]:
             what, other = "conflict", row["conflicts"][0]
-        elif status not in HOLDS:
+        elif status not in serving.HOLDS:
             after = newest(row) if status != "stale" else None
             what = ("stale" if status == "stale" else "replaced" if after
                     else "retracted" if status == "retracted" else "archived")
@@ -506,7 +503,7 @@ def render_draft(run, row: dict) -> str:
         r = said.get(name)
         if not r:
             return f"#{name}"
-        whose = (f"stated by {r['user']}" if r["origin"] in PERSON_ORIGINS
+        whose = (f"stated by {r['user']}" if r["origin"] in serving.PERSON_ORIGINS
                  else "reported by an agent")
         return f"#{name}, {whose}: “{episodes.clip(r['statement'], STATEMENT_CHARS)}”"
 

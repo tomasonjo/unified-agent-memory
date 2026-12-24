@@ -389,7 +389,7 @@ class Item:
 
     @property
     def by_person(self) -> bool:
-        return self.origin in learnings.PERSON_ORIGINS
+        return self.origin in serving.PERSON_ORIGINS
 
     @property
     def token(self) -> str:
@@ -843,14 +843,11 @@ def plan_merges(answer: Answer) -> list[Merge]:
 
 # The write's own view of the learnings a call was shown, with a lock that
 # the learning writer's statements on the same nodes wait for.
-LOCK_LEARNINGS = """
+WINDOWS = """
 MATCH (l:Learning) WHERE l.id IN $ids
-SET l._uam_lock = true
 RETURN l.id AS id, l.status AS status, l.valid_from AS valid_from,
        l.valid_until AS valid_until
 """
-
-UNLOCK_LEARNINGS = "MATCH (l:Learning) WHERE l.id IN $ids REMOVE l._uam_lock"
 
 RECORD_COMPARISON = """
 CREATE (c:Comparison)
@@ -884,8 +881,7 @@ SET y.reason = x.reason, y.recorded_at = x.recorded_at, y.date = x.date,
 
 MARK_MERGED = """
 MATCH (m:Learning {id: $merged}), (s:Learning {id: $survivor})
-SET m.status_before_merge = m.status, m.merged_at = datetime()
-SET m.status = 'merged'
+SET m.status = 'merged', m.merged_at = datetime()
 MERGE (m)-[r:MERGED_INTO]->(s)
 SET r.reason = $reason, r.recorded_at = datetime(), r.run_id = $run_id
 """
@@ -945,7 +941,8 @@ def write_group(tx, scope: Scope, group: Group, answer: Answer, run_id: str,
     """
     everything = group.everything()
     ids = [item.id for item in everything]
-    now = {row["id"]: row for row in _run(tx, LOCK_LEARNINGS, ids=ids)}
+    learnings.lock(tx, ids)
+    now = {row["id"]: row for row in _run(tx, WINDOWS, ids=ids)}
 
     def unchanged(item: Item) -> bool:
         row = now.get(item.id)
@@ -998,7 +995,6 @@ def write_group(tx, scope: Scope, group: Group, answer: Answer, run_id: str,
                                for p in answer.pairs], ensure_ascii=False),
         "rejected": json.dumps(answer.rejected) if answer.rejected else None,
     }).consume()
-    tx.run(UNLOCK_LEARNINGS, ids=ids).consume()
     return counts
 
 
@@ -1028,7 +1024,7 @@ SET d.by = $by, d.recorded_at = datetime(), d.feedback = $feedback,
 
 RESTORE = """
 MATCH (m:Learning {id: $id})-[r:MERGED_INTO]->(:Learning)
-SET m.status = coalesce(m.status_before_merge, 'candidate'), m.restored_at = datetime()
+SET m.status = 'candidate', m.restored_at = datetime()
 DELETE r
 """
 
@@ -1114,9 +1110,8 @@ SET l.changes_checked = coalesce(l.changes_checked, []) + $change
 MARK_STALE = """
 MATCH (l:Learning {id: $id})
 WHERE l.status IN ['candidate', 'trusted']
-SET l.status_before_stale = l.status, l.stale_at = datetime($now),
+SET l.status = 'stale', l.stale_at = datetime($now),
     l.stale_reason = $reason, l.stale_change = $change, l.stale_date = date($day)
-SET l.status = 'stale'
 RETURN l.id AS id
 """
 
@@ -1141,9 +1136,8 @@ OPTIONAL MATCH (l)-[:EVIDENCED_BY]->(e:SessionEvent)
 WHERE __INDEPENDENT__
 WITH l, max(e.timestamp) AS found
 WHERE coalesce(found, l.created_at) < datetime($cutoff)
-SET l.status_before_stale = l.status, l.stale_at = datetime($now),
+SET l.status = 'stale', l.stale_at = datetime($now),
     l.stale_reason = $reason, l.stale_change = null, l.stale_date = null
-SET l.status = 'stale'
 RETURN l.id AS id
 """.replace("__INDEPENDENT__", serving.INDEPENDENT)
 

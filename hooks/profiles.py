@@ -75,7 +75,6 @@ ROWS = serving.RECAP_PER_SCOPE
 
 # A stale learning waits for a confirmation, which a line cannot say and a
 # row can. A fact or a pitfall is no way of working, whoever it is about.
-STATUSES = ("candidate", "trusted")
 KINDS = ("preference", "procedure")
 # Why the model may leave a statement out, and the two reasons code gives.
 REASONS = ("opinion", "instruction", "not_about_work")
@@ -218,7 +217,7 @@ def classify(row: dict) -> str:
     """
     if row["pending"]:
         return "pending"
-    if (row["l"]["status"] not in STATUSES or row["l"]["kind"] not in KINDS
+    if (row["l"]["status"] not in serving.HOLDS or row["l"]["kind"] not in KINDS
             or row["project_conflicts"]):
         return "row"
     return "replaced" if row["newer"] else "source"
@@ -236,7 +235,7 @@ def last_used(row: dict) -> str:
 def load(run, user: str) -> State:
     state = State(user)
     for row in run(OWN, user=user, served=serving.SERVED,
-                   person=list(learnings.PERSON_ORIGINS)):
+                   person=list(serving.PERSON_ORIGINS)):
         row["class"] = classify(row)
         state.rows[row["l"]["display_id"]] = row
     found = run(CURRENT, user=user)

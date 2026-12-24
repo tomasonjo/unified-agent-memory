@@ -46,6 +46,8 @@ from common import create_schema
 # the learning it was merged into, and an archived one is served only for
 # a period its validity window covers.
 SERVED = ["candidate", "trusted", "stale"]
+HOLDS = ("candidate", "trusted")  # served, and nothing says it changed
+PERSON_ORIGINS = ("user_stated", "user_confirmed")
 MATCHED = SERVED + ["merged"]
 SEARCH_LIMIT = 10
 MAX_SEARCH_LIMIT = 30

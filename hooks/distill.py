@@ -150,7 +150,7 @@ def qualifying(run, project: str, task_key: str) -> list[dict]:
     for row in rows:
         if supported(row["l"]["origin"], backing[row["l"]["id"]]["people"]):
             out.append({**row["l"],
-                        "person": row["l"]["origin"] in learnings.PERSON_ORIGINS})
+                        "person": row["l"]["origin"] in serving.PERSON_ORIGINS})
     return out
 
 

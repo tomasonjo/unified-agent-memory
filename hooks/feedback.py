@@ -41,11 +41,11 @@ import hashlib
 from dataclasses import dataclass, field
 from datetime import date
 
+import presence
+import serving
+
 VERDICTS = ("confirm", "correct", "retract", "exception", "separate")
-# serving.SERVED: a learning in any of these can be confirmed or changed.
-CURRENT = ("candidate", "trusted", "stale")
 REASONS = ("outdated", "mistaken")
-PERSON_ORIGINS = ("user_stated", "user_confirmed")
 MIN_WORDS = 3
 
 
@@ -78,7 +78,7 @@ def policy(learning: dict, user: str) -> str:
     person's statement."""
     if learning.get("scope") == "user":
         return "own"
-    if learning.get("origin") not in PERSON_ORIGINS:
+    if learning.get("origin") not in serving.PERSON_ORIGINS:
         return "apply"
     others = [person for person in learning.get("people") or [] if person != user]
     return "ask" if others else "apply"
@@ -286,15 +286,15 @@ MATCH (f:Feedback {status: 'accepted', session_id: $session_id})-[:ABOUT]->(l:Le
 OPTIONAL MATCH (f)-[:FROM_EVENT]->(e:SessionEvent)
 OPTIONAL MATCH (f)-[:ANSWERED_AT]->(a:SessionEvent)
 RETURN f {.id, .verdict, .statement, .reason, .answer, .user_id, .session_id,
-          .project_id, .valid_from} AS f,
-       l {.id, .kind, .scope, .project_id, .user_id, .status, .display_id} AS l,
-       e.event_id AS from_event, e.timestamp AS said_at, a.event_id AS answered
+          .project_id, .valid_from, .created_at} AS f,
+       l.id AS about, e.event_id AS from_event, e.timestamp AS said_at, a.event_id AS answered
 ORDER BY f.created_at
 """
 
+# A stale learning that holds again is a candidate until the next
+# maintenance pass has compared it: a conflict can have opened meanwhile.
 CONFIRM = """
-MATCH (f:Feedback {id: $id})-[:ABOUT]->(:Learning)-[:MERGED_INTO*0..20]->(l:Learning)
-WHERE NOT EXISTS { (l)-[:MERGED_INTO]->(:Learning) }
+MATCH (f:Feedback {id: $id}), (l:Learning {id: $learning})
 OPTIONAL MATCH (f)-[:FROM_EVENT]->(e:SessionEvent)
 FOREACH (_ IN CASE WHEN e IS NULL THEN [] ELSE [1] END |
   MERGE (l)-[x:EVIDENCED_BY]->(e)
@@ -308,28 +308,25 @@ WITH f, l, e,
                       WHERE r.session_id = f.session_id AND r.timestamp <= e.timestamp }
      AS repeat
 SET l.origin = 'user_confirmed', l.confirmed_at = datetime(), l.confirmed_by = f.user_id,
-    l.status = CASE WHEN l.status = 'stale' THEN coalesce(l.status_before_stale, 'candidate')
-                    ELSE l.status END,
+    l.status = CASE WHEN l.status = 'stale' THEN 'candidate' ELSE l.status END,
     f.repeat = repeat,
     l.repeats = coalesce(l.repeats, 0) + CASE WHEN repeat THEN 1 ELSE 0 END
 """
 
 RETRACT = """
-MATCH (f:Feedback {id: $id})-[:ABOUT]->(:Learning)-[:MERGED_INTO*0..20]->(l:Learning)
-WHERE NOT EXISTS { (l)-[:MERGED_INTO]->(:Learning) }
+MATCH (f:Feedback {id: $id}), (l:Learning {id: $learning})
 SET l.status = 'retracted', l.retracted_at = datetime(), f.reason = $reason
 """
 
 # The new version takes the old one's labels; the person's words, and the
 # form's answer when there was one, are its evidence.
 NEW_VERSION = """
-MATCH (f:Feedback {id: $id})-[:ABOUT]->(:Learning)-[:MERGED_INTO*0..20]->(old:Learning)
-WHERE NOT EXISTS { (old)-[:MERGED_INTO]->(:Learning) }
+MATCH (f:Feedback {id: $id}), (old:Learning {id: $learning})
 MATCH (r:ExtractionRun {id: $run_id})
 MERGE (u:User {user_id: f.user_id})
 CREATE (l:Learning)
 SET l = $props, l.created_at = datetime(),
-    l.valid_from = CASE WHEN f.valid_from IS NULL THEN null ELSE f.valid_from END,
+    l.valid_from = f.valid_from,
     l.confirmed_at = CASE WHEN l.origin = 'user_confirmed' THEN datetime() END
 CREATE (l)-[:PRODUCED_BY]->(r)
 CREATE (l)-[:FROM_USER]->(u)
@@ -361,7 +358,7 @@ WITH f, old, l
 MERGE (l)-[s:SUPERSEDES]->(old)
 SET s.reason = $reason, s.recorded_at = datetime(), s.by = f.user_id, s.feedback = f.id
 SET old.status = CASE WHEN $reason = 'mistaken' THEN 'retracted' ELSE 'archived' END,
-    old.valid_until = CASE WHEN $reason = 'outdated' THEN l.valid_from
+    old.valid_until = CASE WHEN $reason = 'outdated' THEN coalesce(l.valid_from, old.valid_until)
                            ELSE old.valid_until END
 WITH l, old
 MATCH (l)-[:EVIDENCED_BY]->(ev:SessionEvent)
@@ -376,12 +373,11 @@ SET f.status = 'applied', f.applied_at = datetime(), f.run_id = $run_id
 """
 
 
-# What a piece of feedback is about by now. A learning merged since the
-# person spoke stands for the one it was merged into.
-CURRENT_TARGETS = """
-MATCH (f:Feedback)-[:ABOUT]->(t:Learning)-[:MERGED_INTO*0..20]->(l:Learning)
-WHERE f.id IN $ids AND NOT EXISTS { (l)-[:MERGED_INTO]->(:Learning) }
-RETURN f.id AS feedback, t.id AS about, t.status AS about_status,
+# What a learning is served as by now: itself, or the one it was merged into.
+CURRENT_TARGET = """
+MATCH (t:Learning {id: $id})-[:MERGED_INTO*0..20]->(l:Learning)
+WHERE NOT EXISTS { (l)-[:MERGED_INTO]->(:Learning) }
+RETURN t.status = 'merged' AS merged,
        l {.id, .kind, .scope, .project_id, .user_id, .status, .display_id} AS l
 """
 
@@ -401,8 +397,7 @@ class Applied:
     versions: list[str] = field(default_factory=list)
 
 
-def version_props(row: dict, learning_id: str, display_id: str, embedding) -> dict:
-    f, old = row["f"], row["l"]
+def version_props(f: dict, old: dict, learning_id: str, display_id: str, embedding) -> dict:
     props = {
         "id": learning_id,
         "display_id": display_id,
@@ -435,75 +430,51 @@ def apply(tx, rows: list[dict], run_id: str, next_display_ids, embeddings: dict)
     in the meantime, a change becomes an exception, because nobody can be
     asked after the turn.
     """
-    applied = Applied()
-    now = {row["feedback"]: row for row in
-           tx.run(CURRENT_TARGETS, ids=[r["f"]["id"] for r in rows]).data()} if rows else {}
-    kept = []
-    for row in rows:
-        f, about = row["f"], now.get(row["f"]["id"])
-        if about:
-            row = {**row, "l": about["l"], "merged": about["about_status"] == "merged"}
-            if row["merged"] and f["verdict"] in ("correct", "retract") and policy(
-                    target(lambda q, **p: tx.run(q, **p).data(), about["l"]["id"]),
-                    f["user_id"]) == "ask":
-                tx.run(MARK_EXCEPTION, id=f["id"], run_id=run_id).consume()
-                continue
-        kept.append(row)
-    rows = kept
-    corrections = [r for r in rows if r["f"]["verdict"] == "correct"
-                   and r["l"]["status"] in CURRENT and r["f"].get("statement")]
-    numbers = iter(next_display_ids(len(corrections))) if corrections else iter(())
-    for row in rows:
-        f, verdict = row["f"], row["f"]["verdict"]
-        current = row["l"]["status"] in CURRENT
-        if verdict == "separate":
-            if row.get("merged"):
-                import maintenance
+    import learnings
+    import maintenance
 
-                about = now[f["id"]]["about"]
+    def run(cypher: str, **params) -> list[dict]:
+        return tx.run(cypher, **params).data()
+
+    learnings.lock(tx, [row["about"] for row in rows])
+    applied = Applied()
+    newer: dict[str, str] = {}  # what this run corrected, and the version it wrote
+    for row in rows:
+        f, verdict, about = row["f"], row["f"]["verdict"], row["about"]
+        # A second correction in the same turn changes the first one's version.
+        while about in newer:
+            about = newer[about]
+        held = run(CURRENT_TARGET, id=about)[0]
+        merged, old = held["merged"], held["l"]
+        if merged and verdict in ("correct", "retract") and policy(
+                target(run, old["id"]), f["user_id"]) == "ask":
+            run(MARK_EXCEPTION, id=f["id"], run_id=run_id)
+            continue
+        change = dict(id=f["id"], learning=old["id"])
+        if verdict == "separate":
+            if merged:
                 applied.separated += maintenance.undo_merge(tx, about, f["user_id"], f["id"])
-        elif verdict == "confirm" and current:
-            tx.run(CONFIRM, id=f["id"], run_id=run_id).consume()
+        elif old["status"] not in serving.SERVED:
+            pass
+        elif verdict == "confirm":
+            run(CONFIRM, **change, run_id=run_id)
             applied.confirmed += 1
-        elif verdict == "retract" and current:
-            tx.run(RETRACT, id=f["id"], reason=reason_for({**f, "valid_from": None})).consume()
+        elif verdict == "retract":
+            run(RETRACT, **change, reason=reason_for({**f, "valid_from": None}))
             applied.retracted += 1
-        elif row in corrections:
+        elif verdict == "correct" and f.get("statement"):
             learning_id = f"learning:{f['session_id']}:{f['id']}"
-            props = version_props(row, learning_id, f"l{next(numbers)}",
-                                  embeddings.get(f["id"]))
-            reason = reason_for({**f, "valid_from": f.get("valid_from")})
-            tx.run(NEW_VERSION, id=f["id"], run_id=run_id, props=props,
-                   reason=reason).consume()
+            number = next_display_ids(1)[0]
+            props = version_props(f, old, learning_id, f"l{number}", embeddings.get(f["id"]))
+            run(NEW_VERSION, **change, run_id=run_id, props=props, reason=reason_for(f))
+            newer[old["id"]] = learning_id
             applied.corrected += 1
             applied.versions.append(learning_id)
-        tx.run(MARK_APPLIED, id=f["id"], run_id=run_id).consume()
+        run(MARK_APPLIED, id=f["id"], run_id=run_id)
     return applied
 
 
 # --- revise_learning ------------------------------------------------------------
-
-# The memory server does not know which session called it. The capture
-# hook records the call's PreToolUse before the call runs, so the server
-# finds its own call there: by tool use id when the harness passes one,
-# else the newest matching call by this person in the last minutes.
-CALLING_EVENT = """
-MATCH (e:SessionEvent)
-WHERE e.event_name = 'PreToolUse' AND e.tool_name ENDS WITH 'revise_learning'
-  AND e.user_id = $user
-  AND e.timestamp >= datetime() - duration({minutes: 15})
-  AND (($tool_use_id IS NOT NULL AND e.tool_use_id = $tool_use_id)
-       OR ($tool_use_id IS NULL AND e.tool_input CONTAINS $needle))
-RETURN e.session_id AS session_id, e.event_id AS event_id, e.timestamp AS at
-ORDER BY e.timestamp DESC LIMIT 1
-"""
-
-LATEST_PROMPT = """
-MATCH (:Session {session_id: $session_id})-[:HAS_EVENT]->(e:SessionEvent)
-WHERE e.event_name = 'UserPromptSubmit'
-RETURN e.event_id AS event_id, coalesce(e.prompt_origin, 'user') AS origin
-ORDER BY e.timestamp DESC LIMIT 1
-"""
 
 RECEIVED_IN = """
 MATCH (l:Learning)-[:INJECTED_AT]->(e:SessionEvent)
@@ -526,8 +497,9 @@ RETURN min(e.timestamp) AS at
 # The form's own events, captured by the hook on Elicitation and
 # ElicitationResult, newest after the call.
 FORM_EVENT = """
-MATCH (:Session {session_id: $session_id})-[:HAS_EVENT]->(e:SessionEvent)
-WHERE e.event_name = $name AND e.timestamp >= datetime($after)
+MATCH (call:SessionEvent {event_id: $call})
+MATCH (:Session {session_id: call.session_id})-[:HAS_EVENT]->(e:SessionEvent)
+WHERE e.event_name = $name AND e.timestamp >= call.timestamp
 RETURN e.event_id AS event_id ORDER BY e.timestamp DESC LIMIT 1
 """
 
@@ -618,8 +590,6 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
             return Outcome("valid_from must be a date such as 2026-07-01.")
     if reason and reason.lower() not in REASONS:
         return Outcome("reason must be outdated or mistaken.")
-    import serving
-
     found = serving.resolve(run, ref, project, user)
     if not found:
         return Outcome(f"No learning {ref} in project {project}. Nothing changed.")
@@ -635,27 +605,24 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
     elif verdict == "separate":
         return Outcome(f"{name} was not merged into another learning. Pass the id of the "
                        "merged one. Nothing changed.")
-    if verdict != "separate" and learning["status"] not in CURRENT:
+    if verdict != "separate" and learning["status"] not in serving.SERVED:
         return Outcome(f"{name} is {learning['status']} and no longer served. Nothing changed.")
-    needle = (ref or "").strip()
-    calls = run(CALLING_EVENT, user=user, tool_use_id=tool_use_id, needle=needle)
-    if not calls:
-        return Outcome("This call is not in the captured session, so the change cannot "
-                       "be checked against what the session received. Nothing changed.")
-    session_id, called_at = calls[0]["session_id"], calls[0]["at"]
+    try:
+        who = presence.caller(run, user, "revise_learning", tool_use_id)
+    except presence.Refused as exc:
+        return Outcome(f"{exc} Nothing changed.")
+    if who.scheduled and who.first:
+        return Outcome("The schedule wrote the latest prompt, so nobody is here to stand "
+                       "behind the change. Nothing changed.")
     own = learning["scope"] == "user"
     if own and learning.get("user_id") != user:
         return Outcome(f"{name} is another person's preference. Nothing changed.")
-    if not own and not run(RECEIVED_IN, ids=ids, session_id=session_id)[0]["received"]:
+    if not own and not run(RECEIVED_IN, ids=ids, session_id=who.session_id)[0]["received"]:
         return Outcome(f"{name} was not delivered to this session. Only a learning the "
                        "session received can be revised here. Nothing changed.")
-    prompts = run(LATEST_PROMPT, session_id=session_id)
-    if not prompts or prompts[0]["origin"] != "user":
-        return Outcome("The latest prompt did not come from a person, so nobody is "
-                       "here to stand behind the change. Nothing changed.")
-    item = Item(learning=learning["id"], verdict=verdict, user=user, session_id=session_id,
-                project=learning.get("project_id"), source="tool", status="accepted",
-                from_event=prompts[0]["event_id"],
+    item = Item(learning=learning["id"], verdict=verdict, user=user,
+                session_id=who.session_id, project=learning.get("project_id"), source="tool",
+                status="accepted", from_event=who.prompt["event_id"],
                 statement=statement if verdict == "correct" else None,
                 valid_from=valid_from if verdict == "correct" else None,
                 reason=(reason or "").lower() or None, applies_to="project")
@@ -681,10 +648,8 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
                 print(f"[memory] the form could not be shown: {exc!r}", file=sys.stderr)
                 action, content = None, None
             content = content or {}
-            after = called_at.isoformat() if hasattr(called_at, "isoformat") else str(called_at)
-            read_back = run(FORM_EVENT, session_id=session_id, name="Elicitation", after=after)
-            answered = run(FORM_EVENT, session_id=session_id, name="ElicitationResult",
-                           after=after)
+            read_back = run(FORM_EVENT, call=who.event_id, name="Elicitation")
+            answered = run(FORM_EVENT, call=who.event_id, name="ElicitationResult")
             item.read_back = read_back[0]["event_id"] if read_back else None
             item.answered = answered[0]["event_id"] if answered else None
             item.answer = action

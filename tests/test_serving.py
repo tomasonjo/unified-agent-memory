@@ -555,6 +555,37 @@ def test_correcting_another_persons_statement_asks_through_a_form(
         {"status": "accepted", "answer": "accept", "verdict": "correct"}]
 
 
+def test_the_second_correction_in_a_turn_changes_the_first(graph, learner, monkeypatch):
+    rule = marias_rule(graph, learner, monkeypatch)
+    graph.session.run("MATCH (l:Learning) SET l.valid_until = date('2026-12-31')").consume()
+    use = alex_disputes(graph, monkeypatch, rule)
+    for text in (NEW_RULE, NEW_RULE.replace("Finance", "The finance team") + " Always."):
+        revise(graph, ALEX, f"#{rule}", "correct",
+               Form("accept", {"applies_to": "project", "statement": text}), statement=text,
+               reason="outdated", tool_use_id=use)
+    apply_after_the_turn(graph, learner)
+    assert graph.rows("MATCH (l:Learning) WHERE l.status IN ['candidate', 'trusted'] "
+                      "RETURN l.statement ENDS WITH 'Always.' AS latest") == [{"latest": True}]
+    # Without a date in the correction, the old window keeps the end it had.
+    assert graph.value("MATCH (l:Learning {display_id: $id}) RETURN toString(l.valid_until)",
+                       id=rule) == "2026-12-31"
+
+
+@pytest.mark.parametrize("who", ["a subagent", "a schedule"])
+def test_only_a_persons_prompt_can_revise(graph, learner, monkeypatch, who):
+    rule = marias_rule(graph, learner, monkeypatch)
+    start("s-run", ALEX, monkeypatch)
+    prompt = capture("s-run", "UserPromptSubmit", prompt="Write the report.", prompt_id="p1")
+    graph.session.execute_write(serving.record_delivery, prompt, "block", "prompt",
+                                [_id(graph, rule)])
+    if who == "a schedule":  # one that submits its prompt without a tag
+        graph.session.run("MATCH (s:Session {session_id: 's-run'}) SET s.scheduled = true")
+    capture("s-run", "PreToolUse", tool_name=REVISE, tool_input={"id": rule}, tool_use_id="t-1",
+            prompt_id="p1", **({"agent_id": "a1"} if who == "a subagent" else {}))
+    outcome = revise(graph, ALEX, rule, "exception", tool_use_id="t-1")
+    assert "Nothing changed." in outcome.text and outcome.item is None
+
+
 def apply_after_the_turn(graph, learner) -> None:
     """The learning job runs after the turn and applies the correction."""
     learner({"learnings": [], "applied": [], "feedback": []})
