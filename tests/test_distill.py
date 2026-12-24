@@ -238,6 +238,40 @@ def test_a_change_leaves_the_sentences_alone_that_no_source_is_about():
     assert distill.check_answer(one, found)
 
 
+SEATS = ("1. List the customers.\n"
+         "2. Plan. From the customers of step 1, take the five largest.\n"
+         "   Outreach starts 75 days before the term ends. [l6]\n"
+         "3. Check:\n   - Report plans above 40 seats. [l7]\n   - Report missing owners.\n")
+
+
+@pytest.mark.parametrize("line,ref,was,now", [
+    (2, "l6", "Outreach starts 75 days before the term ends.",
+     "Outreach starts 100 days before the term ends."),
+    (3, "l7", "Report plans above 40 seats.", "Report plans above 50 seats.")])
+def test_a_replaced_rule_changes_its_sentence_alone(line, ref, was, now):
+    """Seen in the benchmark: a step that names another step, or holds a
+    list, could not be changed, and the old rule stayed in the text."""
+    l10 = settled("l10", now)
+    found = planned(l10, broken=[source(ref, "replaced", "l10")], text=SEATS)
+    change = {"op": "replace", "line": line, "was": was, "text": now, "sources": ["l10"],
+              "why": "The rule changed."}
+    checked = distill.check_answer(answer(change), found)
+    assert checked.edited.text == SEATS.replace(f"{was} [{ref}]", f"{now} [l10]")
+    assert tasks.change_lines(checked.edited.changes) == [
+        f"1. Change in step {line} from “{was}” to “{now} [l10]”"]
+
+
+def test_a_whole_line_may_keep_the_step_it_names():
+    l10 = settled("l10", "The plan takes the ten largest customers.")
+    text = "1. List the customers.\n2. From the customers of step 1, take the five largest.\n"
+    change = {"op": "replace", "line": 2, "sources": ["l10"], "why": "w",
+              "text": "From the customers of step 1, take the ten largest."}
+    assert distill.check_answer(answer(change), planned(l10, text=text))
+    with pytest.raises(Rejected):
+        distill.check_answer(answer({**change, "text": "From step 3, take the ten largest."}),
+                             planned(l10, text=text))
+
+
 CHECK = {**ADD, "check": "The outreach list starts with the company that pays."}
 
 

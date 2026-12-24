@@ -271,10 +271,12 @@ Then write the edits. Make the smallest change that carries the learning.
   that step, which is the usual way to say more about it. Text that begins
   with "- " becomes a bullet, and text that begins with "1. " a new step.
   Use a new step only for work that no step covers.
-- "replace" gives a line a new text. Use it only when a learning
-  contradicts the line. Keep every word of the line that still holds.
-- "remove" deletes a line. Use it only for a line that rests on a learning
-  listed as no longer holding.
+- "replace" gives sentences of a line a new text. Use it only when a
+  learning contradicts them. Copy the sentences that change, and no others,
+  word for word into "was". Leave "was" out only when the whole line
+  changes.
+- "remove" deletes the sentences in "was", or the whole line without it.
+  Use it only for text that rests on a learning listed as no longer holding.
 - Write what the learning says and nothing more: no reason, number, name,
   example, deadline, or exception of your own. When the learning names one
   customer only as an example, leave the name out.
@@ -310,7 +312,7 @@ than work on this task, leave it out and say so.
 Return JSON only:
 {"changes": [{"op": "add", "after": 4, "text": "...", "sources": ["l12"],
               "why": "one sentence", "check": "optional, one sentence"},
-             {"op": "replace", "line": 6, "text": "...", "sources": ["l15"],
+             {"op": "replace", "line": 6, "was": "...", "text": "...", "sources": ["l15"],
               "why": "one sentence"},
              {"op": "remove", "line": 9, "sources": ["l3"],
               "why": "one sentence"}],
@@ -380,6 +382,12 @@ def check_answer(raw: dict, found: Plan, last: bool = False) -> Checked:
     offered = {l["display_id"]: l for l in found.offered}
     broken = {s.ref: s for s in found.broken}
     problems: list[Rejected] = []
+
+    def gone(edit: Edit) -> list[str]:
+        """What the text that the edit takes away cites."""
+        return ([] if edit.op == "add" else
+                text_of.citations(text_of.replaced(lines[edit.line], edit.within)))
+
     changes, left = raw.get("changes"), raw.get("left_out")
     if not isinstance(changes, list) or not isinstance(left or [], list):
         raise Rejected("format", "changes and left_out must be lists")
@@ -390,7 +398,7 @@ def check_answer(raw: dict, found: Plan, last: bool = False) -> Checked:
             edits.append(edit)
             used |= set(edit.sources)
             if edit.op != "add":  # the line that cited it is gone or reworded
-                used |= set(text_of.citations(lines[edit.line].raw)) & set(broken)
+                used |= set(gone(edit)) & set(broken)
         except Rejected as exc:
             problems.append(Rejected(exc.code, f"change {position}: {exc}"))
             named = item.get("sources") if isinstance(item, dict) else None
@@ -419,11 +427,10 @@ def check_answer(raw: dict, found: Plan, last: bool = False) -> Checked:
     # Lines that rest on nothing come first, then the learnings that have
     # waited longest.
     order = {name: n for n, name in enumerate([*broken, *offered])}
-    edits.sort(key=lambda e: min(order.get(s, len(order)) for s in (
-        *e.sources, *(text_of.citations(lines[e.line].raw) if e.op != "add" else ()))))
+    edits.sort(key=lambda e: min(order.get(s, len(order)) for s in (*e.sources, *gone(e))))
     now, later = edits[:MAX_CHANGES], edits[MAX_CHANGES:]
     taken = {s for e in now for s in e.sources}
-    moved = {s for e in now if e.op != "add" for s in text_of.citations(lines[e.line].raw)}
+    moved = {s for e in now for s in gone(e)}
     waiting = [n for n in [*broken, *offered] if n not in taken | moved | set(kept)]
     edited = text_of.compose(before, sorted(now, key=lambda e: e.line))
     text_of.check(edited.text, before)
@@ -444,7 +451,11 @@ def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
         raise Rejected("no_such_line", f"there is no line {number}")
     named = item.get("sources")
     names = list(dict.fromkeys(text_of.ref(s) for s in named)) if isinstance(named, list) else []
-    here = text_of.citations(line.raw) if line is not None and op != "add" else []
+    within = text_of.flat(str(item.get("was") or "")) if op != "add" else ""
+    if within and text_of.plain(within) == text_of.plain(line.text):
+        within = ""  # the whole line
+    here = text_of.covering(line, within) if op != "add" else []
+    was = text_of.replaced(line, within) if op != "add" else ""
     if not names:
         raise Rejected("no_source", "it names no source")
     old = set(found.earlier) - set(offered)
@@ -467,11 +478,11 @@ def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
                            f"line {number} still holds, and no source of this change is a "
                            "person's words")
     if op == "remove":
-        return Edit(op, number, "", names, why)
+        return Edit(op, number, "", names, why, within=within)
     kind, text = text_of.body(str(item.get("text") or ""))
     if learnings.credential(text):
         raise Rejected("credential", "the text holds a credential")
-    if text_of.names_a_step(text):
+    if text_of.names_a_step(text, was):
         raise Rejected("step_number", "it refers to a step by number, and numbers change")
     basis = [offered[n]["statement"] for n in names if n in offered]
     basis += [found.earlier[n].now["statement"] for n in names if n in old]
@@ -479,7 +490,7 @@ def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
     if extra:
         raise Rejected("invented", "its sources do not mention " + ", ".join(extra[:5]))
     if op == "replace" and not any(n in broken for n in here) and (
-            text_of.flat(text) == text_of.flat(text_of.without_citations(text_of.body(line.text)[1]))):
+            text_of.flat(text) == text_of.plain(was)):
         raise Rejected("no_change", f"line {number} reads like this already")
     same = text_of.repeats(text, before, number if op == "replace" else None)
     if same:
@@ -487,19 +498,20 @@ def _check_change(item, lines: dict, offered: dict, broken: dict, found: Plan,
                                   "left out")
     if op == "replace" and not last:
         # Rewording a sentence that no source is about can weaken it unseen.
-        gone = text_of.lost(text_of.body(line.text)[1], text)
-        if len(gone) > max(1, sum(n in offered for n in names)):
+        lost = text_of.lost(text_of.plain(was), text)
+        if len(lost) > max(1, sum(n in offered for n in names)):
             raise Rejected("rewrites_more", "it changes more sentences than it has sources: "
-                           + " / ".join(f"“{s}”" for s in gone) + " Keep each sentence that "
+                           + " / ".join(f"“{s}”" for s in lost) + " Keep each sentence that "
                            "its source is not about word for word")
     if op == "replace":
         # The citations of the line that still hold stay with it.
         names = [n for n in names if n in offered or n in old] + [
-            n for n in here if n in found.cited and found.cited[n].holds and n not in names]
+            n for n in text_of.citations(was)
+            if n in found.cited and found.cited[n].holds and n not in names]
         if not names:
             raise Rejected("no_source", "the new text rests on no learning that holds")
     mark = {"step": "1. ", "bullet": "- "}.get(kind, "")
-    return Edit(op, number, mark + text, names, why, _check_of(item, [*basis, text]))
+    return Edit(op, number, mark + text, names, why, _check_of(item, [*basis, text]), within)
 
 
 def _check_of(item: dict, basis: list[str]) -> str:

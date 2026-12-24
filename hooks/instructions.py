@@ -79,6 +79,11 @@ def flat(text: str) -> str:
     return " ".join((text or "").split())
 
 
+def plain(text: str) -> str:
+    """One flat paragraph without its marker and citations."""
+    return flat(without_citations(_marker(flat(text))[1]))
+
+
 # --- lines ------------------------------------------------------------------------
 
 
@@ -194,6 +199,7 @@ class Edit:
     sources: list[str] = field(default_factory=list)
     why: str = ""
     check: str = ""  # what a run verifies before it finishes (``compose``)
+    within: str = ""  # replace or remove only these whole sentences of the line
 
 
 @dataclass
@@ -237,6 +243,86 @@ def body(text: str) -> tuple[str, str]:
     return kind, rest
 
 
+_CITED_AFTER = r"(?:\s*" + _CITATION.pattern + ")?"
+
+
+def _span(line: Line, words: str) -> tuple[int, int]:
+    """Where whole sentences stand in the raw line, with the citation that
+    follows them."""
+    raw, words = line.raw, flat(without_citations(flat(words)))
+    if not words:
+        raise Rejected("no_such_words", "was holds no text")
+    found = list(re.finditer(r"\s+".join(map(re.escape, words.split())) + _CITED_AFTER, raw))
+    if len(found) != 1:
+        raise Rejected("no_such_words", f"line {line.number} holds “{words[:80]}” "
+                       + ("more than once" if found else "nowhere") + "; copy it word for word")
+    start, end = found[0].span()
+    rest, before = raw[end:], raw[:start].rstrip()
+    row = raw[raw.rfind("\n", 0, start) + 1:start].lstrip()
+    opens = (not before or before[-1] in ".!?:]"
+             or bool(row) and _mark_of(row) == row)
+    next_row = rest.lstrip(" \t")
+    closes = (words[-1] in ".!?:" or raw[end - 1] == "]" or not rest.strip()
+              or (next_row[:1] in "\r\n" and any(
+                  mark.match(next_row.lstrip()) for mark in (_STEP, _BULLET))))
+    if not opens or not closes:
+        whole = next((s for s in re.split(r"(?<=[.!?:])\s+", flat(without_citations(raw)))
+                      if words in s), "")
+        raise Rejected("part_of_a_sentence", "was must hold whole sentences of the line"
+                       + (f": “{whole}”" if whole else ""))
+    return start, end
+
+
+def replaced(line: Line, within: str = "") -> str:
+    """The text an edit takes away: the whole line, or sentences of it."""
+    if not within:
+        return line.raw
+    start, end = _span(line, within)
+    return line.raw[start:end]
+
+
+def covering(line: Line, within: str = "") -> list[str]:
+    """The citations that the replaced text rests on: its own, or the next
+    ones, which stand behind all the sentences before them."""
+    if not within:
+        return citations(line.raw)
+    start, end = _span(line, within)
+    found = _CITATION.search(line.raw, start)
+    return citations(found.group(0)) if found else []
+
+
+def _mark_of(start: str) -> str:
+    """The marker that the start of a row opens with, if it does."""
+    found = _STEP.match(start + "x") or _BULLET.match(start + "x")
+    return found.group(0) if found else ""
+
+
+def _rewrite(line: Line, edit: Edit, new: str, width: int | None, eol: str) -> None:
+    """Put ``new`` where the sentences stood. Only their rows change."""
+    raw = line.raw
+    start, end = _span(line, edit.within)
+    if not new:
+        # A citation that also stands behind the sentence before stays.
+        held = [c for c in citations(raw[start:end]) if c not in edit.sources]
+        before = raw[:start].rstrip()
+        above = before.split("\n")[-1].lstrip() + " "
+        if held and before and before[-1] != "]" and _mark_of(above) != above:
+            new = cite(held)
+    first = raw.rfind("\n", 0, start) + 1
+    last = raw.find("\n", end)
+    last = len(raw) if last < 0 else last + 1
+    row = raw[first:start]
+    lead = row[:len(row) - len(row.lstrip(" \t"))]
+    lead += _mark_of(row[len(lead):])
+    text = flat(f"{raw[first + len(lead):start]} {new} {raw[end:last]}")
+    rows = _rows(text, lead, " " * len(lead), width, eol) if text else []
+    if rows and not raw[first:last].endswith("\n"):
+        rows[-1] = rows[-1].rstrip("\r\n")
+    line.rows = rows_of(raw[:first] + "".join(rows) + raw[last:])
+    if not line.raw.strip():
+        raise Rejected("whole_line", f"nothing would be left of line {line.number}; remove it")
+
+
 def _rows(text: str, first: str, rest: str, width: int | None, eol: str) -> list[str]:
     if width is None:
         return [first + text + eol]
@@ -256,6 +342,7 @@ def apply(text: str, edits: list[Edit]) -> Edited:
     by_number = {line.number: line for line in lines}
     after: dict[int, list[Line]] = {}
     gone: set[int] = set()
+    partly: set[int] = set()
     grown: dict[int, list[str]] = {}
     swapped: dict[int, list[str]] = {}
     changes = []
@@ -272,6 +359,19 @@ def apply(text: str, edits: list[Edit]) -> Edited:
                  f"after {at.label}" if at else "at the start",
                  "was": _marker(at.text)[1] if at and edit.op != "add" else None, "now": None,
                  "kind": None, "sources": list(edit.sources), "why": flat(edit.why)}
+        if edit.op != "add" and edit.within:
+            shown["was"] = flat(replaced(at, edit.within))
+            shown["place"], shown["within"] = f"in {at.label}", edit.within
+            new = ""
+            if edit.op == "replace":
+                shown["kind"], new = "text", f"{body(edit.text)[1]} {cite(edit.sources)}".rstrip()
+                shown["now"] = new
+            _rewrite(at, edit, new, width, eol)
+            partly.add(edit.line)
+            changes.append(shown)
+            continue
+        if edit.op != "add" and edit.line in partly:
+            raise Rejected("edited_twice", f"line {edit.line} is changed twice")
         if edit.op == "remove":
             gone.add(edit.line)
             changes.append(shown)
@@ -283,7 +383,7 @@ def apply(text: str, edits: list[Edit]) -> Edited:
         if edit.op == "replace":
             if at.nested:
                 raise Rejected("nested", f"line {edit.line} holds nested lines and cannot be "
-                                         "replaced as one; add to it instead")
+                                         "replaced as one; name the sentences in \"was\"")
             indent = at.rows[0][: len(at.rows[0]) - len(at.rows[0].lstrip(" "))]
             mark = indent + at.marker
             swapped[edit.line] = _rows(new, mark, " " * len(mark), width, eol)
@@ -480,7 +580,7 @@ def compose(text: str, edits: list[Edit]) -> Edited:
         line = lines.get(edit.line)
         if edit.op == "add" or line is None or line in held:
             continue
-        rests = set(citations(line.raw))
+        rests = set(citations(replaced(line, edit.within)))
         for at in held:
             if at.number not in touched and citations(at.raw) and set(citations(at.raw)) <= rests:
                 touched.add(at.number)
@@ -534,9 +634,13 @@ def _with_checks(text: str, added: list[str]) -> str:
     return result if text.endswith("\n") else result.rstrip("\r\n")
 
 
-def names_a_step(text: str) -> bool:
-    """Whether ``text`` points at a step by its number, which edits move."""
-    return bool(_STEP_REFERENCE.search(text or ""))
+def names_a_step(text: str, was: str = "") -> bool:
+    """Whether ``text`` points at a step by its number, which edits move,
+    and the text it replaces did not."""
+    def named(value: str) -> set[str]:
+        return {flat(m.group(0)).lower() for m in _STEP_REFERENCE.finditer(value or "")}
+
+    return bool(named(text) - named(was))
 
 
 # --- checks -----------------------------------------------------------------------

@@ -142,6 +142,64 @@ def test_a_line_that_holds_a_list_is_not_replaced_as_one():
     rejected("nested", edited_with, "1. Run:\n   - a\n   - b\n", Edit("replace", 1, "x", ["l1"]))
 
 
+STEP = ("1. List the customers.\n"
+        "2. Plan. From the customers of step 1, take the five largest, and put\n"
+        "   them in order. Write to the customer itself. [l4, l5]\n"
+        "   Outreach starts 75 days before the term ends. [l6]\n"
+        "3. Check:\n"
+        "   - Report plans above the limit of 40 seats. [l7]\n"
+        "   - Report missing owners.\n")
+
+
+def part(op, line, was, text="", sources=("l10",)):
+    return Edit(op, line, text, list(sources), "x", "", was)
+
+
+def test_a_sentence_of_a_step_is_replaced_and_the_rest_stays():
+    result = text_of.apply(STEP, [part("replace", 2, "Outreach starts 75 days before the term ends.",
+                                       "Outreach starts 100 days before the term ends.")])
+    assert result.text == STEP.replace("75 days before the term ends. [l6]",
+                                       "100 days before the term ends. [l10]")
+    assert result.changes[0]["was"] == "Outreach starts 75 days before the term ends. [l6]"
+    assert result.changes[0]["place"] == "in step 2"
+    # The sentence may be wrapped, and two of one step may change at once.
+    both = text_of.apply(STEP, [
+        part("replace", 2, "From the customers of step 1, take the five largest, and put them in "
+             "order.", "From the customers of step 1, take the ten largest."),
+        part("remove", 2, "Outreach starts 75 days before the term ends. [l6]", sources=["l6"])])
+    assert text_of.parse(both.text)[0][1].text == (
+        "2. Plan. From the customers of step 1, take the ten largest. [l10] "
+        "Write to the customer itself. [l4, l5]")
+    assert both.text.endswith(STEP[STEP.index("3. Check"):])
+
+
+def test_a_nested_bullet_is_replaced_by_its_words():
+    result = text_of.apply(STEP, [part("replace", 3, "Report plans above the limit of 40 seats.",
+                                       "- Report plans above the limit of 50 seats.")])
+    assert result.text == STEP.replace("40 seats. [l7]", "50 seats. [l10]")
+    gone = text_of.apply(STEP, [part("remove", 3, "Report missing owners.")]).text
+    assert gone == STEP.replace("   - Report missing owners.\n", "")
+    windows = STEP.replace("\n", "\r\n")
+    assert text_of.apply(windows, [part("remove", 3, "Report missing owners.")]).text == (
+        gone.replace("\n", "\r\n"))
+
+
+def test_a_removed_sentence_leaves_the_citation_of_the_one_before():
+    result = text_of.apply(STEP, [part("remove", 2, "Write to the customer itself.", sources=["l5"])])
+    assert "them in order. [l4]\n" in result.text
+
+
+@pytest.mark.parametrize("code,was", [
+    ("no_such_words", "Outreach starts 60 days before the term ends."),
+    ("no_such_words", "[l6]"),
+    ("part_of_a_sentence", "75 days before the term ends."),
+    ("part_of_a_sentence", "Outreach starts 75 days"),
+])
+def test_only_whole_sentences_that_are_there_are_replaced(code, was):
+    said = rejected(code, text_of.apply, STEP, [part("replace", 2, was, "x")])
+    assert code == "no_such_words" or "“Outreach starts 75 days before the term ends.”" in said
+
+
 CHECKED = TEXT + ("\n## Before you finish\n\n" + text_of.CHECKS_INTRO
                   + "\n\n- Every term ends next month. [l3]\n- Each quote has an id. [l4]\n")
 

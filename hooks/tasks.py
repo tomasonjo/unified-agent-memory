@@ -635,7 +635,7 @@ def reword(row: dict, item: int | None, text: str | None, by: str,
             changed = number == item
             edits.append(text_of.Edit(
                 op, c["line"], words or "", [] if op != c["op"] else c["sources"], c["why"],
-                "" if changed else c.get("check") or ""))
+                "" if changed else c.get("check") or "", c.get("within") or ""))
         edited = text_of.compose(current, edits)
         text_of.check(edited.text, current)
     if not edited.changes:
