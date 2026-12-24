@@ -7,8 +7,10 @@ import uuid
 
 import pytest
 
+import episodes
 import extract_learnings as el
 import learnings
+import log_event
 import maintain
 import notices
 import questions
@@ -240,6 +242,68 @@ def test_a_retraction_survives_a_window_no_model_reads(report, learner):
         el.extract(["s1"])
     assert len(model.calls) == 3
     assert report.value("MATCH (l:Learning {id: 'id-l1'}) RETURN l.status") == "retracted"
+
+
+@pytest.mark.graph
+@pytest.mark.parametrize("by", ["tool", "job"])
+@pytest.mark.parametrize("second", [MARIA, ALEX])
+def test_a_second_correction_is_about_the_new_version(report, learner, monkeypatch, by, second):
+    """Session s2 received #l1 before Maria corrected it in s1."""
+    def corrects(text):
+        return {"learnings": [], "feedback": [
+            {"target": "#l1", "verdict": "correct", "message": "m1", "statement": text}]}
+
+    monkeypatch.setenv("UAM_USER_ID", second)
+    event = capture("s2", "SessionStart", source="startup")
+    report.session.execute_write(serving.record_delivery, event, None, "recap", ["id-l1"])
+    monkeypatch.setenv("UAM_USER_ID", MARIA)
+    turn("s1", "No, Tessel Print renews in May.", [], "Noted.")
+    learner(corrects("Tessel Print renews in May."))
+    el.extract(["s1"])
+    monkeypatch.setenv("UAM_USER_ID", second)
+    june = "Tessel Print renews in June."
+    capture("s2", "UserPromptSubmit", prompt="No, in June.", prompt_id="p2")
+    if by == "tool":
+        capture("s2", "PreToolUse", tool_name=REVISE, tool_input={"id": "#l1"},
+                tool_use_id="t2", prompt_id="p2")
+        revise(report, second, "#l1", "correct", statement=june, tool_use_id="t2")
+    capture("s2", "Stop", last_assistant_message="Noted.", prompt_id="p2")
+    learner(corrects(june) if by == "job" else NOTHING)
+    el.extract(["s2"])
+    served = report.rows("MATCH (l:Learning {status: 'candidate'}) RETURN l.statement AS s")
+    # Nobody can ask Maria, so what Alex says holds for his task only.
+    assert served == [{"s": june if second == MARIA else "Tessel Print renews in May."}]
+    assert report.rows("MATCH (f:Feedback {session_id: 's2'}) RETURN f.status AS status, "
+                       "f.statement AS said") == [
+        {"status": "applied" if second == MARIA else "exception", "said": june}]
+
+
+@pytest.mark.graph
+def test_two_sessions_that_answer_at_once_replace_nothing_unseen(graph):
+    Run(graph).report(SIGNER)
+    here = person(graph, "q1: yes")
+    seen = [questions._row(r) for r in episodes.reader(graph.session)(
+        questions.BY_DISPLAY, ids=["q1"])][0]
+    answer(graph, person(graph, "q1: no, only Greywell"), "q1", "no, only Greywell")
+    event = graph.value("MATCH (e:SessionEvent {session_id: $s, event_name: 'UserPromptSubmit'}) "
+                        "RETURN e.event_id", s=here)
+    assert graph.session.execute_write(
+        questions.store_answer, seen, by=MARIA, event_id=event, answer="yes", quote="yes",
+        outcome="answered", source="tool") == "overtaken"
+    assert graph.value("MATCH (q:Question) RETURN q.answer") == "no, only Greywell"
+
+
+def test_a_message_that_was_not_stored_is_said_so(monkeypatch, capsys):
+    def away(*args):
+        raise OSError("no store")
+
+    monkeypatch.delenv("UAM_IN_LLM_SUBPROCESS", raising=False)
+    monkeypatch.setattr(log_event, "append_session_event", away)
+    for event, told in (("UserPromptSubmit", True), ("Stop", False)):
+        monkeypatch.setattr(log_event, "read_payload", lambda event=event: {
+            "session_id": "s1", "hook_event_name": event, "prompt": "No calls in August."})
+        assert log_event.main() == 0
+        assert ("could not store this message" in capsys.readouterr().out) is told
 
 
 # --- calls without an end ------------------------------------------------------------------

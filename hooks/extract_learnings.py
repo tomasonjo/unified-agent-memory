@@ -417,6 +417,7 @@ class Worker:
         recorded = run(learnings.RECORDED_FEEDBACK, session_id=self.session_id,
                        event_ids=[e["event_id"] for e in window])
         received = learnings.with_survivors(run, feedback.with_people(run, received))
+        received = [{**row, "now": feedback.successor(run, row)} for row in received]
         return Stored(received, own, recorded)
 
     def process(self, window: list[dict], key: str) -> em.Outcome:

@@ -320,6 +320,7 @@ def build_event_props(data: dict) -> dict:
 
 
 def main() -> int:
+    event_name = ""
     try:
         # A headless helper call spawned by hooks/llm.py is plumbing, not
         # a session; capturing it would spam the graph with one pseudo
@@ -337,6 +338,10 @@ def main() -> int:
         )
     except Exception as exc:  # hook must never crash the session
         print(f"[log_event] error: {exc}", file=sys.stderr)
+        if event_name == "UserPromptSubmit":
+            # Nothing reads this message again, so the person has to know.
+            print(json.dumps({"systemMessage": "The memory layer could not store this message. "
+                              "Say again later what it should remember."}))
     return 0
 
 

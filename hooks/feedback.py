@@ -86,6 +86,22 @@ def policy(learning: dict, user: str) -> str:
     return "ask" if others else "apply"
 
 
+SUCCESSOR = """
+MATCH (new:Learning)-[:SUPERSEDES*1..20]->(:Learning {id: $id})
+WHERE new.status IN $current
+RETURN new.id AS id ORDER BY new.created_at DESC LIMIT 1
+"""
+
+
+def successor(run, learning: dict) -> dict:
+    """The version in service of a learning that was corrected since a
+    session received it: a second correction is about that one."""
+    if learning.get("status") not in ("archived", "retracted"):
+        return learning
+    rows = run(SUCCESSOR, id=learning["id"], current=CURRENT)
+    return target(run, rows[0]["id"]) if rows else learning
+
+
 STATED_BY = """
 MATCH (l:Learning) WHERE l.id IN $ids
 OPTIONAL MATCH (l)-[x:EVIDENCED_BY]->(e:SessionEvent) WHERE x.role = 'user'
@@ -252,6 +268,8 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
             continue
         if verdict != "separate":
             learning = learning.get("survivor") or learning
+        if verdict == "correct":
+            learning = learning.get("now") or learning
         if learning.get("scope") == "user" and learning.get("user_id") != owner:
             dropped.append({"position": position, "reason": "another_persons"})
             continue
@@ -275,7 +293,7 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
             learning=learning["id"], verdict=verdict, user=owner, session_id=session_id,
             project=project, source="extraction", status=status,
             from_event=message.event_id,
-            statement=statement if verdict == "correct" else None,
+            statement=statement if "correct" in (verdict, requested) else None,
             valid_from=valid_from if verdict == "correct" else None,
             reason=_clean(entry.get("reason")).lower() or None if verdict != "confirm" else None,
             requested=requested,
@@ -644,6 +662,9 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
     elif verdict == "separate":
         return Outcome(f"{name} was not merged into another learning. Pass the id of the "
                        "merged one. Nothing changed.")
+    if verdict == "correct":
+        learning = successor(run, learning)
+        name = f"#{learning.get('display_id')}"
     if verdict != "separate" and learning["status"] not in CURRENT:
         return Outcome(f"{name} is {learning['status']} and no longer served. Nothing changed.")
     needle = (ref or "").strip()

@@ -825,12 +825,14 @@ def store_answer(tx, q: dict, *, by: str, event_id: str, answer: str, quote: str
                  outcome: str, source: str) -> str:
     """Write an answer inside the caller's transaction: ``closed`` when it
     came from the person the question was for, ``suggested`` otherwise,
-    ``known`` when it changes nothing. The learning job never replaces an
+    ``known`` when it changes nothing, ``overtaken`` when ``q`` is out of date. The learning job never replaces an
     answer that is there."""
     now = tx.run(LOCK, id=q["id"]).single()
     own = by == q["for_user"]
     if source == "extraction" and now["status"] != "open":
         how = "known"
+    elif own and (now["status"], now["answer"]) != (q["status"], q.get("answer")):
+        how = "overtaken"  # answered in another session since ``q`` was read
     elif (own and now["status"] in ("answered", "not_needed")
           and _folded(now["answer"]) == _folded(answer)):
         how = "known"
@@ -944,6 +946,9 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
                 "question, ask them.")
     how = write(lambda tx: store_answer(tx, q, by=user, event_id=found["event_id"], answer=text,
                                         quote=quote, outcome=outcome, source="tool"))
+    if how == "overtaken":
+        return (f"{name} was answered in another session just now. Nothing changed. Read that "
+                "answer with list_questions(answered=true), and tell the person.")
     if how == "known":
         return f"{name} already has this answer. Nothing changed."
     if how == "suggested":
