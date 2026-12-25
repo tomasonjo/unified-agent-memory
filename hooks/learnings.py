@@ -353,6 +353,14 @@ this session alone, such as that there is nothing to prepare now, or
 that this one answer should be short. A rule that holds
 until a date or an event is a learning, and so is what a user wants
 changed when they correct a report: it holds for the next ones too.
+So does how they want a kind of result to look or read, also when it is
+a short request or a question without "always". State it for the kind
+of result, never for the one file, date, or week it was said about. It
+is no learning when their words or their reason limit it to this one,
+when they only try something out, or when they fix the content of this
+one, such as a wrong number or a missing entry. "This time" beside a
+complaint about the last result is no limit. The form of one answer to
+a question is a learning only when they say how they like answers.
 Skip what is still open: a question nobody answered, or that a
 rule is missing, unconfirmed, or in conflict.
 Go through every user message sentence by sentence, for what it says
@@ -1006,25 +1014,30 @@ text.
    - yes: their words state all of it, or say yes to the agent's own
      earlier question that states it. Other wording is fine, and so
      are full names, the project, the task, and dates that only make it
-     readable.
+     readable. How they want a result to look or read holds for the next
+     results of that kind too, also when it was a request without "from
+     now on", so a learning that states it for the kind adds nothing.
+     The form they ask for in one answer to a question does not.
    - part: their words state some of it, and the agent added the rest:
      another rule, a limit, a way to do it, a finding, a conclusion.
      Give the learning again in "statement" without what was added.
      Keep the rest of its wording, with the names, the task, and the
      project that a reader without this session needs. State the rule
      itself, without "the user states", and never write "I" or "we".
-     A wish they state while correcting a report holds for the next
-     reports too, so do not tie it to the date of that one.
+     Do not tie a wish about how a result looks or reads to the date or
+     the file of the one it was said about.
    - no: they asked a question or gave a task, and the learning is what
      the agent found, did, or proposed. A request for one occasion, such
-     as "for this report only", does not state a rule for the next ones.
+     as "for this report only", or one whose reason ends with this result,
+     does not state a rule for the next ones.
    What the agent wrote after the person's message is the agent's own,
    even when it says that it will do so from now on.
    null when no user message is cited.
 
 3. Consistency. How does the learning, or the part of it that is left,
    relate to the stored learnings?
-   - new: no stored learning states the same idea
+   - new: no stored learning states the same idea. One that only says how
+     a single dated result looks does not state the rule for its kind
    - restates: one stored learning states the same idea; give its id
    - conflicts: it and one stored learning cannot both hold for the
      same period; give the id, and the date the evidence states for
