@@ -294,20 +294,30 @@ First decide where each learning belongs.
   source to use or avoid, how the result is written. Such a rule may name a
   customer as an example of when it applies.
 - It stays a learning when it is about one customer, company, deal, person,
-  or period, even when it is worded as a rule. The steps look such facts up
-  when they run. Do not turn one into a general rule.
+  or period, even when it is worded as a rule or gives a reason. The steps
+  look such facts up when they run. Do not turn one into a general rule for
+  customers of the same kind.
 - It stays a learning when the instructions already say it, or when it is
   about other work.
 A learning that stays goes into "left_out" with the reason.
 
 Then write the edits. Make the smallest change that carries the learning.
 - "add" puts a rule into the team's rules. That is one list after the last
-  step, and code keeps it, so you name no line. A run reads it after all the
-  steps, with nothing beside the rule that explains it. So the rule itself
-  says first what it applies to: "In the outreach list, ...", "For the check
-  of open invoices, ...", "When you write the summary, ...". Use the words
-  the steps use for that list, check, or part of the result. Never write
-  "here", "this step", or "the list" when there are several.
+  step, and code keeps it, so you name no line. Nothing beside the rule
+  explains it, so it opens with the list, the check, or the part of the
+  result that it is about, in the words of the steps: "In the outreach list,
+  ...", "In the check of open invoices, ...", "In the summary, ...". Never
+  write "here", "this step", or "the list" when there are several.
+  After the opening comes the learning's own sentence, with as few changes as
+  it needs. "Reminders go out 10 days before the due date" becomes "In the
+  reminder list, reminders go out 10 days before the due date", and not "For
+  each invoice, ..." or "... before every due date". Write "each", "every",
+  "all", "any", "always", or "only" where the learning has the word, and
+  nowhere else.
+  When a learning names several customers as cases of a rule, the rule begins
+  with what makes them cases, as a whole condition without the names: "when a
+  customer is ... whose ..., ...". It is silent about everyone else, so it
+  has no "unless" and no "otherwise" that the learning lacks.
 - An "add" with "after" and a text that begins with "1. " is a new step after
   that line. Use it only for work that no step covers.
 - "replace" gives sentences of a line a new text. Use it only when a

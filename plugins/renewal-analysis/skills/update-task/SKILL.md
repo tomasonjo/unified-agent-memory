@@ -78,6 +78,8 @@ Use this when the person wants a change now. `SEED` stands for
      ```
 
      Begin each rule with what it applies to, in the words of the steps.
+     Then keep the learning's own words. Add no "each", "every", or "all"
+     that it lacks, because another learning may hold an exception.
    - Add a step only for work that no step covers.
    Keep the front matter and every other line. Remove or weaken a step only
    when the person asks for that. Keep the instructions at ten steps or
