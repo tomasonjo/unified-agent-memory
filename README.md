@@ -294,8 +294,22 @@ above the instructions says when a cited learning changed.
 
 **Drafts.** After a maintenance pass, `distill.py` proposes at most four
 edits from learnings that are trusted, in no conflict, and backed by a
-person's words or by the sessions of two people. An edit can bring a check
-that the run makes on its finished work.
+person's words or by the sessions of two people. A rule that adds something
+goes into one section after the last step, which code creates with the first
+rule and removes with the last one:
+
+```
+Rules the team has added. They hold for the steps above; each changes only
+what it says and leaves the rest of the steps as it is:
+- In the plan, leave out customers under $15,000 a year. [l204]
+```
+
+At the end of a step, a correct rule was read as part of that step, and
+test briefs lost customers. Each rule names what it applies to, because its
+step no longer stands beside it. Drafts replace a sentence where it stands,
+in a step or in the section, when a learning contradicts it. They add rules
+until the section holds eight. Further learnings then wait until a person
+works some rules into the steps' own sentences, or drops them.
 
 **Publishing.** The instructions steer runs that nobody watches, so only a
 person publishes them. `show_task_draft` shows a draft, and the person

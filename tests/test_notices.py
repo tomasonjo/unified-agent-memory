@@ -17,8 +17,10 @@ import pytest
 
 import episodes
 import extract_learnings
+import instructions as text_of
 import notices
 import notify
+import tasks
 from conftest import MARIA, ROOT, TEST_DATABASE, capture, learning, verdict
 from smtp_server import MailServer
 from test_questions import (LATE, SIGNER, Run, answer, call, hook, person, scheduled,
@@ -705,8 +707,28 @@ def test_a_session_hears_once_of_a_run_that_did_not_start(graph, mail, tmp_path,
     assert "did not start" not in hook(graph, "SessionStart", uuid.uuid4().hex, source="startup")[0]
 
 
+@pytest.mark.graph
+def test_a_mail_says_where_each_change_of_a_draft_goes(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    [task] = graph.rows("MATCH (:Session {session_id: $s})-[:RUN_OF]->(p:Task) RETURN p.key AS key, "
+                        "p.version AS version", s=run.id)
+    held = "1. List them.\n2. Outreach starts 75 days before the term ends.\n"
+    more = [text_of.Edit("add", None, f"In the brief, name thing {n}.", [f"l{n}"])
+            for n in range(text_of.MAX_RULES)]
+    made = text_of.apply(held, [text_of.Edit(
+        "replace", 2, "Outreach starts 100 days before the term ends.", ["l9"]), *more])
+    graph.session.execute_write(tasks.store_draft, task["key"], task["version"], {
+        "instructions": made.text, "changes": made.changes[:2]}, [])
+    run.report(result=run.write())
+    run.end()
+    body = mail.bodies()[0]
+    assert "\n1. Change step 2 from “Outreach starts 75 days" in body
+    assert "\n2. Add to the team's rules: “In the brief, name thing 0. [l0]”\n" in body
+    assert "\nWith 8 rules the team's list is full" in body
+
+
 def test_a_cut_change_in_a_mail_says_so():
-    short = "1. Add in step 4: “Say how many days are left. [l5]”"
+    short = "1. Add to the team's rules: “In the list, say how many days are left. [l5]”"
     assert notices._whole_or_marked(short, 420) == short
     cut = notices._whole_or_marked("1. Add after line 1: “" + "Leave them out of every section. " * 20
                                    + "[l17]”", 420)

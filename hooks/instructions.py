@@ -10,9 +10,14 @@ what both need from the text itself, with no graph and no model:
   half of it behind.
 - Citations. A line that learnings shaped ends with their display ids in
   square brackets: ``[l12]`` or ``[l12, l15]``.
+- The team's rules. What a learning adds goes into one section after the
+  last step, not into the step it is about. At the end of a step a correct
+  rule was read as part of that step's choice, and runs left customers out.
+  The section is known by its first line, word for word (``SECTION``).
 - Edits. ``apply`` adds, replaces, and removes lines and leaves every
   other one as it was, byte for byte, line endings included. The one
   exception is the number of a step that follows an added or removed step.
+  The section comes with its first rule and goes with its last one.
 - The checks an edited text has to pass, whoever wrote it.
 
 The module imports with the standard library alone.
@@ -28,11 +33,17 @@ from difflib import SequenceMatcher
 MAX_INSTRUCTION_CHARS = 8000
 MAX_STEPS = 10
 MAX_LINE_CHARS = 900
+# A draft adds no rule beyond this. A person works some into the steps then.
+MAX_RULES = 8
 # The width new text is wrapped to when the instructions are wrapped.
 WRAP_WIDTH = 72
 REPEATS = 0.9
 
 OPS = ("add", "replace", "remove")
+
+# The line above the team's rules, in the words that were tested.
+SECTION = ("Rules the team has added. They hold for the steps above; each changes only what it "
+           "says and leaves the rest of the steps as it is:")
 
 _CITATION = re.compile(r"\[\s*#?[lL]\d+(?:\s*,\s*#?[lL]\d+)*\s*\]")
 _REF = re.compile(r"[lL]\d+")
@@ -96,6 +107,8 @@ class Line:
     before: list[str] = field(default_factory=list)
     number: int = 0  # its position in the text, from 1; 0 for a new line
     ordinal: int | None = None  # a step's own number
+    opens: bool = False  # the first line of the team's rules
+    team: bool = False  # one of the team's rules
 
     @property
     def raw(self) -> str:
@@ -107,6 +120,8 @@ class Line:
 
     @property
     def label(self) -> str:
+        if self.team:
+            return "the team's rules"
         return f"step {self.ordinal}" if self.kind == "step" else f"line {self.number}"
 
     @property
@@ -152,7 +167,8 @@ def parse(text: str) -> tuple[list[Line], list[str]]:
         kind = ("heading" if _HEADING.match(row) else "step" if step
                 else "bullet" if bullet else "text")
         belongs = (indented and item) or (
-            kind == "text" and not blank and current is not None and current.kind != "heading")
+            kind == "text" and not blank and current is not None and current.kind != "heading"
+            and not bare.startswith(SECTION[:24]))
         if belongs:
             current.rows += [*blank, row]
         else:
@@ -165,6 +181,11 @@ def parse(text: str) -> tuple[list[Line], list[str]]:
         blank = []
         if opens:
             fence = opens.group(1)
+    above = None
+    for line in lines:
+        line.opens = line.text == SECTION and not any(other.opens for other in lines)
+        line.team = line.kind == "bullet" and above is not None and (above.opens or above.team)
+        above = line
     return lines, blank
 
 
@@ -185,16 +206,22 @@ def steps(text: str) -> int:
     return sum(line.kind == "step" for line in parse(text)[0])
 
 
+def rules(text: str) -> int:
+    """How many rules the team's section holds."""
+    return sum(line.team for line in parse(text)[0])
+
+
 # --- edits ------------------------------------------------------------------------
 
 
 @dataclass
 class Edit:
     """One change. ``line`` is the line it replaces or removes, or the one
-    it comes after; 0 adds before the first line."""
+    it comes after; 0 adds before the first line, and None adds to the
+    team's rules, or a step after the last one."""
 
     op: str
-    line: int
+    line: int | None
     text: str = ""
     sources: list[str] = field(default_factory=list)
     why: str = ""
@@ -352,6 +379,31 @@ def _rows(text: str, first: str, rest: str, width: int | None, eol: str) -> list
     return [row.replace("\0", " ") + eol for row in wrapped]
 
 
+def _above_rules(lines: list[Line]) -> Line | None:
+    """The line that the team's rules follow, also when there are none yet:
+    the last step with the bullets under it, or the last line of a text
+    without steps."""
+    at = next((n for n, line in enumerate(lines) if line.opens), None)
+    if at is None:
+        at = max((n for n, line in enumerate(lines) if line.kind == "step"), default=len(lines) - 1)
+        at += 1
+        while at < len(lines) and lines[at].kind == "bullet":
+            at += 1
+    return lines[at - 1] if at else None
+
+
+def _place(op: str, at: Line | None, kind: str = "", within: str = "") -> str:
+    """Where a change goes, as the person who decides reads it."""
+    if op == "add":
+        return ("a step " if kind == "step" else "") + (f"after {at.label}" if at else "at the start")
+    if at.team:
+        return ("from " if op == "remove" else "in ") + at.label
+    return ("in " if within else "") + at.label
+
+
+TO_RULES = "to the team's rules"
+
+
 def apply(text: str, edits: list[Edit]) -> Edited:
     """``text`` with ``edits`` made, and each change as a reader sees it."""
     lines, tail = parse(text)
@@ -359,70 +411,67 @@ def apply(text: str, edits: list[Edit]) -> Edited:
     longest = max((len(row.rstrip("\r\n")) for row in rows_of(text)), default=0)
     width = None if longest > 100 else max(WRAP_WIDTH, longest)
     by_number = {line.number: line for line in lines}
+    opening = next((line for line in lines if line.opens), None)
+    team = [line for line in lines if line.team]
+    above = _above_rules(lines)
     after: dict[int, list[Line]] = {}
+    added: list[Line] = []  # to the team's rules
     gone: set[int] = set()
     partly: set[int] = set()
-    grown: dict[int, list[str]] = {}
     swapped: dict[int, list[str]] = {}
     changes, cut = [], []
     for edit in edits:
         at = by_number.get(edit.line)
         if edit.op not in OPS:
             raise Rejected("op", f"op must be one of {', '.join(OPS)}")
-        if at is None and not (edit.op == "add" and edit.line == 0):
+        if at is None and not (edit.op == "add" and edit.line in (0, None)):
             raise Rejected("no_such_line", f"there is no line {edit.line}")
-        if edit.op != "add" and (edit.line in gone or edit.line in swapped):
-            raise Rejected("edited_twice", f"line {edit.line} is changed twice")
-        shown = {"op": edit.op, "line": edit.line,
-                 "place": at.label if at and edit.op != "add" else
-                 f"after {at.label}" if at else "at the start",
-                 "was": _marker(at.text)[1] if at and edit.op != "add" else None, "now": None,
+        shown = {"op": edit.op, "line": edit.line, "place": None, "was": None, "now": None,
                  "kind": None, "sources": list(edit.sources), "why": flat(edit.why)}
-        if edit.op != "add" and edit.within:
-            shown["was"] = flat(replaced(at, edit.within))
-            shown["place"], shown["within"] = f"in {at.label}", edit.within
-            new = ""
-            if edit.op == "replace":
-                shown["kind"], new = "text", f"{body(edit.text)[1]} {cite(edit.sources)}".rstrip()
-                shown["now"] = new
-            _rewrite(at, edit, new, width, eol)
+        changes.append(shown)
+        if edit.op == "add":
+            kind, new = body(edit.text)
+            shown["now"], shown["kind"] = f"{new} {cite(edit.sources)}".rstrip(), kind
+            rule = edit.line is None and kind != "step"
+            if kind == "step" and (edit.line is None or at and (at.opens or at.team)):
+                at = above
+                shown["line"] = at.number if at else 0
+            shown["place"] = TO_RULES if rule else _place("add", at, kind)
+            mark = "0. " if kind == "step" else "- " if rule or kind == "bullet" else ""
+            line = Line("bullet" if rule else kind,
+                        _rows(shown["now"], mark, " " * len(mark), width, eol), team=rule)
+            (added if rule else after.setdefault(shown["line"], [])).append(line)
+            continue
+        if edit.line in gone or edit.line in swapped or edit.line in partly and not edit.within:
+            raise Rejected("edited_twice", f"line {edit.line} is changed twice")
+        shown["place"] = _place(edit.op, at, within=edit.within)
+        shown["was"] = flat(replaced(at, edit.within)) if edit.within else _marker(at.text)[1]
+        if edit.op == "replace":
+            kind, new = body(edit.text)
+            shown["kind"] = "text" if edit.within else kind
+            shown["now"] = f"{new} {cite(edit.sources)}".rstrip()
+        if edit.within:
+            shown["within"] = edit.within
+            _rewrite(at, edit, shown["now"] or "", width, eol)
             partly.add(edit.line)
             if edit.op == "remove":
                 cut.append((shown, at))
-            changes.append(shown)
-            continue
-        if edit.op != "add" and edit.line in partly:
-            raise Rejected("edited_twice", f"line {edit.line} is changed twice")
-        if edit.op == "remove":
+        elif edit.op == "remove":
             gone.add(edit.line)
-            changes.append(shown)
-            continue
-        kind, new = body(edit.text)
-        new = f"{new} {cite(edit.sources)}".rstrip()
-        shown["now"], shown["kind"] = new, kind
-        changes.append(shown)
-        if edit.op == "replace":
+        else:
             if at.nested:
                 raise Rejected("nested", f"line {edit.line} holds nested lines and cannot be "
                                          "replaced as one; name the sentences in \"was\"")
             indent = at.rows[0][: len(at.rows[0]) - len(at.rows[0].lstrip(" "))]
             mark = indent + at.marker
-            swapped[edit.line] = _rows(new, mark, " " * len(mark), width, eol)
-        elif kind == "text" and at is not None and at.kind in ("step", "bullet"):
-            # Plain text after a step or a bullet belongs to it.
-            indent = " " * len(at.marker)
-            shown["place"] = f"in {at.label}"
-            grown.setdefault(edit.line, []).extend(_rows(new, indent, indent, width, eol))
-        else:
-            if kind == "bullet" and at is not None and at.kind == "step":
-                indent = " " * len(at.marker)
-                shown["place"] = f"in {at.label}"
-                grown.setdefault(edit.line, []).extend(
-                    _rows(new, indent + "- ", indent + "  ", width, eol))
-                continue
-            mark = "- " if kind == "bullet" else "0. " if kind == "step" else ""
-            line = Line(kind, _rows(new, mark, " " * len(mark), width, eol))
-            after.setdefault(edit.line, []).append(line)
+            swapped[edit.line] = _rows(shown["now"], mark, " " * len(mark), width, eol)
+    if added:
+        if opening is None:
+            added.insert(0, Line("text", _rows(SECTION, "", "", width, eol)))
+        last = team[-1] if team else opening or above
+        after.setdefault(last.number if last else 0, []).extend(added)
+    elif team and gone.issuperset(line.number for line in team):
+        gone.add(opening.number)
 
     for shown, at in cut:
         shown["stays"] = plain(at.raw)
@@ -443,7 +492,7 @@ def apply(text: str, edits: list[Edit]) -> Edited:
         starts = bool(new) and same(new[-1], following) and not same(previous, new[0])
         for line in new:
             loose = same(line, following) and following.before and not starts
-            line.before = [eol] if previous is not None and (
+            line.before = [eol] if previous is not None and not line.team and (
                 loose or not same(previous, line)) else []
             if previous is not None:
                 previous.rows = close(previous.rows)
@@ -461,10 +510,6 @@ def apply(text: str, edits: list[Edit]) -> Edited:
         ended = line.raw.endswith("\n")
         if line.number in swapped:
             line.rows = swapped[line.number]
-            if not ended:
-                line.rows[-1] = line.rows[-1].rstrip("\r\n")
-        if line.number in grown:
-            line.rows = close(line.rows) + grown[line.number]
             if not ended:
                 line.rows[-1] = line.rows[-1].rstrip("\r\n")
         out.append(line)
@@ -536,36 +581,40 @@ def _renumber(lines: list[Line], gone: set[int]) -> list[Line]:
     return kept
 
 
-def marked(text: str) -> bool:
-    return _marker((text or "").lstrip())[0] != "text"
+def kind_of(text: str) -> str:
+    """The kind of line that new text asks to be: step, bullet, or text."""
+    return _marker((text or "").lstrip())[0]
 
 
 def compare(before: str, after: str) -> list[dict]:
     """The changes between two texts, line by line, for a text that did not
-    come from edits. A step that only got another number did not change."""
-    old, new = parse(before)[0], parse(after)[0]
-    a = [(line.kind, _marker(line.text)[1]) for line in old]
-    b = [(line.kind, _marker(line.text)[1]) for line in new]
+    come from edits. A step that only got another number did not change. The
+    team's rules are compared on their own, and their first line goes
+    without saying."""
     changes = []
 
-    def shown(op: str, at: Line | None, place: str, was: str | None, now: str | None,
-              kind: str | None = None) -> None:
-        changes.append({"op": op, "line": at.number if at else 0, "place": place, "was": was,
-                        "now": now, "kind": kind, "sources": citations(now or was or ""),
-                        "why": ""})
+    def shown(op: str, at: Line | None, was: str | None, now: Line | None = None,
+              place: str | None = None) -> None:
+        text = _marker(now.text)[1] if now else None
+        changes.append({"op": op, "line": None if place else at.number if at else 0,
+                        "place": place or _place(op, at, now.kind if now else ""), "was": was,
+                        "now": text, "kind": now.kind if now and op == "add" else None,
+                        "sources": citations(text or was or ""), "why": ""})
 
-    for op, i, j, k, l in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        if op == "equal":
-            continue
-        pairs = min(j - i, l - k)
-        for n in range(pairs):
-            shown("replace", old[i + n], old[i + n].label, a[i + n][1], b[k + n][1])
-        for n in range(i + pairs, j):
-            shown("remove", old[n], old[n].label, a[n][1], None)
-        for n in range(k + pairs, l):
-            at = old[j - 1] if j else None
-            shown("add", at, f"after {at.label}" if at else "at the start", None, b[n][1],
-                  new[n].kind)
+    for team in (False, True):
+        old, new = ([line for line in parse(text)[0] if line.team is team and not line.opens]
+                    for text in (before, after))
+        a, b = ([(line.kind, _marker(line.text)[1]) for line in side] for side in (old, new))
+        for op, i, j, k, l in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if op == "equal":
+                continue
+            pairs = min(j - i, l - k)
+            for n in range(pairs):
+                shown("replace", old[i + n], a[i + n][1], new[k + n])
+            for n in range(i + pairs, j):
+                shown("remove", old[n], a[n][1])
+            for line in new[k + pairs:l]:
+                shown("add", old[j - 1] if j else None, None, line, TO_RULES if team else None)
     return changes
 
 

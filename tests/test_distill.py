@@ -48,8 +48,11 @@ def planned(*offered: dict, broken=(), text: str = TEXT) -> distill.Plan:
 
 L12 = settled("l12", PAYER)
 L20 = settled("l20", FACT)
-ADD = {"op": "add", "after": 3, "text": "Start with the company that pays.", "sources": ["l12"],
+ADD = {"op": "add", "text": "In the outreach, start with the company that pays.", "sources": ["l12"],
        "why": "Who pays decides."}
+STEP = {**ADD, "after": 3, "text": "1. Find the company that pays."}
+SECTION = ("\nRules the team has added. They hold for the steps above; each changes only what\n"
+           "it says and leaves the rest of the steps as it is:\n")
 
 
 def answer(*changes, left_out=()) -> dict:
@@ -57,23 +60,58 @@ def answer(*changes, left_out=()) -> dict:
             "left_out": [{"id": i, "reason": "one customer"} for i in left_out]}
 
 
-def test_a_good_answer_changes_one_line_and_keeps_the_rest():
+def test_a_rule_goes_into_a_section_of_its_own_and_the_steps_stay():
     checked = distill.check_answer(answer(ADD, left_out=["l20"]), planned(L12, L20))
-    assert checked.edited.text == TEXT.replace(
-        "contact first.", "contact first.\n   Start with the company that pays. [l12]")
+    assert checked.edited.text == (
+        TEXT + SECTION + "- In the outreach, start with the company that pays. [l12]\n")
     assert checked.left_out == [{"id": "l20", "reason": "one customer"}]
+    assert tasks.change_lines(checked.edited.changes) == [
+        "1. Add to the team's rules: “In the outreach, start with the company that pays. [l12]”"]
+    # A line that the model names all the same decides nothing.
+    named = distill.check_answer(answer({**ADD, "after": 40}), planned(L12)).edited.text
+    assert named == checked.edited.text
+    step = distill.check_answer(answer(STEP), planned(L12)).edited
+    assert step.text.endswith("3. Find the company that pays. [l12]\n4." + TEXT.split("3.")[1])
+    assert tasks.change_lines(step.changes) == [
+        "1. Add a step after step 2: “Find the company that pays. [l12]”"]
+
+
+def test_code_keeps_the_first_line_of_the_section():
+    text = TEXT + SECTION + "- In the outreach, ask who pays. [l1]\n"
+    for op in ("replace", "remove"):
+        with pytest.raises(Rejected) as caught:
+            distill.check_answer(answer({**ADD, "op": op, "line": 5}), planned(L12, text=text))
+        assert caught.value.code == "section"
+    change = {**ADD, "op": "replace", "line": 6}
+    assert distill.check_answer(answer(change), planned(L12, text=text)).edited.text == (
+        TEXT + SECTION + "- In the outreach, start with the company that pays. [l12, l1]\n")
+
+
+def test_a_full_section_takes_no_more_rules_and_other_changes_go_on():
+    held = "".join(f"- In the plan, name thing {n}. [l1]\n" for n in range(text_of.MAX_RULES - 1))
+    more = settled("l13", "Outreach goes to the owner.")
+    second = {**ADD, "text": "In the outreach, write to the owner.", "sources": ["l13"]}
+    found = planned(L12, more, text=TEXT + SECTION + held)
+    checked = distill.check_answer(answer(ADD, second), found)
+    assert [c["sources"] for c in checked.edited.changes] == [["l12"]]
+    assert checked.waiting == ["l13"]
+    [said] = tasks.full(checked.edited.text)
+    assert said.startswith("With 8 rules the team's list is full") and tasks.full(TEXT) == []
+    found = planned(more, L12, text=checked.edited.text.replace(" [l12]", ""))
+    checked = distill.check_answer(answer(second, STEP), found)
+    assert [c["place"] for c in checked.edited.changes] == ["a step after step 2"]
 
 
 def test_ids_are_read_however_the_model_writes_them():
-    change = {**ADD, "after": "3", "sources": ["[L12]"]}
+    change = {**STEP, "after": "3", "sources": ["[L12]"]}
     assert distill.check_answer(answer(change, left_out=["#l20"]), planned(L12, L20)).edited.changes
 
 
 @pytest.mark.parametrize("code,change", [
     ("format", {**ADD, "op": "rewrite"}),
-    ("format", {"op": "add", "text": "x", "sources": ["l12"], "why": "y"}),
-    ("format", {**ADD, "after": True}),
-    ("no_such_line", {**ADD, "after": 9}),
+    ("format", {"op": "add", "text": "1. x", "sources": ["l12"], "why": "y"}),
+    ("format", {**STEP, "after": True}),
+    ("no_such_line", {**STEP, "after": 9}),
     ("no_such_line", {**ADD, "op": "replace", "line": 0}),
     ("no_source", {**ADD, "sources": []}),
     ("no_source", {**ADD, "sources": "l12"}),
@@ -127,7 +165,7 @@ def test_every_learning_is_used_or_left_out_with_a_reason(code, raw):
 
 def test_every_broken_rule_is_named_at_once():
     with pytest.raises(Rejected) as caught:
-        distill.check_answer(answer({**ADD, "why": ""}, {**ADD, "after": 9}), planned(L12, L20))
+        distill.check_answer(answer({**ADD, "why": ""}, {**STEP, "after": 9}), planned(L12, L20))
     assert caught.value.code == "no_why+no_such_line+not_settled"
     assert "change 1:" in str(caught.value) and "change 2:" in str(caught.value)
 
@@ -217,11 +255,24 @@ def test_a_broken_citation_whose_line_changed_is_settled_even_when_listed():
     assert checked.edited.changes and checked.left_out == []
 
 
+def test_a_changed_sentence_settles_the_citation_that_stands_behind_it():
+    """Seen with haiku: the citation stood after the next sentence, and an
+    answer that named it as a source was turned back twice."""
+    text = "1. List terms that end by next month. Flag failed payments. [l9]\n"
+    found = planned(settled("l25", "The list covers 60 days."), text=text,
+                    broken=[source("l9", "replaced", "l25")])
+    change = {"op": "replace", "line": 1, "was": "List terms that end by next month.",
+              "text": "List terms that end within 60 days.", "sources": ["l25", "l9"], "why": "y"}
+    checked = distill.check_answer(answer(change), found)
+    assert checked.edited.text == text.replace("by next month.", "within 60 days. [l25]")
+    assert checked.waiting == []
+
+
 def test_an_eleventh_step_is_rejected():
     ten = "".join(f"{n}. Do thing {n}.\n" for n in range(1, 11))
     with pytest.raises(Rejected) as caught:
         distill.check_answer(
-            answer({**ADD, "after": 10, "text": "1. Start with the company that pays."}),
+            answer({**STEP, "after": 10}),
             planned(L12, text=ten))
     assert caught.value.code == "too_many_steps"
 
@@ -239,7 +290,7 @@ def test_the_model_reads_numbered_lines_and_what_broke():
 def test_only_four_changes_go_into_a_draft_and_the_rest_wait():
     offered = [settled(f"l{n}", f"A brief names thing {n}.") for n in range(20, 26)]
     broken = [source("l1", "retracted")]
-    changes = [{**ADD, "after": 4, "text": f"Name thing {n}.", "sources": [f"l{n}"]}
+    changes = [{**ADD, "text": f"Name thing {n}.", "sources": [f"l{n}"]}
                for n in (25, 24, 23, 22, 21, 20)]
     changes.append({"op": "remove", "line": 2, "sources": ["l1"], "why": "y"})
     checked = distill.check_answer(answer(*changes), planned(*offered, broken=broken))
@@ -300,7 +351,7 @@ def test_a_whole_line_may_keep_the_step_it_names():
 
 
 def turned_down(found: distill.Plan) -> distill.Plan:
-    found.turned_down = [{"op": "add", "line": 4, "place": "in step 3", "was": None,
+    found.turned_down = [{"op": "add", "line": None, "place": "to the team's rules", "was": None,
                           "now": "Show rates as a table. [l14]", "sources": ["l14"],
                           "note": "A table breaks in the email."}]
     found.earlier = {"l14": source("l14")}
@@ -310,9 +361,9 @@ def turned_down(found: distill.Plan) -> distill.Plan:
 
 def test_an_edit_that_a_person_turned_down_needs_a_new_source():
     found = turned_down(planned(settled("l30", "Sam wants the rates as a table again.")))
-    assert ("- add in step 3: Show rates as a table. [l14] · The person said: A table breaks in "
+    assert ("- add to the team's rules: Show rates as a table. [l14] · The person said: A table breaks in "
             "the email.") in distill.task_input(found)
-    again = {**ADD, "after": 4, "text": "Show the rates as a table.", "sources": ["l14"]}
+    again = {**ADD, "text": "Show the rates as a table.", "sources": ["l14"]}
     with pytest.raises(Rejected) as caught:
         distill.check_answer(answer(again, left_out=["l30"]), found)
     assert caught.value.code == "turned_down"
@@ -569,7 +620,7 @@ def test_nothing_settled_calls_no_model(brief, drafter):
 @graph_test
 def test_a_rejected_answer_goes_back_once_with_the_reason(brief, drafter):
     learned(brief, "l12", session="s-run")
-    model = drafter(answer({**ADD, "after": 40}), answer(ADD))
+    model = drafter(answer({**STEP, "after": 40}), answer(ADD))
     outcome = job(brief)
     assert outcome.kind == "drafted" and [r["code"] for r in outcome.rejections] == ["no_such_line"]
     assert "there is no line 40" in model.calls[1][1]["content"]
@@ -577,7 +628,7 @@ def test_a_rejected_answer_goes_back_once_with_the_reason(brief, drafter):
 
 @graph_test
 @pytest.mark.parametrize("responses,said", [
-    ((answer({**ADD, "after": 40}), "no JSON here"), "answer rejected: no_such_line, then unreadable"),
+    ((answer({**STEP, "after": 40}), "no JSON here"), "answer rejected: no_such_line, then unreadable"),
     ((RuntimeError("timed out"),), "model call failed: timed out"),
 ])
 def test_a_run_that_fails_stores_no_draft_and_the_next_one_tries_again(
@@ -618,6 +669,24 @@ def test_learnings_that_were_all_left_out_are_not_offered_again(brief, drafter):
 
 
 @graph_test
+def test_a_learning_that_finds_no_room_waits_for_the_next_version(brief, drafter):
+    held = "".join(f"- In the plan, name thing {n}. [l1]\n" for n in range(text_of.MAX_RULES))
+    tasks.publish(brief.session, PROJECT, {**BRIEF, "instructions": TEXT + SECTION + held})
+    learned(brief, "l12", session="s-run")
+    drafter(answer(ADD))
+    outcome = job(brief)
+    assert outcome.kind == "empty" and outcome.checked.waiting == ["l12"]
+    drafter()
+    assert job(brief).kind == "skipped"  # no call for the same answer
+    assert "With 8 rules the team's list is full" in tasks.show(
+        episodes.reader(brief.session), brief.session.execute_write, user=MARIA, project=PROJECT,
+        name="renewal-brief")
+    tasks.publish(brief.session, PROJECT, BRIEF)
+    drafter(answer(ADD))
+    assert job(brief).kind == "drafted"
+
+
+@graph_test
 @pytest.mark.parametrize("status,due", [("rejected", False), ("outdated", True)])
 def test_what_a_closed_draft_settled(brief, drafter, status, due):
     learned(brief, "l12", session="s-run")
@@ -646,7 +715,7 @@ def test_a_new_learning_replaces_the_open_draft_and_carries_it_over(brief, draft
     drafter(answer(ADD, left_out=["l20"]))
     job(brief)
     learned(brief, "l15", "A brief names the account executive.", session="s-run")
-    model = drafter(answer(ADD, {**ADD, "after": 4, "text": "Name the account executive.",
+    model = drafter(answer(ADD, {**ADD, "text": "Name the account executive.",
                                  "sources": ["l15"]}))
     assert job(brief).draft == "draft-2"
     assert "l20" not in model.calls[0][1]["content"].split("Learnings:")[1]
@@ -660,7 +729,7 @@ def test_a_new_learning_replaces_the_open_draft_and_carries_it_over(brief, draft
 def test_learnings_that_wait_are_drafted_once_the_open_draft_is_decided(brief, drafter):
     for n in range(20, 26):
         learned(brief, f"l{n}", f"A brief names thing {n}.", session="s-run")
-    change = [{**ADD, "after": 4, "text": f"Name thing {n}.", "sources": [f"l{n}"]}
+    change = [{**ADD, "text": f"Name thing {n}.", "sources": [f"l{n}"]}
               for n in range(20, 26)]
     drafter(answer(*change))
     job(brief)
@@ -680,7 +749,7 @@ def test_learnings_that_wait_are_drafted_once_the_open_draft_is_decided(brief, d
 def test_a_turned_down_edit_is_told_to_the_model_with_the_persons_note(brief, drafter, how):
     learned(brief, "l12", session="s-run")
     learned(brief, "l14", "The brief shows rates as a table.", session="s-run")
-    table = {**ADD, "after": 4, "text": "Show rates as a table.", "sources": ["l14"]}
+    table = {**ADD, "text": "Show rates as a table.", "sources": ["l14"]}
     drafter(answer(ADD, table))
     job(brief)
     row = tasks.draft(episodes.reader(brief.session), "draft-1")
@@ -691,7 +760,7 @@ def test_a_turned_down_edit_is_told_to_the_model_with_the_persons_note(brief, dr
         brief.session.execute_write(tasks.store_draft, KEY, 1, props, ["id-l12"], "draft-1")
         close(brief, "outdated")
     learned(brief, "l15", "Rates stand at the top of the brief.", session="s-run")
-    top = {**ADD, "after": 4, "text": "Put the rates at the top.", "sources": ["l15"]}
+    top = {**ADD, "text": "Put the rates at the top.", "sources": ["l15"]}
     if how == "reject":
         model = drafter(answer(table, left_out=["l15"]), answer(top))
     else:
@@ -806,7 +875,7 @@ def test_windows_line_endings_survive_a_draft(brief, drafter):
     drafter(answer(ADD))
     job(brief)
     text = tasks.draft(episodes.reader(brief.session), "draft-1")["instructions"]
-    assert text.count("\n") == text.count("\r\n") == TEXT.count("\n") + 1
+    assert text.count("\n") == text.count("\r\n") == TEXT.count("\n") + 4
 
 
 @graph_test

@@ -7,7 +7,7 @@ import pytest
 import instructions as text_of
 import tasks
 from conftest import ROOT
-from instructions import Edit, Rejected
+from instructions import SECTION, Edit, Rejected
 
 BUNDLED = tasks.parse_file((ROOT / "plugins" / "renewal-analysis" / "tasks"
                             / "renewal-brief.md").read_text())["instructions"]
@@ -17,6 +17,15 @@ TEXT = ("Prepare the brief.\n\n## Steps\n\n"
         "2. Outreach. Say whom to contact first.\n"
         "3. Write the brief. Reply with a summary.\n\n"
         "## Report\n\n- Name the version.\n- Quote each learning. [l4, l5]\n")
+
+
+def wrapped(*rules: str) -> str:
+    """The team's section as it stands in a text of short rows."""
+    return "".join(text_of._rows(SECTION, "", "", 72, "\n")) + "".join(f"- {r}\n" for r in rules)
+
+
+def rule(text: str, *sources: str) -> Edit:
+    return Edit("add", None, text, list(sources), "x")
 
 
 def edited(*edits: Edit, text: str = TEXT) -> str:
@@ -58,14 +67,101 @@ def test_citations_are_read_in_every_form_and_kept_on_one_row():
     assert text_of.citations("a [l12] b [#l3, L15]\nc [l12,\n  l4] [x1] #l9 l8") == [
         "l12", "l3", "l15", "l4"]
     long = "word " * 13 + "end."
-    rows = edited(Edit("add", 4, long, [f"l{n}" for n in range(1, 6)])).splitlines()
-    assert "   [l1, l2, l3, l4, l5]" in rows
+    rows = edited(Edit("add", None, long, [f"l{n}" for n in range(1, 6)])).splitlines()
+    assert "  [l1, l2, l3, l4, l5]" in rows
 
 
-def test_text_after_a_step_joins_it_and_nothing_else_changes():
-    after = edited(Edit("add", 4, "Start with the company that pays.", ["l12"]))
-    assert "2. Outreach. Say whom to contact first.\n   Start with the company that pays. [l12]\n3." in after
-    untouched(TEXT, after)
+def test_the_first_rule_brings_the_section_and_the_last_one_takes_it_away():
+    pays = "In the outreach list, start with the company that pays."
+    one = edited(rule(pays, "l12"))
+    assert one == TEXT.replace("a summary.\n", "a summary.\n\n" + wrapped(pays + " [l12]"))
+    two = edited(rule("- In the reply, name the version.", "l13"), text=one)
+    assert two == one.replace("[l12]\n", "[l12]\n- In the reply, name the version. [l13]\n")
+    assert text_of.rules(two) == 2 and text_of.steps(two) == 3
+    first, second = (line.number for line in text_of.parse(two)[0] if line.team)
+    assert edited(Edit("remove", second), text=two) == one
+    assert edited(Edit("remove", first), Edit("remove", second), text=two) == TEXT
+    # The last one goes and another comes: the section stays.
+    assert edited(Edit("remove", first), rule("In the reply, name the version.", "l13"),
+                  text=one) == two.replace(f"- {pays} [l12]\n", "")
+
+
+NESTED = "1. Run:\n   ```\n   x\n   ```\n2. Check:\n- a\n- b\n\nNobody is present.\n"
+
+
+@pytest.mark.parametrize("text,above", [
+    (TEXT, "Reply with a summary."), (TEXT.replace("\n", "\r\n"), "Reply with a summary."),
+    (NESTED, "- b"), ("1. One.\n\n   More.\n", "More."), ("1. One.", "1. One."),
+    ("Prepare the brief.\n\n- Name it.", "- Name it."), ("Prepare it.\n\n\n", "Prepare it."),
+    ("## A\n\n1. One.\n\n## B\n\n1. Two.\n\n## C\n\nEnd.\n", "1. Two."),
+])
+def test_the_section_follows_the_last_step_and_leaves_no_trace(text, above):
+    after = edited(rule("In the plan, name the payer.", "l1"), text=text)
+    rows = after.replace("\r\n", "\n")
+    assert f"{above}\n\n{wrapped('In the plan, name the payer. [l1]').rstrip()}" in rows
+    assert after.count("\n") == after.count("\r\n") or "\r\n" not in text
+    assert after.endswith("\n") == text.endswith("\n")
+    [line] = [line.number for line in text_of.parse(after)[0] if line.team]
+    assert edited(Edit("remove", line), text=after) == text
+
+
+def test_rules_in_the_section_and_rules_inside_a_step_are_changed_alike():
+    old = TEXT.replace("contact first.\n", "contact first.\n   Start 60 days before. [l7]\n")
+    text = edited(rule("In the plan, take the five largest. Sort them. [l8]", "l8"), text=old)
+    # A new rule does not move the one that an older version put into a step.
+    assert "contact first.\n   Start 60 days before. [l7]\n3." in text
+    at = next(line.number for line in text_of.parse(text)[0] if line.team)
+    result = text_of.apply(text, [
+        Edit("replace", 4, "Start 90 days before.", ["l9"], "x", "Start 60 days before."),
+        Edit("replace", at, "In the plan, take the ten largest.", ["l9"], "x",
+             "In the plan, take the five largest.")])
+    assert "   Start 90 days before. [l9]\n3." in result.text
+    assert "- In the plan, take the ten largest. [l9] Sort them. [l8]\n" in result.text
+    assert [c["place"] for c in result.changes] == ["in step 2", "in the team's rules"]
+    whole = text_of.apply(text, [Edit("replace", at, "In the plan, sort by date.", ["l9"])])
+    assert "\n- In the plan, sort by date. [l9]\n\n## Report" in whole.text
+    part_ = text_of.apply(text, [Edit("remove", at, "", ["l8"], "x", "Sort them.")])
+    assert part_.changes[0]["place"] == "from the team's rules"
+    assert part_.changes[0]["stays"] == "In the plan, take the five largest."
+
+
+def test_a_new_step_never_lands_among_the_teams_rules():
+    text = edited(rule("In the plan, name the payer.", "l1"))
+    want = text.replace("a summary.\n", "a summary.\n4. Send it. [l2]\n")
+    for line in [None, *(l.number for l in text_of.parse(text)[0] if l.team or l.opens)]:
+        assert edited(Edit("add", line, "1. Send it.", ["l2"]), text=text) == want
+    both = edited(rule("In the plan, name the payer.", "l1"), Edit("add", 5, "1. Send it.", ["l2"]))
+    assert both == want
+
+
+@pytest.mark.parametrize("change", [
+    lambda t: t.replace(" as it is:", ":"), lambda t: t.replace("Rules the team", "Rules our team"),
+    lambda t: t.replace("Rules the team", "## Rules the team"),
+    lambda t: t.replace(" the team has", "\nthe team has", 1).replace("Rules", "- Rules", 1),
+])
+def test_a_list_that_a_person_wrote_under_a_similar_line_is_not_the_section(change):
+    text = change(edited(rule("In the plan, name the payer.", "l1")))
+    assert text_of.rules(text) == 0
+    after = edited(rule("In the reply, name the version.", "l2"), text=text)
+    untouched(text, after)
+    assert text_of.rules(after) == 1
+
+
+def test_a_hand_written_layout_of_the_section_is_still_the_section():
+    text = edited(rule("In the plan, name the payer.", "l1"), rule("In the reply, be brief.", "l2"))
+    intro = "".join(text_of._rows(SECTION, "", "", 72, "\n"))
+    for hand in (text.replace(intro, SECTION + "\n\n"),  # one row, and a blank one below
+                 text.replace("a summary.\n\n", "a summary.\n"),  # none above
+                 text.replace("- In the reply", "\n* In the reply")):
+        assert text_of.rules(hand) == 2, hand
+        assert text_of.rules(edited(rule("In both lists, sort by date.", "l3"), text=hand)) == 3
+    # Without rules, or without its first line.
+    bare = TEXT.replace("a summary.\n", f"a summary.\n\n{SECTION}\n")
+    assert edited(rule("In the plan, name the payer.", "l1"), text=bare).count("Rules the team") == 1
+    loose = text.replace(intro, "")
+    assert text_of.rules(loose) == 0
+    again = edited(rule("In both lists, sort by date.", "l3"), text=loose)
+    assert "- In the reply, be brief. [l2]\n\nRules the team" in again
 
 
 def test_a_new_step_shifts_the_numbers_after_it_and_only_those():
@@ -113,6 +209,7 @@ def test_line_endings_stay_and_new_rows_take_them():
     assert after.count("\n") == after.count("\r\n") == windows.count("\n") + 1
     assert after == edited(Edit("add", 3, "1. Check the payer.", ["l12"])).replace("\n", "\r\n")
     assert edited(Edit("add", 8, "- Last.", ["l1"]), text=TEXT.rstrip()).endswith("\n- Last. [l1]")
+    assert edited(Edit("add", 4, "Between.", ["l1"])).count("\n\nBetween. [l1]\n\n3.") == 1
 
 
 def test_replacing_keeps_the_marker_and_shows_both_texts():
@@ -227,6 +324,32 @@ def test_comparing_two_texts_names_each_changed_line_and_no_renumbered_one():
     after = edited(Edit("add", 3, "1. Check the payer.", ["l12"]), Edit("remove", 7))
     assert [(c["op"], c["place"], c["was"], c["now"], c["sources"])
             for c in text_of.compare(TEXT, after)] == [
-        ("add", "after step 1", None, "Check the payer. [l12]", ["l12"]),
+        ("add", "a step after step 1", None, "Check the payer. [l12]", ["l12"]),
         ("remove", "line 7", "Name the version.", None, [])]
     assert text_of.compare(TEXT, TEXT.replace("\n", "\r\n")) == []
+
+
+def test_comparing_shows_the_teams_rules_as_what_they_are():
+    one = edited(rule("In the plan, name the payer.", "l1"))
+    two = edited(rule("In the reply, be brief.", "l2"), text=one)
+    assert [(c["op"], c["place"], c["line"], c["now"]) for c in text_of.compare(TEXT, two)] == [
+        ("add", "to the team's rules", None, "In the plan, name the payer. [l1]"),
+        ("add", "to the team's rules", None, "In the reply, be brief. [l2]")]
+    assert [(c["op"], c["place"]) for c in text_of.compare(two, one)] == [
+        ("remove", "from the team's rules")]
+    assert [c["place"] for c in text_of.compare(one, one.replace("payer", "date"))] == [
+        "in the team's rules"]
+    # Its rules without its first line are a list like any other.
+    loose = one.replace("".join(text_of._rows(SECTION, "", "", 72, "\n")), "")
+    assert [(c["op"], c["place"]) for c in text_of.compare(one, loose)] == [
+        ("add", "after step 3"), ("remove", "from the team's rules")]
+    # Made again from its changes, a text is the same.
+    for before, after in ((TEXT, two), (two, one), (one, loose), (two, TEXT)):
+        edits = [Edit(c["op"], c["line"], ("- " if c["kind"] == "bullet" else "") + (c["now"] or ""),
+                      c["sources"]) for c in text_of.compare(before, after)]
+        assert edited(*edits, text=before).replace("\n\n", "\n") == after.replace("\n\n", "\n")
+
+
+def test_the_skill_writes_the_section_as_code_knows_it():
+    skill = (ROOT / "plugins/renewal-analysis/skills/update-task/SKILL.md").read_text()
+    assert f"     {SECTION}\n     - In the plan" in skill

@@ -30,8 +30,9 @@ The maintenance pass drafts a change once learnings have settled.
 1. Call `show_task_draft` with the name in `$ARGUMENTS`, or `renewal-brief`
    when none is given. When there is no open draft, go to the next section.
 2. Show the person the changes as the tool returns them, with the
-   learnings behind each, its check when it has one, and the ones left
-   out. Then wait. One decision covers the whole draft.
+   learnings behind each, and the ones left out. "The team's rules" are
+   the section after the last step. Then wait. One decision covers the
+   whole draft.
 3. Carry out what they say:
    - They answer `publish draft-N`: call `decide_task_draft` with
      `publish`, and repeat the changed lines it returns.
@@ -64,9 +65,24 @@ Use this when the person wants a change now. `SEED` stands for
    - A person stated or confirmed it, or the sessions of two people back it.
    - It is not in an open conflict.
 4. Edit the working file. Add or reword at most four lines, and end each
-   with the ids of the learnings behind it, in square brackets. Keep the
-   front matter and every other line. Remove or weaken a step only when the
-   person asks for that. Keep the instructions at ten steps or fewer.
+   with the ids of the learnings behind it, in square brackets.
+   - Reword a sentence where it stands when a learning contradicts it.
+   - Put a rule that a learning adds into the team's rules, not into a step.
+     They are one section after the last step, with a blank line before and
+     after it. Start the section with this line, word for word, or add to it
+     when the text has it already:
+
+     ```
+     Rules the team has added. They hold for the steps above; each changes only what it says and leaves the rest of the steps as it is:
+     - In the plan, ... [l12]
+     ```
+
+     Begin each rule with what it applies to, in the words of the steps.
+   - Add a step only for work that no step covers.
+   Keep the front matter and every other line. Remove or weaken a step only
+   when the person asks for that. Keep the instructions at ten steps or
+   fewer. At eight rules drafts add no more, so offer to work some of them
+   into the steps' own sentences, or to drop them.
 5. Show the person the change with `SEED --diff <name>`, then the learnings
    you left out with the reason for each. Its last line names the version
    the graph holds. Ask them to answer `publish <name>`, and wait.

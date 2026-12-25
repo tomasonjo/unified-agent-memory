@@ -777,6 +777,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
         lines += [_whole_or_marked(c, CHANGE_CHARS) for c in changes[:CHANGE_ROWS]]
         if len(changes) > CHANGE_ROWS:
             lines.append(f"and {len(changes) - CHANGE_ROWS} more")
+        lines += tasks.full(draft["instructions"])
         lines.append(f"To decide, open a session in {project} and ask to see {draft['id']}.")
         parts.append("\n".join(lines))
         brief += f" {draft['id']} proposes a change to the task's instructions."

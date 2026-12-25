@@ -35,6 +35,11 @@ publishing here changes what the next run everywhere follows.
    again. The task belongs to the project of the current folder. Add
    `--project ID` for another one.
 
+The instructions may hold a section that begins with "Rules the team has
+added." Drafts put their rules there and know it by its whole first line, so
+leave that line as it is. Rules can be reworded, removed, or worked into the
+steps' own sentences.
+
 The script keeps the instructions it replaces as a `(:TaskVersion)` node,
 linked from the current `Task` with `REPLACES`. A session that already
 received the earlier version keeps it. The next prompt that names the task

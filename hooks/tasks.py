@@ -506,6 +506,14 @@ def change_lines(changes: list[dict]) -> list[str]:
     return out
 
 
+def full(instructions: str) -> list[str]:
+    """What a person has to know once the team's rules take no more."""
+    count = text_of.rules(instructions)
+    return [f"With {count} rules the team's list is full, and further learnings wait. To make "
+            "room, work rules into the steps' own sentences or drop some, in a new version."
+            ] if count >= text_of.MAX_RULES else []
+
+
 CITED = """
 MATCH (l:Learning) WHERE l.display_id IN $refs
 RETURN l.display_id AS ref, l.statement AS statement, l.origin AS origin, l.user_id AS user
@@ -545,6 +553,7 @@ def render_draft(run, row: dict) -> str:
     if row.get("waiting_refs"):
         lines.append("Waiting for the next draft: "
                      + ", ".join(f"#{name}" for name in row["waiting_refs"]) + ".")
+    lines += full(row["instructions"])
     lines.append("Every other line of the instructions stays as it is. One decision covers "
                  "the whole draft.")
     return "\n".join(lines)
@@ -645,16 +654,17 @@ def reword(row: dict, item: int | None, text: str | None, by: str,
                          if c["op"] == "replace" else text)
             kind = c.get("kind") or "text"
             mark = {"step": "1. ", "bullet": "- "}.get(kind, "") if c["op"] == "add" else ""
-            if words and not text_of.marked(words):
+            if words and text_of.kind_of(words) == "text":
                 words = mark + words
             op = "replace" if number == item and c["op"] == "remove" else c["op"]
             # A line that rested on a learning that failed now rests on the
             # person's words.
             names = [] if op != c["op"] else [
                 s for s in c["sources"] if number != item or s not in gone]
-            edits.append(text_of.Edit(
-                op, c["line"], words or "", names, c["why"],
-                c.get("within") or ""))
+            # An open draft of an older version adds a rule inside a step.
+            line = None if op == "add" and c["place"].startswith("in ") else c["line"]
+            edits.append(text_of.Edit(op, line, words or "", names, c["why"],
+                                      c.get("within") or ""))
         edited = text_of.apply(current, edits)
         text_of.check(edited.text, current)
     if not edited.changes:
@@ -805,7 +815,8 @@ def show(run, write, *, user: str, project: str, name: str, tool_use_id: str | N
                    "publishes the first version of one."))
     found = open_draft(run, row["key"])
     if found is None:
-        return f"{row['name']} is at version {row['version']} and has no open draft."
+        return " ".join([f"{row['name']} is at version {row['version']} and has no open draft.",
+                         *full(row["instructions"])])
     calls = (run(CALL, user=user, tool="show_task_draft", tool_use_id=tool_use_id)
              if tool_use_id else [])
     if calls:

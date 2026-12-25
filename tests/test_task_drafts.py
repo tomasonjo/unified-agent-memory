@@ -7,6 +7,7 @@ about publications that must not happen.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import threading
 import uuid
@@ -57,7 +58,7 @@ def brief(graph):
 def drafted(graph, *edits, left_out=(), replaces=None, **props) -> str:
     """Store a draft the way the drafting job does."""
     held = graph.rows(tasks.CURRENT, key=KEY)[0]
-    edits = edits or (text_of.Edit("add", 3, "Start with the company that pays.", ["l12"],
+    edits = edits or (text_of.Edit("add", None, "Start with the company that pays.", ["l12"],
                                    "Ethan said who pays decides."),)
     result = text_of.apply(held["instructions"], list(edits))
     return graph.session.execute_write(
@@ -176,7 +177,7 @@ def test_a_person_who_was_shown_the_draft_publishes_it_by_name(brief):
     name = drafted(brief)
     text = shown(brief, "s1")
     assert text.startswith("draft-1 · renewal-brief · changes version 1 · open · ")
-    assert "1. Add in step 2: “Start with the company that pays. [l12]”" in text
+    assert "1. Add to the team's rules: “Start with the company that pays. [l12]”" in text
     assert "Why: Ethan said who pays decides." in text
     assert f"From #l12, stated by {MARIA}: “Outreach starts" in text
     said = decide(brief, name, "publish", calls("s1", says("s1", "publish draft-1")))
@@ -543,7 +544,7 @@ def test_turning_a_draft_down_leaves_the_task_as_it_is(brief):
 @graph_test
 def test_a_persons_wording_makes_a_new_draft_that_is_published_by_its_own_name(brief):
     learned(brief, "l15", "A brief names its version.")
-    name = drafted(brief, text_of.Edit("add", 3, "Start with the company that pays.", ["l12"], "a"),
+    name = drafted(brief, text_of.Edit("add", None, "Start with the company that pays.", ["l12"], "a"),
                    text_of.Edit("add", 3, "1. Name the version.", ["l15"], "b"),
                    left_out=[{"id": "l9", "reason": "one customer"}])
     seen(brief)
@@ -555,14 +556,15 @@ def test_a_persons_wording_makes_a_new_draft_that_is_published_by_its_own_name(b
     assert (state(brief, name), version(brief)) == ("superseded", 1)
     done = decide(brief, "draft-2", "publish", calls("s1", says("s1", "publish draft-2")))
     assert done.startswith("Published version 2")
-    assert "   Ask the payer first. [l12]\n3. Name the version. [l15]" in brief.value(
-        "MATCH (p:Task {key: $key}) RETURN p.instructions", key=KEY)
+    text = brief.value("MATCH (p:Task {key: $key}) RETURN p.instructions", key=KEY)
+    assert "contact first.\n3. Name the version. [l15]\n" in text
+    assert "leaves the rest of the steps as it is:\n- Ask the payer first. [l12]\n" in text
 
 
 @graph_test
 def test_dropping_a_change_counts_its_learning_as_left_out(brief):
     learned(brief, "l15", "A brief names its version.")
-    name = drafted(brief, text_of.Edit("add", 3, "Start with the payer.", ["l12"], "a"),
+    name = drafted(brief, text_of.Edit("add", None, "Start with the payer.", ["l12"], "a"),
                    text_of.Edit("add", 3, "1. Name the version.", ["l15"], "b"))
     seen(brief)
     decide(brief, name, "change", calls("s1", says("s1", "Drop the second.")), item=2)
@@ -577,7 +579,7 @@ def test_a_draft_that_removes_a_line_can_be_reworded(brief):
     """The removed line cites a learning that failed; that is why it goes."""
     brief.session.run("MATCH (l:Learning {display_id: 'l1'}) SET l.status = 'retracted'").consume()
     name = drafted(brief, text_of.Edit("remove", 2, "", ["l1"], "It was retracted."),
-                   text_of.Edit("add", 3, "Start with the payer.", ["l12"], "a"))
+                   text_of.Edit("add", None, "Start with the payer.", ["l12"], "a"))
     seen(brief)
     said = decide(brief, name, "change", calls("s1", says("s1", "Keep it, but say 'all'.")),
                   item=1, text="Due soon. List all customers.")
@@ -591,7 +593,7 @@ def test_a_draft_that_removes_a_line_can_be_reworded(brief):
 def test_a_persons_wording_replaces_a_line_whose_source_failed(brief):
     learned(brief, "l15", "Small customers stay out.")
     learned(brief, "l16", "A brief names its version.")
-    name = drafted(brief, text_of.Edit("add", 3, "Start with the payer. Skip small customers.",
+    name = drafted(brief, text_of.Edit("add", None, "Start with the payer. Skip small customers.",
                                        ["l12", "l15"], "a"),
                    text_of.Edit("add", 3, "1. Name the version.", ["l16"], "b"))
     seen(brief)
@@ -641,6 +643,31 @@ def test_a_whole_text_shows_its_changed_lines(brief):
     said = decide(brief, name, "change", calls("s1", says("s1", "Use this text: ...")), text=whole)
     assert ("1. Change step 2 from “… Say whom to contact first.” to "
             "“… Call the payer. [l12]”") in said
+
+
+@graph_test
+def test_a_whole_text_with_the_teams_rules_can_be_changed_again(brief):
+    whole = text_of.apply(TEXT, [text_of.Edit("add", None, words, [ref]) for words, ref in (
+        ("In the outreach, start with the payer.", "l12"), ("In the list, sort by date.", "l1"))]).text
+    name = drafted(brief)
+    seen(brief)
+    said = decide(brief, name, "change", calls("s1", says("s1", "Use this text: ...")), text=whole)
+    assert "1. Add to the team's rules: “In the outreach" in said and "Rules the team has" not in said
+    decide(brief, "draft-2", "change", calls("s1", says("s1", "Drop the first.")), item=1)
+    row = tasks.draft(episodes.reader(brief.session), "draft-3")
+    assert text_of.rules(row["instructions"]) == 1 and "sort by date. [l1]" in row["instructions"]
+
+
+@graph_test
+def test_a_draft_of_an_older_version_moves_its_rule_to_the_section_when_it_is_reworded(brief):
+    name = drafted(brief)
+    changes = [{"op": "add", "line": 3, "place": "in step 2", "was": None, "now": "Ask who pays. [l12]",
+                "kind": "text", "sources": ["l12"], "why": "w"}]
+    brief.session.run("MATCH (d:TaskDraft) SET d.changes = $c", c=json.dumps(changes)).consume()
+    seen(brief)
+    said = decide(brief, name, "change", calls("s1", says("s1", "Say it otherwise.")), item=1,
+                  text="In the outreach, ask who pays.")
+    assert "1. Add to the team's rules: “In the outreach, ask who pays. [l12]”" in said
 
 
 @graph_test
@@ -736,7 +763,7 @@ def test_a_run_sees_the_open_draft_as_a_proposal(brief):
 
 @graph_test
 def test_a_long_draft_is_named_and_not_spelled_out(brief):
-    drafted(brief, *[text_of.Edit("add", 3, f"{'word ' * 100}{n}.", ["l12"], "x")
+    drafted(brief, *[text_of.Edit("add", None, f"{'word ' * 100}{n}.", ["l12"], "x")
                      for n in range(5)])
     block = deliver(brief)
     assert "It has 5 changes" in block and "word word" not in block
