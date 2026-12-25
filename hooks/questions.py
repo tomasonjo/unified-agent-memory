@@ -19,14 +19,23 @@ Statuses of a question:
 - ``answered``, ``not_needed``: closed by the person it was for.
 - ``settled``: the open conflict it was about is gone.
 - ``withdrawn``: the run took an earlier answer instead.
+- ``passed``: it was about the result of one date (``only_for``), and a run
+  of the task has started after that date. No run, mail, or session brings
+  it up again. An answer is still taken.
 
 Only a person closes a question. The memory server checks in the captured
 record that a person is there (``presence.py``), that the session had shown
 the question before they wrote, and that the words the agent passes on as
 the answer stand in what they wrote. So a message prepared elsewhere, by a
 link in an email for example, answers nothing the session has not shown.
-The words are kept beside the agent's restatement. An answer from someone the
-question was not for is kept as a suggestion, and the question stays open.
+An answer from someone the question was not for is kept as a suggestion, and
+the question stays open.
+
+What a later run receives as the decision is the person's own words beside
+the question. The agent's wording of them is stored too, and it is shown only
+with a reply that opens with a few words, such as "yes", and as an agent's
+reading. In a benchmark an agent had added "for all customers" to a general
+answer, and the next run dropped a customer's stored exception because of it.
 An answer reaches memory in two ways, as feedback does: the agent calls
 ``answer_question``, and the learning job reports what the agent did not
 pass on.
@@ -41,6 +50,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
+from datetime import date
 
 import episodes
 import learnings
@@ -51,13 +61,15 @@ from common import create_all
 TEXT_CHARS = 300
 MEANWHILE_CHARS = 200
 ANSWER_CHARS = 400
-QUOTE_CHARS = 300
+QUOTE_CHARS = 600  # a longer one is refused: what it loses could be a limit
+READING_WORDS = 4  # a reply that opens with so few, and no number, may need the agent's reading
 MAX_NEW = 3  # questions one run may ask
 SESSION_ROWS = 5  # with every detail at session start; the next ones as one line each
 SESSION_SHORT = 10
 ELSEWHERE_ROWS = 3
 RUN_ANSWERS = 8  # delivered to a run; list_questions returns the others
 COMPARED = 200
+EARLIER_WORDS = 2  # of replaced answers, shown beside the newest
 
 ENSURE_SCHEMA = (
     ("uam_question_id", "CREATE CONSTRAINT uam_question_id IF NOT EXISTS "
@@ -85,6 +97,18 @@ def plain(value) -> str:
 
 def clean(value, limit: int) -> str:
     return episodes.clip(learnings.redact(plain(value)), limit)
+
+
+def today() -> str:
+    return date.today().isoformat()
+
+
+def one_date(value) -> str | None:
+    """``value`` as an ISO date, or None when it is not one."""
+    try:
+        return date.fromisoformat(plain(value)).isoformat()
+    except ValueError:
+        return None
 
 
 # --- telling questions apart --------------------------------------------------------
@@ -158,11 +182,14 @@ ROW = """
 OPTIONAL MATCH (q)<-[:ASKED]-(by:Session)
 RETURN q {.id, .display_id, .project_id, .for_user, .asked_for, .scope, .kind, .task_key, .title, .text,
           .meanwhile, .status, .created_at, .answered_at, .answered_by, .answer, .quote,
-          .handed_by, .resembles, .reminded_at, .put_off_at, .embedding, .rank,
+          .handed_by, .resembles, .reminded_at, .put_off_at, .put_off_words, .embedding, .rank,
+          .only_for,
           session_id: by.session_id} AS q,
        [(q)-[:ABOUT]->(l:Learning) | l {.id, .display_id, .statement, .status}] AS about,
        [(q)-[r:ANSWERED_IN {status: 'suggested'}]->() |
-          r {.answer, .quote, .by, .at}] AS suggested
+          r {.answer, .quote, .by, .at}] AS suggested,
+       [(q)-[r:ANSWERED_IN {status: 'replaced'}]->() WHERE r.by = q.answered_by |
+          r {.quote, .at}] AS replaced
 """
 
 EARLIER = """
@@ -214,6 +241,8 @@ def _row(row: dict) -> dict:
     newest = sorted(row.get("suggested") or [], key=lambda s: str(s.get("at")), reverse=True)
     q["suggested"] = [s for s in newest if since is None
                       or (episodes._native(s.get("at")) or since) > since][:1]
+    before = sorted(row.get("replaced") or [], key=lambda r: str(r.get("at")))
+    q["before"] = [r["quote"] for r in before if r.get("quote")][-EARLIER_WORDS:]
     return q
 
 
@@ -235,14 +264,29 @@ def record_shown(tx, event_id: str, rows: list[dict], channel: str) -> None:
         serving.record_delivery(tx, event_id, None, "question", quoted)
 
 
+def words(answered: dict) -> str:
+    """What a person decided: their words, and the agent's reading of them
+    when they are too few to say it beside the question. The first sentence
+    counts: agents quote what follows a "yes" along with it."""
+    quote = answered.get("quote") or ""
+    text = f"“{quote}”"
+    bare = _ID.sub("", quote).strip()
+    opening = re.split(r"(?<=[.!?])\s", bare, maxsplit=1)[0]
+    if (len(_tokens(opening)) <= READING_WORDS and not re.search(r"\d", bare)
+            and _folded(answered.get("answer")) != _folded(quote)):
+        text += f" (an agent's reading of these words: {answered['answer']})"
+    return text
+
+
 def said(q: dict) -> str:
-    """The answer to a question with whose words it rests on."""
+    """The answer to a question, in the words of the person who gave it."""
     if q["status"] == "not_needed":
         return f"{q['answered_by']} said that it needs no answer: “{q.get('quote')}”"
     day = serving._day(episodes._native(q.get("answered_at"))) or "?"
-    text = f"{q['answered_by']} answered on {day}: {q['answer']}"
-    if q.get("quote") and compare(q["answer"], q["quote"]) != "same":
-        text += f" (in their words: “{q['quote']}”)"
+    text = f"{q['answered_by']} answered on {day}: {words(q)}"
+    if q.get("before"):
+        text += (" (before that: " + ", then ".join(f"“{w}”" for w in q["before"])
+                 + "; where they differ, the newest words hold)")
     return text
 
 
@@ -286,7 +330,7 @@ def ask(tx, *, session_id: str, event_id: str, project: str, user: str, task_key
         about = {a["id"] for a in item.get("about") or []}
         alike, same = [], None
         for q in earlier:
-            if q["session_id"] == session_id or q["status"] in ("held", "settled"):
+            if q["session_id"] == session_id or q["status"] in ("held", "settled", "passed"):
                 continue
             how = compare(text, q["text"])
             # Another occasion of an answered question can be asked in the
@@ -338,6 +382,8 @@ def ask(tx, *, session_id: str, event_id: str, project: str, user: str, task_key
                 "scope": "user" if private else "project",
                 "kind": "conflict" if conflict else "question", "task_key": task_key,
                 "text": text, "title": item.get("title") or None, "meanwhile": item.get("meanwhile") or None,
+                # Two learnings that disagree still do on the day after.
+                "only_for": None if conflict else item.get("only_for"),
                 "subject_key": subject_key(text), "status": status, "rank": number,
                 "resembles": [q["display_id"] for q in alike] or None, "embedding": vector,
             }
@@ -393,6 +439,14 @@ WHERE NOT EXISTS {
 SET q.status = 'settled', q.closed_at = datetime()
 """
 
+# A question about the result of one date, once the task runs after that date.
+PASS = """
+MATCH (q:Question {project_id: $project, status: 'open'})
+WHERE q.only_for < $today AND (q.asked_for = $user OR q.for_user = $user)
+  AND (q.task_key = $task_key OR ($task_key IS NULL AND q.task_key IS NULL))
+SET q.status = 'passed', q.closed_at = datetime()
+"""
+
 OPEN_FOR = """
 MATCH (q:Question {for_user: $user, status: 'open'})
 WITH q ORDER BY q.created_at DESC, q.rank
@@ -435,6 +489,14 @@ def settle(session, project: str) -> None:
         lambda tx: tx.run(SETTLE, project=project, served=serving.SERVED).consume())
 
 
+def pass_by(session, project: str, user: str, task_key: str | None) -> None:
+    """A run of the task starts: what only an earlier date's result needed
+    is no question any more. Until then it waits for the person, who may
+    answer on the day after."""
+    session.execute_write(lambda tx: tx.run(
+        PASS, project=project, user=user, task_key=task_key, today=today()).consume())
+
+
 def open_for(run, user: str) -> list[dict]:
     """The questions that wait for a person, in every project, newest first."""
     return [_row(r) for r in run(OPEN_FOR, user=user)] if user else []
@@ -456,7 +518,7 @@ def for_run(run, project: str, user: str, task_key: str | None, session_id: str)
             q = next(q for q in kept if q["id"] == c["id"])
             # One message can answer several questions; only a learning that
             # shares the answer's words is about this one.
-            if compare(c["was"], f"{q['text']} {q['answer']}"):
+            if compare(c["was"], f"{q['text']} {q.get('quote') or ''} {q['answer']}"):
                 changed[c["id"]] = c
     for q in kept:
         q["changed"] = changed.get(q["id"])
@@ -468,6 +530,10 @@ def _suggestion(q: dict) -> str:
         return ""
     s = q["suggested"][0]
     return f" {s['by']} suggested: “{s['quote']}”"
+
+
+def _put_off(q: dict) -> str:
+    return " They put it off" + (f" (“{q['put_off_words']}”)" if q.get("put_off_words") else "")
 
 
 def _quoted(q: dict) -> str:
@@ -485,23 +551,25 @@ def render_run(rows: list[dict], user: str) -> str:
         lines.append("Answers to questions that earlier runs of this task asked:")
         for q in closed:
             new = "new since the last run · " if q["fresh"] else ""
-            lines.append(f"- {q['display_id']} · {new}“{q['text']}” {said(q)}.{_suggestion(q)}")
+            once = f"asked about {q['only_for']} alone · " if q.get("only_for") else ""
+            lines.append(f"- {q['display_id']} · {new}{once}“{q['text']}” {said(q)}.{_suggestion(q)}")
             if q.get("changed"):
                 lines.append(f"  Changed since then: #{q['changed']['display_id']} "
                              f"“{q['changed']['statement']}” Follow this one.")
         lines.append(
-            "These are a person's decisions. Apply them without asking for confirmation, also "
-            "where the data does not show them. An answer about one date or one occasion holds "
-            "for that one only.")
+            "These are a person's decisions, in the words they used. Apply them as far as the "
+            "words go, without asking for confirmation, also where the data does not show them. "
+            "An answer about one date or one occasion holds for that one only.")
     if waiting:
         lines.append("Questions that still wait for an answer, so do not ask them again:")
         lines += [f"- {q['display_id']} · asked {episodes.age(q['created_at'])} · “{q['text']}”"
                   + (f" Until it is answered: {q['meanwhile']}" if q.get("meanwhile") else "")
                   + (f" It waits for {q['for_user']}." if q["for_user"] != user else "")
-                  + (" They put it off, so leave it out of the report." if q.get("put_off_at")
+                  + (_put_off(q) + ", so leave it out of the report." if q.get("put_off_at")
                      else "")
                   + _suggestion(q) for q in waiting]
-        lines.append("Keep to what was done until now for these, unless it could be wrong today.")
+        lines.append("Keep to what was done until now for these, unless it could be wrong today. "
+                     "What was done for one date or one occasion ended with it.")
     return "\n".join(lines)
 
 
@@ -719,19 +787,19 @@ SET q.status = $status, q.answer = $answer, q.quote = $quote, q.answered_by = $b
 HAND_OVER = """
 MATCH (q:Question {id: $id})
 SET q.for_user = $to, q.handed_by = $by, q.handed_at = datetime()
-REMOVE q.reminded_at, q.put_off_at
+REMOVE q.reminded_at, q.put_off_at, q.put_off_words
 """
 
-# Mails stop naming it. Runs keep to what the person said about the meantime.
+# Mails stop naming it. Runs see what the person said about the meantime.
 PUT_OFF = """
 MATCH (q:Question {id: $id})
 SET q.put_off_at = datetime(), q.reminded_at = datetime(),
-    q.meanwhile = coalesce($meanwhile, q.meanwhile)
+    q.put_off_words = $words
 """
 
 LOCK = """
 MATCH (q:Question {id: $id}) SET q._uam_lock = true REMOVE q._uam_lock
-RETURN q.status AS status, q.answer AS answer
+RETURN q.status AS status, q.answer AS answer, q.quote AS quote
 """
 
 # A message that opens like this leaves the question open.
@@ -782,6 +850,10 @@ def person(run, project: str, name: str) -> list[str]:
     return [k for k in known if first and first in re.split(r"[.@_+-]", k.lower())]
 
 
+def _same_words(a: dict, b: dict) -> bool:
+    return _folded(words(a)) == _folded(words(b))
+
+
 def store_answer(tx, q: dict, *, by: str, event_id: str, answer: str, quote: str,
                  outcome: str, source: str) -> str:
     """Write an answer inside the caller's transaction: ``closed`` when it
@@ -792,10 +864,11 @@ def store_answer(tx, q: dict, *, by: str, event_id: str, answer: str, quote: str
     own = by == q["for_user"]
     if source == "extraction" and now["status"] != "open":
         how = "known"
-    elif own and (now["status"], now["answer"]) != (q["status"], q.get("answer")):
+    elif own and ((now["status"], now["answer"], now["quote"])
+                  != (q["status"], q.get("answer"), q.get("quote"))):
         how = "overtaken"  # answered in another session since ``q`` was read
     elif (own and now["status"] in ("answered", "not_needed")
-          and _folded(now["answer"]) == _folded(answer)):
+          and _same_words(now, {"answer": answer, "quote": quote})):
         how = "known"
     else:
         how = "closed" if own else "suggested"
@@ -838,15 +911,18 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
         return f"{name} waits for {q['for_user']} already. Nothing changed."
     if not shown_before(run, [q["id"]], found["event_id"]):
         if q["status"] in ("answered", "not_needed"):
-            return (f"{name} has an answer already: {q['answer']} Nothing changed. When the "
+            return (f"{name} has an answer already: {words(q)} Nothing changed. When the "
                     "person's words say the same, that is settled: do not ask them again. When "
                     f"they change it, tell them the question (“{q['text']}”) and that answer, and "
                     "call this again with replaces true and the words of their reply.")
         return (f"This session had not shown {name} when the person wrote that. Put it to them "
                 f"now: “{q['text']}” Say what you take their answer to be, and call this again "
                 "with the words of their reply. Nothing changed.")
-    quote, said_text = clean(quote, QUOTE_CHARS), clean(text or "", ANSWER_CHARS)
-    text = said_text or quote
+    if len(plain(quote)) > QUOTE_CHARS:
+        return (f"The quote is longer than {QUOTE_CHARS} characters. Copy only the part that "
+                f"answers {name}, with every limit in it. Nothing changed.")
+    quote = clean(quote, QUOTE_CHARS)
+    text = clean(text or "", ANSWER_CHARS) or quote
     owner = q["for_user"] == user
     asked = _ASK.search(quote) if outcome == "answered" else None
     asked = asked and [p for p in person(run, q["project_id"], asked[1]) if p != user] and asked[1]
@@ -858,14 +934,13 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
             return f"{name} is not open for {user}. Nothing changed."
 
         def put_off(tx):
-            tx.run(PUT_OFF, id=q["id"], meanwhile=said_text or None).consume()
+            tx.run(PUT_OFF, id=q["id"], words=quote).consume()
             tx.run(ANSWER, id=q["id"], event_id=found["event_id"], by=user, quote=quote,
-                   answer=said_text or "put off", status="put_off", source="tool").consume()
+                   answer=text, status="put_off", source="tool").consume()
 
         write(put_off)
         return (f"{name} stays open, and no mail names it again. "
-                + (f"Until it is answered, runs go by: {said_text} " if said_text else "")
-                + "The person can answer it in any session."
+                + "Later runs see these words of theirs. The person can answer it in any session."
                 + (f" It counts as put off, because “{quote}” leaves it undecided. When they did "
                    "decide it, call this again with the words that do." if undecided else ""))
     if outcome == "ask_someone_else":
@@ -897,12 +972,13 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
         return (f"“{quote}” names {asked}, who works on {q['project_id']}. To pass "
                 f"{name} on, call this again with outcome ask_someone_else and to "
                 f"\"{asked}\". When that is one part of the question, quote the words that "
-                f"decide the rest, and say in answer which part still waits for {asked}.")
+                f"decide the rest.")
     before = q if q["status"] in ("answered", "not_needed") else None
-    if before and owner and not replaces and _folded(before["answer"]) != _folded(text):
-        return (f"{name} has an answer already: {before['answer']} Nothing changed. When the "
-                "words you quote change that, call this again with replaces true and an answer "
-                "that keeps what they did not change. When you are not sure that they meant this "
+    if (before and owner and not replaces
+            and not _same_words(before, {"answer": text, "quote": quote})):
+        return (f"{name} has an answer already: {words(before)} Nothing changed. When the "
+                "words you quote change that, call this again with replaces true. Later runs then "
+                "see both, the newest first. When you are not sure that they meant this "
                 "question, ask them.")
     how = write(lambda tx: store_answer(tx, q, by=user, event_id=found["event_id"], answer=text,
                                         quote=quote, outcome=outcome, source="tool"))
@@ -916,12 +992,14 @@ def answer(run, write, *, user: str, project: str, ref: str, quote: str,
         return (f"{name} is for {q['for_user']}, so it {state}. What {user} said is kept beside "
                 f"it, and {q['for_user']} and later runs will see it.")
     lines = [f"{name} is " + ("closed as not needed." if outcome == "not_needed"
-                              else f"answered: {text}")]
+                              else "answered: " + words({"answer": text, "quote": quote}))]
     if before:
-        lines.append(f"It replaces the earlier answer: {before['answer']} Tell the person what "
+        lines.append(f"It replaces the earlier answer: {words(before)} Tell the person what "
                      "changed.")
-    lines.append("Later runs receive it. Repeat it to the person in a few words, so they can "
-                 "correct it.")
+    lines.append("Later runs receive the question and these words. Repeat them to the person "
+                 "briefly, so they can correct them. When the two do not say what was decided, "
+                 "ask for it in one sentence, and call this again with that and replaces true."
+                 if outcome == "answered" else "Tell the person.")
     current = [a for a in q["about"] if a["status"] in serving.SERVED]
     if current and outcome == "answered":
         lines.append("It is about " + " and ".join(
@@ -945,7 +1023,7 @@ WITH DISTINCT q WHERE q.for_user = $owner OR EXISTS {
   MATCH (q)-[r:ANSWERED_IN]->(e:SessionEvent) WHERE e.event_id IN $event_ids }
 OPTIONAL MATCH (q)-[r:ANSWERED_IN]->(e:SessionEvent)
 WHERE e.event_id IN $event_ids AND r.status IN ['current', 'suggested']
-WITH q, collect({event_id: e.event_id, answer: r.answer, by: r.by})[0] AS here
+WITH q, collect({event_id: e.event_id, answer: r.answer, quote: r.quote, by: r.by})[0] AS here
 WHERE q.status = 'open' OR here.event_id IS NOT NULL
 """ + ROW.rstrip() + ", here\n"
 
@@ -955,13 +1033,15 @@ The session was shown questions that earlier unattended runs asked. They
 are listed under "Questions in this session". Also return:
 - answers: the open ones that the session's owner answered in a message
   of the window, each as {"question": "<id>", "message": "<id of the
-  user's message>", "quote": "<their words, copied exactly>",
-  "answer": "<what they decided, readable without the question>"}
+  user's message>", "quote": "<their words, copied exactly, with every
+  limit they gave>", "answer": "<what they agreed to, when words such as
+  yes do not say it>" | null}
   Skip a question they left undecided, passed on to someone else, or
   only talked about, and one whose answer is already recorded.
 An answer states something about the work in few words. When it should
 change how later work is done, return it as a learning as well: join the
 question and the answer into one statement, and cite the user's message.
+Add no limit, scope, or name to it that they did not say or agree to.
 Skip that for a question of another project, and for an answer that holds
 for one occasion only.
 """
@@ -980,7 +1060,7 @@ def window_part(rows: list[dict], refs: dict, project: str) -> str:
         state = "open"
         if q["here"]:
             ref = by_event.get(q["here"]["event_id"], "an earlier message")
-            state = f"answered in {ref}, already recorded: {q['here']['answer']}"
+            state = f"answered in {ref}, already recorded: {words(q['here'])}"
         other = f" · of another project, {q['project_id']}" if q["project_id"] != project else ""
         lines.append(f"- {q['display_id']}{other} · {q['text']} · {state}")
     return "\n".join(lines)

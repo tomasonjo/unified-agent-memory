@@ -369,7 +369,10 @@ A scheduled run has nobody to ask. Beside its prompt stand the answers to
 earlier questions of the same task. At the end the run calls `report_run`
 with its outcome, a short summary, the path of its result, and at most three
 questions. A question that is already open is not asked again, and one that
-was answered comes back as its answer.
+was answered comes back with the words the person used. An agent's reading
+stands beside them only when they open with a few, such as "yes", and is
+marked as one. A question that names the one date it is about in `only_for`
+reaches no run after that date. An answer to it is still taken.
 
 ```
 (:Session)-[:ASKED]->(:Question)-[:ANSWERED_IN]->(:SessionEvent)

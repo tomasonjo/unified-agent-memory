@@ -407,6 +407,7 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
         items.append({"text": text, "about": about,
                       "title": safe(entry.get("title"), TITLE_CHARS).rstrip("?. "),
                       "meanwhile": safe(entry.get("meanwhile"), questions.MEANWHILE_CHARS),
+                      "only_for": questions.one_date(entry.get("only_for")),
                       "differs_from": entry.get("differs_from")})
     vectors = None
     if items and embed:
@@ -436,7 +437,7 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
 FRESH_ANSWERS = """
 MATCH (q:Question)-[x:INJECTED_AT {channel: 'run'}]->(e:SessionEvent)
 WHERE e.session_id = $session_id AND x.fresh AND q.status = 'answered'
-RETURN DISTINCT q.display_id AS id, q.title AS title, q.answer AS answer,
+RETURN DISTINCT q.display_id AS id, q.title AS title, q.quote AS quote,
        q.answered_at AS answered_at
 ORDER BY answered_at
 """
@@ -760,7 +761,7 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
         lines.append(f"{len(hidden)} more about personal preferences: a session shows it.")
     applied = [a for a in answers if a["id"] in (notice.get("run_applied") or [])]
     lines += [f"Your answer on “{a['title']}” ({a['id']}) was used." if a["title"] else
-              f"Your answer to {a['id']} was used: {safe(a['answer'], 100)}" for a in applied]
+              f"Your answer to {a['id']} was used: “{safe(a['quote'], 100)}”" for a in applied]
     unused = [a["id"] for a in answers if a not in applied]
     if unused:
         lines.append(f"Your answer to {_list(unused)} reached the run, which did not say that it "

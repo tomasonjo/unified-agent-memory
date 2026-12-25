@@ -303,7 +303,7 @@ def test_the_mail_says_which_answer_was_used(graph, mail, tmp_path):
     assert "q1 had a new answer" in second.report(result=second.write("b.md"))
     second.report(result="b.md", applied=["q1"])
     second.end()
-    assert "Your answer to q1 was used: Procurement gets the letter." in mail.bodies()[1]
+    assert "Your answer to q1 was used: “yes, procurement”" in mail.bodies()[1]
     third = Brief(graph, tmp_path, "September 7, 2026")
     third.report(result=third.write("c.md"), applied=["q1"])
     third.end()

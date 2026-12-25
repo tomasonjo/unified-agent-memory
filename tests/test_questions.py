@@ -313,7 +313,8 @@ def test_an_answer_said_again_in_a_session_that_did_not_show_it(graph):
     later = uuid.uuid4().hex
     capture(later, "UserPromptSubmit", prompt="On q1: the clinic, as I said.")
     said = answer(graph, later, "q1", "the clinic, as I said", text="The clinic.")
-    assert "has an answer already: The clinic signs." in said and "do not ask them again" in said
+    assert "has an answer already: “q1: the clinic”" in said and "The clinic signs." in said
+    assert "do not ask them again" in said
 
 
 @pytest.mark.graph
@@ -325,7 +326,7 @@ def test_a_question_that_was_put_off_is_left_alone(graph):
                                   text="Write to the clinic.")
     assert status(graph) == "open"
     block = Run(graph, "August 31, 2026").block
-    assert "Until it is answered: Write to the clinic." in block and "leave it out" in block
+    assert f"They put it off (“{words}”), so leave it out" in block
     rows = questions.open_for(episodes.reader(graph.session), MARIA)
     assert questions.for_screen(rows, PROJECT) == ""
     assert "They put it off" in questions.render_session(rows, PROJECT, MARIA)
@@ -359,6 +360,177 @@ def test_a_later_answer_replaces_the_first_and_both_stay_on_record(graph):
                                                    replaces=True)
     assert graph.rows("MATCH (:Question)-[r:ANSWERED_IN]->() RETURN r.status AS s ORDER BY s") == [
         {"s": "current"}, {"s": "replaced"}]
+
+
+# --- whose words a later run receives -----------------------------------------------------------
+
+
+LEAD = "How many days before a term ends does renewal outreach start?"
+SAID = "Our outreach starts 75 days before the term ends."
+ADDED = "Renewal outreach starts 75 days before the term ends, for all customers."
+
+
+@pytest.mark.graph
+def test_a_later_run_receives_the_persons_words_without_what_the_agent_added(graph):
+    """Seen in the benchmark: "for all customers" was the agent's, and the
+    next run dropped a customer's stored exception because of it."""
+    Run(graph).report(LEAD)
+    here = person(graph, SAID)
+    told = answer(graph, here, "q1", SAID, text=ADDED)
+    assert SAID in told and "for all customers" not in told
+    second = Run(graph, "August 31, 2026")
+    assert f"“{SAID}”" in second.block and "for all customers" not in second.block
+    assert "for all customers" not in second.report(LEAD)  # asked again, answered in their words
+    again = person(graph, "What did I say on q1?")
+    listed = questions.listing(episodes.reader(graph.session), graph.session.execute_write,
+                               user=MARIA, project=PROJECT, answered=True,
+                               tool_use_id=call(again, "list_questions"))
+    assert SAID in listed and "for all customers" not in listed
+    assert "for all customers" not in answer(graph, again, "q1", "What did I say on q1?")
+
+
+@pytest.mark.graph
+@pytest.mark.parametrize("words", [
+    "yes", "The second one.", "q1: yes, do that",
+    "yes, keep it like that. Nothing to correct now, the next run should use it."])
+def test_a_short_answer_keeps_a_reading_that_is_marked_as_the_agents(graph, words):
+    Run(graph).report(SIGNER)
+    answer(graph, person(graph, words), "q1", words, text="Procurement gets the letter.")
+    block = Run(graph, "August 31, 2026").block
+    assert SIGNER in block and f"“{words}”" in block
+    assert "an agent's reading of these words: Procurement gets the letter." in block
+
+
+@pytest.mark.graph
+def test_words_that_say_the_answer_stand_alone(graph):
+    Run(graph).report(SIGNER)
+    words = "The procurement team of the group signs for its clinics."
+    answer(graph, person(graph, words), "q1", words, text=words[:-1] + ", for every group.")
+    block = Run(graph, "August 31, 2026").block
+    assert f"“{words}”" in block and "for every group" not in block
+
+
+@pytest.mark.graph
+def test_a_change_keeps_what_the_person_said_before_beside_it(graph):
+    Run(graph).report(LEAD)
+    here = person(graph, SAID)
+    answer(graph, here, "q1", SAID)
+    change = "For customers above 40,000 dollars make it 100 days."
+    person(graph, change, session_id=here)
+    answer(graph, here, "q1", change, replaces=True, text="100 days above 40,000 dollars, else 75.")
+    block = Run(graph, "August 31, 2026").block
+    assert f"“{change}”" in block and f"before that: “{SAID}”" in block
+    assert "else 75" not in block
+
+
+@pytest.mark.graph
+def test_a_long_quote_is_not_cut_in_silence(graph):
+    Run(graph).report(LEAD)
+    words = " ".join(["75 days, and for every site of the clinics in the north a week more."] * 12)
+    text = answer(graph, person(graph, words), "q1", words)
+    assert "longer than" in text and status(graph) == "open"
+    whole = words[:500].rsplit(" ", 1)[0]
+    answer(graph, person(graph, whole), "q1", whole)
+    assert whole in Run(graph, "August 31, 2026").block
+
+
+@pytest.mark.graph
+def test_putting_a_question_off_leaves_what_the_run_did_as_it_was(graph):
+    """Seen in the benchmark: "I don't know." replaced what the run had done
+    by the agent's sentence that nothing was decided."""
+    Run(graph).report({"text": SIGNER, "meanwhile": "Wrote to the clinic."})
+    answer(graph, person(graph, "I don't know."), "q1", "I don't know.", outcome="later",
+           text="The user does not know who gets the letter; undecided.")
+    block = Run(graph, "August 31, 2026").block
+    assert "Until it is answered: Wrote to the clinic." in block and "undecided" not in block
+
+
+@pytest.mark.graph
+def test_the_learning_job_reads_the_persons_words_as_the_recorded_answer(graph, learner):
+    Run(graph).report(LEAD)
+    here = person(graph, SAID)
+    answer(graph, here, "q1", SAID, text=ADDED)
+    capture(here, "Stop", last_assistant_message="Noted.")
+    model = learner({"learnings": [], "answers": []})
+    extract_learnings.extract([here])
+    asked = model.calls[0][1]["content"].split("Questions in this session")[1]
+    assert SAID in asked and "for all customers" not in asked
+
+
+# --- a question about one date ------------------------------------------------------------------
+
+
+KITCHENS = {"text": "Kowalski Kitchens is left out of the list of September 7. Should it count in "
+                    "the closing number of that list?",
+            "meanwhile": "Left it out of the count.", "only_for": "2026-09-07"}
+
+
+def today(monkeypatch, day: str) -> None:
+    monkeypatch.setattr(questions, "today", lambda: day, raising=False)
+
+
+@pytest.mark.graph
+def test_a_question_about_one_date_reaches_no_run_after_it(graph, monkeypatch):
+    today(monkeypatch, "2026-09-07")
+    Run(graph, "September 7, 2026").report(KITCHENS)
+    assert "Kowalski" in Run(graph, "September 7, 2026").block  # a second try on the day
+    today(monkeypatch, "2026-09-08")
+    run = episodes.reader(graph.session)
+    assert [q["display_id"] for q in questions.open_for(run, MARIA)] == ["q1"]
+    today(monkeypatch, "2026-09-14")
+    later = Run(graph, "September 14, 2026")
+    assert "Kowalski" not in later.block and "still wait" not in later.block
+    assert status(graph) == "passed" and not questions.open_for(run, MARIA)
+    # The next list has a question of its own, and nothing holds it back.
+    assert "is stored as q2" in later.report(
+        {"text": KITCHENS["text"].replace("September 7", "September 14")})
+
+
+@pytest.mark.graph
+def test_an_answer_after_the_date_is_still_taken(graph, monkeypatch):
+    today(monkeypatch, "2026-09-07")
+    Run(graph, "September 7, 2026").report(KITCHENS)
+    here = person(graph, "Good morning.")
+    today(monkeypatch, "2026-09-14")
+    Run(graph, "September 14, 2026")
+    person(graph, "q1: count it, from now on in every list", session_id=here)
+    assert "is answered" in answer(graph, here, "q1", "count it, from now on in every list")
+    block = Run(graph, "September 21, 2026").block
+    assert "from now on in every list" in block and "asked about 2026-09-07 alone" in block
+
+
+@pytest.mark.graph
+def test_a_question_that_matters_after_the_date_stays(graph, monkeypatch):
+    today(monkeypatch, "2026-09-07")
+    Run(graph).report(
+        {"text": "Should Kowalski Kitchens stay off the list from now on?"},
+        {**KITCHENS, "text": "Does Tessel Print count on September 21?", "only_for": "2026-09-21"},
+        {"text": "Who calls Orchard Lane Clinics?", "only_for": "soon"})
+    today(monkeypatch, "2026-09-14")
+    block = Run(graph, "September 14, 2026").block
+    assert "from now on?" in block and "Tessel Print" in block and "Orchard Lane" in block
+    today(monkeypatch, "2026-09-22")
+    block = Run(graph, "September 22, 2026").block
+    assert "from now on?" in block and "Tessel Print" not in block and "Orchard Lane" in block
+
+
+@pytest.mark.graph
+def test_a_conflict_between_learnings_does_not_pass_with_a_date(graph, monkeypatch):
+    today(monkeypatch, "2026-09-07")
+    Run(graph)
+    store_learning(graph)
+    store_learning(graph, "Renewal letters for Greywell Care go to procurement.", ref="l2")
+    graph.session.run("MATCH (a:Learning {id: 'l1'}), (b:Learning {id: 'l2'}) "
+                      "CREATE (b)-[:CONFLICTS_WITH]->(a)").consume()
+    Run(graph).report({"text": SIGNER, "about": ["l1"], "only_for": "2026-09-07"})
+    today(monkeypatch, "2026-09-14")
+    assert SIGNER in Run(graph, "September 14, 2026").block
+
+
+@pytest.mark.graph
+def test_a_run_is_told_that_a_request_for_its_date_is_decided(graph):
+    block = Run(graph).block
+    assert "only_for" in block and "do not ask whether you should" in block
 
 
 # --- learnings ---------------------------------------------------------------------------------
@@ -509,7 +681,7 @@ def test_the_learning_job_leaves_a_recorded_answer_alone(graph, learner):
     model = learner({"learnings": [], "answers": [
         {"question": "q1", "message": "m1", "quote": "yes", "answer": "Something else."}]})
     extract_learnings.extract([here])
-    assert "already recorded: Procurement gets it." in model.calls[0][1]["content"]
+    assert "already recorded: “yes, procurement”" in model.calls[0][1]["content"]
     assert graph.value("MATCH (q:Question) RETURN q.answer") == "Procurement gets it."
 
 
