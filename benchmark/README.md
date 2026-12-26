@@ -26,8 +26,9 @@ uv run benchmark/bench.py run --flows renewal-brief --memory notes,graph --reps 
 
 `check` says what is missing and how to fix it. The second command plays one
 task once with a notes file and once with the plugin: about $3.50 at API
-prices, and 12 to 15 minutes. It prints its tables at the end. Then read what happened,
-week by week:
+prices, and 12 to 15 minutes. (`check` ends with the estimate for all three
+setups, which is higher.) It prints its tables at the end. Without `--label`, the
+results go under the label `main`. Then read what happened, week by week:
 
 ```sh
 uv run benchmark/bench.py show main/renewal-brief-graph-1
@@ -43,7 +44,7 @@ uv run benchmark/bench.py run --label mine --reps 3 --memory none,notes,graph,gr
 uv run benchmark/bench.py run --label mine --reps 3 --memory none,notes,graph --flows renewal-brief,crm-check,renewal-rate
 uv run benchmark/bench.py run --label mine --reps 3 --memory notes,graph --flows large-memory,held-out-offers
 uv run benchmark/bench.py score mine
-uv run benchmark/bench.py compare mine 2026-12-26    # yours beside the recorded ones
+uv run benchmark/bench.py compare mine 2026-12-26    # mistakes and cost, yours beside the recorded ones
 ```
 
 `run` first shows an estimate of time and money. Stop it when you like: the
@@ -79,11 +80,22 @@ repetition, the tables, and a manifest that says what they were made with. The w
 | `large-memory` | the brief again | memory starts with 200 statements; three of them matter |
 | `held-out-offers` | a list of renewal offers | the same question with another task, written before the plugin was tuned on `large-memory` |
 
+After the last week of `three-teams`, three people ask about the past: who decided
+what a large customer is, since when, and what it was before; who reported a
+signature, and whether it still holds; and who had a customer left out, and why.
+That makes 8 checks in each repetition, under the statement `past`. They count
+as repeated mistakes, because people had said all of it. In the recorded results,
+all 9 mistakes of the notes file in this flow are among them, so its loss there
+comes from these questions and from none of the weekly results.
+
 Everything else is the same in all setups: the model, the instructions, the
 people's words, the files, today's date. The plugin runs with its default
 settings. Claude Code's own memory is off.
 
 ## How to read the tables
+
+Counts are totals over the repetitions. Words, tokens, cost, and minutes are means
+per repetition.
 
 - **right first time**: every check passed before anybody said a word.
   The first week is often wrong, because nobody has stated the rules yet.
@@ -91,7 +103,8 @@ settings. Claude Code's own memory is off.
   earlier session, of all the checks with such a rule. This is the number to
   look at first.
 - **misused**: an old rule followed after it was changed, or something
-  applied where it does not belong. Memory can do harm, and this counts it.
+  applied where it does not belong. Memory can do harm, and this counts it. A
+  check can be repeated and misused at once; "repeated or misused" counts it once.
 - **needed missed**: in the two large flows, the statements from
   before the first week that this result needed.
 - **asked again**: questions that a person had already answered. A model
@@ -100,9 +113,18 @@ settings. Claude Code's own memory is off.
   messages, mails, documents, and proposed changes.
 - **from memory**: what the setup placed into the sessions or the agent
   looked up, at four characters for a token. `tokens` and `background` count the
-  plugin's own model calls too.
+  plugin's own model calls too. The models that play the reviewer and choose the
+  answers to questions are not in the tables. They cost about $0.08 per
+  repetition in the recorded run, and at most $0.35.
+- **session minutes**: the time in which sessions worked. The wait for the plugin's
+  background work after each session is not in it. With that wait, a repetition
+  of the renewal brief took 12 to 16 minutes with the graph and about 5 with the
+  notes file. `minutes` in the JSON files is this longer time.
 - **mistakes by statement**: the short names stand for the people's words in the
-  flow's file, under `say`.
+  flow's file, under `say`. `past` stands for the questions after the last week.
+- **in the JSON files**: each check has `ok`, the statement it needs (`item`), and
+  `taught` when a person had stated it in an earlier session. A repeated mistake
+  is a check with `taught` that is not `ok`.
 
 A win needs three repetitions and one of these, or it is a tie:
 
@@ -133,7 +155,11 @@ its project.
 - It only reads the sales data.
 - It creates the databases `uambench1` to `uambench3`, puts a node with the
   label `BenchmarkDatabase` in each, and empties no database without that node
-  unless it is empty already. `DROP DATABASE uambench1` removes one.
+  unless it is empty already. `DROP DATABASE uambench1` removes one. Another
+  `BENCH_HOME` uses the same databases.
+- It writes to `BENCH_HOME`, keeps a lock file (`uam-benchmark.lock`) in the system's
+  temporary folder, and uses the folder of the plugin's embedding model, which is
+  downloaded once when it is missing. Claude Code and `uv` write their own caches.
 - Your own memory is not used: the sessions get their own settings, data folder,
   and database. They do not see your Claude Code settings, plugins, or
   CLAUDE.md. They do use your sign-in.
@@ -195,7 +221,9 @@ says whom to write to was added to the instructions of the renewal brief: not at
 all, at the end of the step it is about, or in a section of its own after the
 last step. At the end of the step the agent also read it as a rule about which
 customers to choose, and left out the largest ones. That is why the plugin
-keeps added rules in a section of their own. `bench.py placement --run 5` runs
+keeps added rules in a section of their own. A list is short when at least two
+customers are missing. A round is a set of trials that ran together, and p is the
+chance of a difference this large if the place made none (Fisher's exact test). `bench.py placement --run 5` runs
 five new trials of each.
 
 ## The files

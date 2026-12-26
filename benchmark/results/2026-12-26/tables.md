@@ -1,4 +1,4 @@
-What the runs got wrong, what they asked, and the words a person wrote and read (mean per repetition)
+What the runs got wrong, what they asked, and the words a person wrote and read (totals; the words are means per repetition)
 
 | flow            | setup           | reps | right first time | repeated  | misused | needed missed | questions | asked again | words written | words read |
 |-----------------|-----------------|------|------------------|-----------|---------|---------------|-----------|-------------|---------------|------------|
@@ -22,25 +22,25 @@ What the runs got wrong, what they asked, and the words a person wrote and read 
 
 What it cost (mean per repetition), and how many proposed changes were published
 
-| flow            | setup           | tokens, k | from memory | sessions | background | minutes | drafts |
-|-----------------|-----------------|-----------|-------------|----------|------------|---------|--------|
-| renewal-brief   | none            | 3,375     | 0           | $2.48    | $0.00      | 7       | -      |
-| renewal-brief   | notes           | 2,195     | 4,747       | $1.57    | $0.00      | 5       | -      |
-| renewal-brief   | graph           | 2,430     | 19,964      | $1.60    | $0.11      | 5       | 7 of 7 |
-| crm-check       | none            | 1,919     | 0           | $1.25    | $0.00      | 3       | -      |
-| crm-check       | notes           | 1,622     | 3,250       | $0.96    | $0.00      | 2       | -      |
-| crm-check       | graph           | 1,778     | 15,342      | $1.01    | $0.07      | 3       | 6 of 6 |
-| renewal-rate    | none            | 3,484     | 0           | $2.10    | $0.00      | 5       | -      |
-| renewal-rate    | notes           | 2,308     | 4,314       | $1.29    | $0.00      | 3       | -      |
-| renewal-rate    | graph           | 2,313     | 14,580      | $1.27    | $0.02      | 4       | 5 of 6 |
-| three-teams     | none            | 9,235     | 0           | $5.90    | $0.00      | 14      | -      |
-| three-teams     | notes           | 5,196     | 33,582      | $3.10    | $0.00      | 8       | -      |
-| three-teams     | graph           | 4,202     | 43,690      | $2.29    | $0.12      | 8       | 6 of 6 |
-| three-teams     | graph-no-drafts | 4,458     | 47,170      | $2.42    | $0.15      | 8       | -      |
-| large-memory    | notes           | 2,697     | 81,976      | $2.23    | $0.00      | 5       | -      |
-| large-memory    | graph           | 2,914     | 33,287      | $1.70    | $0.16      | 6       | 7 of 7 |
-| held-out-offers | notes           | 2,845     | 85,532      | $2.20    | $0.00      | 5       | -      |
-| held-out-offers | graph           | 3,083     | 32,961      | $1.87    | $0.09      | 6       | 3 of 3 |
+| flow            | setup           | tokens, k | from memory | sessions | background | session minutes | drafts |
+|-----------------|-----------------|-----------|-------------|----------|------------|-----------------|--------|
+| renewal-brief   | none            | 3,375     | 0           | $2.48    | $0.00      | 7               | -      |
+| renewal-brief   | notes           | 2,195     | 4,747       | $1.57    | $0.00      | 5               | -      |
+| renewal-brief   | graph           | 2,430     | 19,964      | $1.60    | $0.11      | 5               | 7 of 7 |
+| crm-check       | none            | 1,919     | 0           | $1.25    | $0.00      | 3               | -      |
+| crm-check       | notes           | 1,622     | 3,250       | $0.96    | $0.00      | 2               | -      |
+| crm-check       | graph           | 1,778     | 15,342      | $1.01    | $0.07      | 3               | 6 of 6 |
+| renewal-rate    | none            | 3,484     | 0           | $2.10    | $0.00      | 5               | -      |
+| renewal-rate    | notes           | 2,308     | 4,314       | $1.29    | $0.00      | 3               | -      |
+| renewal-rate    | graph           | 2,313     | 14,580      | $1.27    | $0.02      | 4               | 5 of 6 |
+| three-teams     | none            | 9,235     | 0           | $5.90    | $0.00      | 14              | -      |
+| three-teams     | notes           | 5,196     | 33,582      | $3.10    | $0.00      | 8               | -      |
+| three-teams     | graph           | 4,202     | 43,690      | $2.29    | $0.12      | 8               | 6 of 6 |
+| three-teams     | graph-no-drafts | 4,458     | 47,170      | $2.42    | $0.15      | 8               | -      |
+| large-memory    | notes           | 2,697     | 81,976      | $2.23    | $0.00      | 5               | -      |
+| large-memory    | graph           | 2,914     | 33,287      | $1.70    | $0.16      | 6               | 7 of 7 |
+| held-out-offers | notes           | 2,845     | 85,532      | $2.20    | $0.00      | 5               | -      |
+| held-out-offers | graph           | 3,083     | 32,961      | $1.87    | $0.09      | 6               | 3 of 3 |
 
 Mistakes after a person had said it, by statement
 
@@ -96,17 +96,17 @@ Mistakes after a person had said it, by statement
 
 The plugin beside the notes file, by the rule in README.md
 
-| flow            | count               | graph | notes | verdict |
-|-----------------|---------------------|-------|-------|---------|
-| renewal-brief   | repeated or misused | 3     | 0     | tie     |
-| renewal-brief   | cost, all of it     | $1.71 | $1.57 | tie     |
-| crm-check       | repeated or misused | 0     | 0     | tie     |
-| crm-check       | cost, all of it     | $1.08 | $0.96 | tie     |
-| renewal-rate    | repeated or misused | 0     | 0     | tie     |
-| renewal-rate    | cost, all of it     | $1.30 | $1.29 | tie     |
-| three-teams     | repeated or misused | 0     | 9     | graph   |
-| three-teams     | cost, all of it     | $2.41 | $3.10 | tie     |
-| large-memory    | repeated or misused | 0     | 0     | tie     |
-| large-memory    | cost, all of it     | $1.86 | $2.23 | tie     |
-| held-out-offers | repeated or misused | 3     | 0     | tie     |
-| held-out-offers | cost, all of it     | $1.96 | $2.20 | tie     |
+| flow            | count                         | graph | notes | verdict |
+|-----------------|-------------------------------|-------|-------|---------|
+| renewal-brief   | repeated or misused           | 3     | 0     | tie     |
+| renewal-brief   | cost, sessions and background | $1.71 | $1.57 | tie     |
+| crm-check       | repeated or misused           | 0     | 0     | tie     |
+| crm-check       | cost, sessions and background | $1.08 | $0.96 | tie     |
+| renewal-rate    | repeated or misused           | 0     | 0     | tie     |
+| renewal-rate    | cost, sessions and background | $1.30 | $1.29 | tie     |
+| three-teams     | repeated or misused           | 0     | 9     | graph   |
+| three-teams     | cost, sessions and background | $2.41 | $3.10 | tie     |
+| large-memory    | repeated or misused           | 0     | 0     | tie     |
+| large-memory    | cost, sessions and background | $1.86 | $2.23 | tie     |
+| held-out-offers | repeated or misused           | 3     | 0     | tie     |
+| held-out-offers | cost, sessions and background | $1.96 | $2.20 | tie     |

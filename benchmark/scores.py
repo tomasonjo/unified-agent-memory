@@ -76,7 +76,7 @@ WORK = [("reps", lambda rows: str(len(rows))), ("right first time", share("right
         ("asked again", total("asked again")), ("words written", average("written")), ("words read", average("read"))]
 COST = [("tokens, k", lambda rows: f"{mean(r['tokens'] for r in rows) / 1000:,.0f}"),
         ("from memory", average("memory tokens")), ("sessions", average("cost", "${:.2f}")),
-        ("background", average("background", "${:.2f}")), ("minutes", average("minutes")),
+        ("background", average("background", "${:.2f}")), ("session minutes", average("minutes")),
         ("drafts", share("published", "drafts"))]
 
 
@@ -115,7 +115,7 @@ def report(folder: Path) -> str:
     grouped = group(reps)
     health = [(f, s, sum(r[k] for r in rows), k) for (f, s), rows in grouped.items()
               for k in ("failed background", "failed hooks", "outside reads") if sum(r[k] for r in rows)]
-    out = ["What the runs got wrong, what they asked, and the words a person wrote and read (mean per repetition)",
+    out = ["What the runs got wrong, what they asked, and the words a person wrote and read (totals; the words are means per repetition)",
            table(WORK, grouped),
            "What it cost (mean per repetition), and how many proposed changes were published", table(COST, grouped),
            "Mistakes after a person had said it, by statement", items(reps)]
@@ -150,7 +150,7 @@ def verdicts(key, a, b, names) -> list[list[str]]:
     cost = lambda rows: [r["cost"] + r["background"] for r in rows]  # noqa: E731
     return [[*key, "repeated or misused", str(sum(wrong(a))), str(sum(wrong(b))),
              winner(wrong(a), wrong(b), names, mistakes_apart)],
-            [*key, "cost, all of it", f"${mean(cost(a)):.2f}", f"${mean(cost(b)):.2f}",
+            [*key, "cost, sessions and background", f"${mean(cost(a)):.2f}", f"${mean(cost(b)):.2f}",
              winner(cost(a), cost(b), names, cost_apart)]]
 
 
