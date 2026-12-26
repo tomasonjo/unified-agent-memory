@@ -90,6 +90,7 @@ mcp/server.py              the memory server
 skills/                    setup, seed-prompt, seed-task, orchestrate
 plugins/renewal-analysis/  the plugin for one project
 examples/sales-data/       the invented data
+examples/renewal-risk-review/  a LangGraph workflow that reads and writes the memory graph
 tests/                     against a scratch database, with a scripted model
 ```
 
