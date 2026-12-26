@@ -667,6 +667,16 @@ RETURN l.id AS id, l.statement AS statement
 MAX_NAMES = 200
 
 
+_COMPANY_FORM = re.compile(r",\s*(?=(?:inc|ltd|llc|corp|co|gmbh|s\.?a|plc)\b)", re.IGNORECASE)
+
+
+def listed_names(names: list[str] | str | None) -> list[str]:
+    """Names as a list. Agents often pass several in one string."""
+    if isinstance(names, str):
+        names = re.split(r"[,;\n]", _COMPANY_FORM.sub(" ", names))
+    return [name for name in (str(n).strip() for n in names or []) if name]
+
+
 def naming(run, names: list[str], project: str, user: str, kind: str | None = None,
            scope: str | None = None, period: tuple[date, date] | None = None) -> tuple[Found, int]:
     """Every learning that names one of ``names``, and how many were left

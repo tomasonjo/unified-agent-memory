@@ -462,6 +462,12 @@ uv run --script hooks/maintain.py --now
 uv run --script hooks/distill.py --project renewal-analysis --dry-run
 ```
 
+## Benchmark
+
+[benchmark/](benchmark/README.md) measures whether the memory saves people work
+in recurring tasks, compared with no memory and with a notes file that the
+agent keeps. It holds our results, and you can repeat them.
+
 ## Tests
 
 The tests wipe the database they run on. Name a scratch one:

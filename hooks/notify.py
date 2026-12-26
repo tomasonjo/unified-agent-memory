@@ -87,8 +87,8 @@ and say in the result what you chose. What the person asked for in an earlier se
 date or this result is decided, also where your instructions say otherwise: do it, say so in the \
 result, and do not ask whether you should, nor about its details. Ask about their work, never \
 about a stored learning or its id: where the data shows that one is wrong, follow the data and \
-say so in the result. Each is one question a person can answer without opening the file, with the \
-names in it. title names its subject in three to six words and asks nothing (contact for \
+say so in the result. For each, question holds one question a person can answer without opening \
+the file, with the names in it. title names its subject in three to six words and asks nothing (contact for \
 paid-by-parent customers). In meanwhile, say in a few words what you did about it for now. Put \
 the learnings it is about in about. When the answer can change the result of one date alone and \
 nothing later, put that date in only_for, as 2026-08-25.

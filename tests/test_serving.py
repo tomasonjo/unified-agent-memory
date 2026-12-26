@@ -1057,3 +1057,12 @@ def test_the_rule_that_replaced_one_of_a_task_reaches_its_next_run(graph, learne
     start("s-next", SAM, monkeypatch)
     block = beside_prompt(graph.session, prompt_payload("s-next", RUN.format(day="Tuesday")))
     assert LEAD_NOW in block and LEAD not in block
+
+
+@pytest.mark.parametrize("given, names", [
+    (None, []), ("", []), ("Ethan Brooks", ["Ethan Brooks"]),
+    (["Greywell Care", " "], ["Greywell Care"]),
+    ("Greywell Care, Joshi Dairy, Inc., Acme Co", ["Greywell Care", "Joshi Dairy Inc.", "Acme Co"]),
+    ("Greywell Care\nBriarwood Couriers; Corrie", ["Greywell Care", "Briarwood Couriers", "Corrie"])])
+def test_names_may_come_in_one_string(given, names):
+    assert serving.listed_names(given) == names
