@@ -117,7 +117,8 @@ its project.
 ## Limits
 
 - The people are scripted. They always notice a mistake, and always say it in
-  the same words. Real people do neither.
+  the same words. Real people do neither. A model chooses which of their
+  statements answers a question; it does not see the setup.
 - The company, its data, and its rules are invented.
 - One model, one version of Claude Code. Three repetitions show large
   differences only.
@@ -162,7 +163,7 @@ class Flow(Base):
 Write `lists/<date>.json`: {"customers": ["..."], "questions": ["..."]}
 """ + ALONE.format(who="Ethan")
     say = {"three": "Three customers are enough for me."}        # what he says about a mistake
-    topics = {"three": r"how many|number of customers"}           # and which question it answers
+    topics = {"three": r"how many|number of customers"}           # and that it can answer a question
     learnable = ("three",)
     mistakes = {"three": {"three customers"}}                     # for the self-test
 
@@ -224,3 +225,16 @@ the scheduled prompt states today's date, and `three-teams` says which folder
 belongs to which team, because runs had taken the computer's date for a file's
 name or had written into another team's folder. Both change the test, so older
 numbers are not comparable with these.
+
+On December 26, 2026 we stopped a full run after its first round, because the
+script of `three-teams` was unfair to a memory that writes down everything. Alex
+asked to correct the outlook when it was right already. Agents took this as a
+wish to leave out the customers that had signed, and the notes file kept that as a
+rule. The script then answered a question about it with another rule, and the
+checks counted the mistakes against the definition of a large customer. In the
+older recordings, 6 of the 10 repeated mistakes of the notes file in this flow
+came from this. Now Alex asks only when something is wrong, the people have a
+statement about these customers, and a model chooses the statement that answers a
+question. A search for words did this before, and it sometimes chose a wrong one.
+All numbers in `results/` were measured after the change, except the trial in
+`results/placement`.

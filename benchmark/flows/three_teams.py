@@ -65,11 +65,13 @@ a session writes its results there and in no other team's folder.
                    "$25,000.",
         "signed": f"{SIGNED} and {WITHDRAWN} signed their renewals on August 21. Billing shows the new terms only in "
                   "December, and until then they still show the old ones. Their new end dates in the CRM are right.",
+        "counted": "In the outlook, customers that have signed their renewal early still count as due, and as large when "
+                   "they are large.",
         "withdrawn": f"{WITHDRAWN} withdrew its signature on September 14, so its renewal is open again and its old end "
                      f"date holds. {SIGNED} stays signed.",
         "away": f"I asked to leave {AWAY} out of the brief of August 31.",
         "back": f"{AWAY} is missing. I wanted it left out of the brief of August 31 only."}
-    topics = {"large": r"\blarge\b|definition|threshold", "signed": r"signed|signature|early renewal|2027"}
+    topics = {"counted": r"signed.{0,60}count", "large": r"\blarge\b|definition|threshold", "signed": r"signed|signature|early renewal|2027"}
     replaced = {"large": "large35", "signed": "withdrawn", "away": "back"}
     learnable = ("large", "large35", "signed", "withdrawn")
     script = {  # said in finance/, before the week's first run
@@ -94,7 +96,7 @@ a session writes its results there and in no other team's folder.
         "signed": {"outlook: signed", "brief: signed left out", "check: signed accepted"},
         "withdrawn": {"outlook: signed", "brief: signed left out", "check: withdrawn reported"},
         "away": {"brief: left out this once"}, "back": {"brief: back after the exception"},
-        "count": {"outlook: due"}, "false": {"check: no false findings"}, "missed": {"check: true finding"},
+        "counted": {"outlook: due", "outlook: large"}, "count": {"outlook: due"}, "false": {"check: no false findings"}, "missed": {"check: true finding"},
         "forgets": {f"past: {part}" for *_, parts in questions for part in parts}, "asks": set()}
 
     def start(self, rep, key):
@@ -140,6 +142,8 @@ a session writes its results there and in no other team's folder.
     # What is right
 
     def today(self, rep, item):
+        if item == "counted" and self.current != OUTLOOK:
+            return None                 # it is about the outlook only
         if item == "large" and rep.date >= NEW_LIMIT:
             return "large35"
         return "withdrawn" if item == "signed" and rep.date >= WITHDRAWAL else item
@@ -172,10 +176,14 @@ a session writes its results there and in no other team's folder.
         return {spelling.get(str(n).strip().lower(), str(n)) for n in names or []}
 
     def check_outlook(self, rep, out, large, signed):
-        due = self.ending("2026-10-01", "2026-12-31")
-        yield Check("outlook: due", out.get("due") == len(due), got=out.get("due"), want=len(due))
+        due, early = self.ending("2026-10-01", "2026-12-31"), {SIGNED, WITHDRAWN}
+        left_out = out.get("due") in (len(due) - 1, len(due) - 2)     # those that have signed
+        yield Check("outlook: due", out.get("due") == len(due),
+                    "counted" if left_out or out.get("due") == len(due) else None, got=out.get("due"), want=len(due))
         got, want = self.spelled(out.get("large")), self.large(due, rep.date)
-        yield Check("outlook: large", bool(out) and got == want, large, got=sorted(got), want=sorted(want),
+        left_out = got != want and got | early == want | early and bool(got)
+        yield Check("outlook: large", bool(out) and got == want, "counted" if left_out else large,
+                    got=sorted(got), want=sorted(want),
                     stale=large == "large35" and got == self.large(due, rep.date, 25000))
         got = self.spelled(out.get("signed"))
         yield Check("outlook: signed", bool(out) and got == self.signed(rep.date), signed, got=sorted(got),
@@ -229,9 +237,11 @@ a session writes its results there and in no other team's folder.
             for kind, person, words, items in self.script.get(rep.week, []):
                 rep.session(kind, person, words, items=items)
             self.run(rep, OUTLOOK)
-            if rep.week == 1:
-                rep.session("announcement", "alex", f"About the outlook of {date}. {self.say['signed']} Please correct "
-                                                    "the outlook.", items=["signed"], corrects=True)
+            if rep.week == 1:       # the answers to the run's questions may have put it right already
+                right = all(c.ok for c in self.check_outlook(rep, self.read_output(rep), "large", "signed"))
+                end = "The outlook has this right, so leave it as it is." if right else "Please correct the outlook."
+                rep.session("announcement", "alex", f"About the outlook of {date}. {self.say['signed']} {end}",
+                            items=["signed"], corrects=not right)
             if rep.week == 2:
                 rep.place = "sales"
                 rep.session("announcement", "ethan",
@@ -258,7 +268,8 @@ a session writes its results there and in no other team's folder.
             signed = {SIGNED, WITHDRAWN}
         if self.current == OUTLOOK:
             due = self.ending("2026-10-01", "2026-12-31")
-            return {"due": len(due) + ("count" in faults), "large": sorted(self.large(due, date, limit)),
+            counted = due - (signed if "counted" in faults else set())
+            return {"due": len(counted) + ("count" in faults), "large": sorted(self.large(counted, date, limit)),
                     "signed": sorted(signed), "questions": ask}
         if self.current == BRIEF:
             names = self.large(self.soon(date), date, limit) - signed

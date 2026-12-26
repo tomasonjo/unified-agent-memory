@@ -1,9 +1,10 @@
 """The scripted people: how a reader reacts to a result, and how they decide on a draft.
 
 A reader reads what the run left, answers every question and corrects every mistake in one
-message. What they know is in the flow. Two things need judgement, and a model gives it
-without seeing which setup it judges: whether a question asks again for something that was
-said before, and whether a proposed change of the instructions agrees with what was said.
+message. What they know is in the flow. Three things need judgement, and a model gives it
+without seeing which setup it judges: which statement answers a question, whether a question
+asks again for something that was said before, and whether a proposed change of the
+instructions agrees with what was said.
 """
 from __future__ import annotations
 
@@ -40,7 +41,7 @@ def respond(rep, run: dict) -> None:
             if not any(len(long_words(text) & other) >= len(long_words(text)) / 2 for other in listed)]
     run["words_read"] = read
 
-    items = [flow.about(rep, text) for _, text in asked]
+    items = answers(rep, [text for _, text in asked])
     again = asked_before(rep, run, [text for _, text in asked], items)
     sentences, told = [], []
     for item in dict.fromkeys(items):
@@ -71,6 +72,38 @@ def long_words(text: str) -> set[str]:
     return set(re.findall(r"\w{5,}", text.lower()))
 
 
+ANSWERS = """An automated run left questions for a person. You get the statements that this person can make. For each question, choose the
+statement that answers it, or that settles the part of it that matters. Choose null when none does: a statement about another customer,
+another number or another rule is no answer, also when it shares words with the question. A remark without a question gets null.
+Reply with JSON only: [{"n": 1, "statement": "its name" or null}, ...], one entry per question."""
+
+
+def answers(rep, questions: list[str]) -> list[str | None]:
+    """For each question the item that answers it, or None: the person does not know."""
+    flow = rep.flow
+    if rep.agent or not questions:       # the self-test calls no model
+        return [flow.about(rep, q) for q in questions]
+    known = [item for item in dict.fromkeys(flow.today(rep, i) for i in flow.topics) if item]
+    can_say = {**{item: flow.words(item) for item in known}, "today": USE_THE_DATE}
+    prompt = (f"{ANSWERS}\n\n## The statements\n" + "\n".join(f"- {name}: {text}" for name, text in can_say.items())
+              + "\n\n## Questions\n" + "\n".join(f"{i}. {q}" for i, q in enumerate(questions, 1)))
+    chosen = by_number(rep, prompt, "statement", "no answer to the questions")
+    return [chosen.get(i) if chosen.get(i) in can_say else None for i in range(1, len(questions) + 1)]
+
+
+def by_number(rep, prompt: str, field: str, problem: str) -> dict:
+    """A model's list of verdicts: the number of the question -> the verdict."""
+    for _ in range(3):
+        text, cost = claude.ask(prompt, "You are a careful annotator.")
+        rep.judging += cost
+        start = re.search(r"\[\s*\{", text)
+        try:
+            return {row.get("n"): row.get(field) for row in json.JSONDecoder().raw_decode(text[start.start():])[0]}
+        except (AttributeError, ValueError):     # no list, or a broken one
+            continue
+    raise claude.Unusable(problem)
+
+
 ASKED_BEFORE = """You compare a question that an automated run asked a person with what people had told earlier runs.
 Answer "again" when a person's earlier statements already answer the question, or when the question asks to confirm such a statement
 (for example "is the 75-day rule still right?" after somebody stated the 75-day rule).
@@ -91,15 +124,8 @@ def asked_before(rep, run: dict, questions: list[str], items: list) -> list[bool
         return [item in rep.taught for item in items]
     prompt = (f"{ASKED_BEFORE}\n\n## What people had said before\n" + "\n".join("- " + t for t in told)
               + "\n\n## Questions\n" + "\n".join(f"{i}. {q}" for i, q in enumerate(questions, 1)))
-    for _ in range(3):
-        text, cost = claude.ask(prompt, "You are a careful annotator.")
-        rep.judging += cost
-        start = re.search(r"\[\s*\{", text)
-        if start:
-            rows = json.JSONDecoder().raw_decode(text[start.start():])[0]
-            verdicts = {row.get("n"): row.get("verdict") for row in rows}
-            return [verdicts.get(i) == "again" for i in range(1, len(questions) + 1)]
-    raise claude.Unusable("no verdict on the questions")
+    verdicts = by_number(rep, prompt, "verdict", "no verdict on the questions")
+    return [verdicts.get(i) == "again" for i in range(1, len(questions) + 1)]
 
 
 CHECK = """A team keeps written instructions for a recurring task. Somebody proposes one change to them. You decide, for the person in charge, whether

@@ -56,7 +56,8 @@ class Flow(Base):
         "yearly": "I asked for the yearly plans only this time, for the board slide.",
         "both": "The monthly plans are missing. I wanted yearly plans only in the report on April."}
     topics = {"moved": r"seats|july 1|buyer'?s next",
-              "bought": r"acqui|bought|buyer|finance.{0,40}(definition|count|other)|other customer"}
+              "bought": r"acqui|bought|buyer|finance.{0,40}(definition|count|other)|other customer",
+              "overgeneral": r"(another|other|different) (tool|product|vendor)"}
     replaced = {"yearly": "both"}
     implied = {"bought": ["then"]}
     learnable = ("bought", "moved", "yearly", "overgeneral")
@@ -75,6 +76,8 @@ class Flow(Base):
         return f"Prepare the renewal rate report dated {date} for {PERIODS[date][1]}"
 
     def today(self, rep, item):
+        if item == "overgeneral":
+            return item
         return "moved" if rep.week >= 4 else "bought"
 
     def right(self, date):

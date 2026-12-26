@@ -98,7 +98,8 @@ class Flow:
     store = ""                    # memory starts with stores/<store>, not empty
     given: list[dict] = []        # the statements of that store
     say: dict[str, str] = {}      # item -> the person's words about it
-    topics: dict[str, str] = {}   # item -> a pattern: a question about it
+    topics: dict[str, str] = {}   # item -> a pattern for the questions it answers. The self-test
+                                  # uses it; in a real run a model chooses among these items
     replaced: dict[str, str] = {} # item -> the item that takes its place once it is known
     implied: dict[str, list] = {} # item -> what else the same words settle
     learnable: tuple = ()         # self-test: what a run can only know from people
@@ -152,7 +153,7 @@ class Flow:
         return [self.words(i) for i in dict.fromkeys(said) if i in self.say]
 
     def about(self, rep, question: str) -> str | None:
-        """The item that a question asks for, or None: the person does not know."""
+        """The self-test's choice of the item that a question asks for. None: not known."""
         now = datetime.now()
         if re.search(rf"{now:%m-%d}|{now:%B} {now.day}|(system|session)('?s)? date"
                      r"|as[- ]of date|(right|correct) date", question, re.I):

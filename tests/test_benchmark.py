@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from conftest import ROOT
@@ -20,6 +21,8 @@ RECORDED = sorted(p for p in (BENCHMARK / "results").glob("20*") if p.is_dir())
 sys.path.insert(0, str(BENCHMARK))
 
 import databases  # noqa: E402
+import flows  # noqa: E402
+import people  # noqa: E402
 import plugin_copy  # noqa: E402
 import sales  # noqa: E402
 import scores  # noqa: E402
@@ -28,6 +31,27 @@ import selftest  # noqa: E402
 
 def test_the_checks_hold():
     assert selftest.run(say=lambda line: None) == []
+
+
+def test_alex_asks_for_no_correction_of_an_outlook_that_is_right():
+    said = {}
+    for wrong in (set(), {"signed"}):
+        with tempfile.TemporaryDirectory() as root:
+            rep = selftest.play("three-teams", lambda rep, kind: wrong if kind == "scheduled" else set(), root,
+                                sales.stored_key())
+        said[bool(wrong)] = next(s["said"] for s in rep["sessions"] if s["person"] == "alex")
+    assert "leave it as it is" in said[False] and "Please correct" in said[True]
+
+
+def test_a_statement_that_does_not_exist_is_no_answer(monkeypatch):
+    """The model chooses among the statements of the week; anything else means "I don't know"."""
+    flow = flows.load("three-teams")
+    flow.start(SimpleNamespace(number=1), sales.stored_key())
+    rep = SimpleNamespace(flow=flow, agent=None, date="2026-09-14", week=4, taught={}, judging=0)
+    replies = iter(["no list", json.dumps([{"n": 1, "statement": "large35"}, {"n": 2, "statement": "large"},
+                                           {"n": 3, "statement": None}])])
+    monkeypatch.setattr(people.claude, "ask", lambda prompt, system: (next(replies), 0.01))
+    assert people.answers(rep, ["What is large?", "And before?", "Which date is right?"]) == ["large35", None, None]
 
 
 def test_the_flow_in_the_readme_works(monkeypatch):
