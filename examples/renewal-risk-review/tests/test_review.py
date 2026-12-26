@@ -181,6 +181,25 @@ def test_the_report_repeats_the_earlier_answer(graph, model, monkeypatch):
     assert "nothing new since\n\n- **Greywell Care**: ethan@company.com" in state["report"]
 
 
+def test_the_daily_job_goes_on_with_last_months_review_and_starts_none(model, monkeypatch, tmp_path):
+    class Silent:
+        def __init__(self, run_id): pass
+        def __getattr__(self, name): return lambda *args, **more: None
+    said = {}
+    monkeypatch.setattr(memory, "Recorder", Silent)
+    monkeypatch.setattr(memory, "leave_questions", lambda *args: [])
+    monkeypatch.setattr(memory, "answers", lambda run_id, owner: said)
+    monkeypatch.setattr(review, "mail", lambda *args: True)
+    with SqliteSaver.from_conn_string(":memory:") as saver:
+        graph = workflow.build().compile(checkpointer=saver)
+        assert review.resume(graph, saver, False, tmp_path) == "No review is waiting."
+        review.run(graph, review.settings("2026-08-21"), "2026-08-21", False, tmp_path)
+        assert review.unfinished(graph, saver) == ["2026-08-21"]
+        assert "waits for" in review.resume(graph, saver, False, tmp_path)
+        assert "is finished" in review.resume(graph, saver, True, tmp_path)
+        assert review.unfinished(graph, saver) == [] and list(tmp_path.glob("*.md"))
+
+
 def test_a_failed_drafter_runs_again_alone(graph, model, monkeypatch):
     working = drafter.complete
 

@@ -36,13 +36,14 @@
 # ///
 """The monthly renewal-risk review.
 
-  uv run review.py run                 start the review, or take it up where it stands
-  uv run review.py run --deadline      close it with the answers that are there
+  uv run review.py run                 start the review, or go on after an outage
+  uv run review.py resume              go on with every review that has not ended, and start none
+  uv run review.py resume --deadline   close it with the answers that are there
   uv run review.py status              what it waits for
   uv run review.py deploy              link the rule steps to the learnings they were written from
 
-A scheduler can call `run` every hour. A new month starts a review. A review that an outage stopped goes on after
-its last finished step. One that waits for people looks for their answers, which they give in a session of their
+A monthly job calls `run`, and a daily job calls `resume`. A review that an outage stopped goes on after its last
+finished step. One that waits for people looks for their answers, which they give in a session of their
 own with Claude Code, and goes on for every owner who has answered everything.
 """
 from __future__ import annotations
@@ -178,6 +179,23 @@ def run(graph, config, as_of: str, deadline: bool, folder: Path) -> str:
     return describe(state) if state.next else finish(state, folder)
 
 
+def unfinished(graph, saver) -> list[str]:
+    """The days of the reviews that have not ended, the oldest first."""
+    threads = {saved.config["configurable"]["thread_id"] for saved in saver.list(None)}
+    states = [graph.get_state({"configurable": {"thread_id": thread}}) for thread in threads]
+    return sorted(state.values["as_of"] for state in states if state.next and state.values)
+
+
+def resume(graph, saver, deadline: bool, folder: Path) -> str:
+    """For the daily job. It goes on with every review that has not ended, in whichever month it began, and starts none."""
+    days = unfinished(graph, saver)
+    return "\n".join(run(graph, settings(day), day, deadline, folder) for day in days) or "No review is waiting."
+
+
+def settings(as_of: str) -> dict:
+    return {"configurable": {"thread_id": run_id(as_of)}, "max_concurrency": WORKERS}
+
+
 def finish(state, folder: Path) -> str:
     path = folder / f"{state.values['run_id']}.md"
     if not path.exists():
@@ -189,7 +207,7 @@ def finish(state, folder: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["run", "status", "deploy"])
+    parser.add_argument("command", choices=["run", "resume", "status", "deploy"])
     parser.add_argument("--as-of", default=date.today().isoformat(), help="the day of the review; the sample data ends "
                                                                           "on 2026-08-21")
     parser.add_argument("--deadline", action="store_true")
@@ -212,9 +230,13 @@ def main() -> None:
     args.folder.mkdir(parents=True, exist_ok=True)
     with SqliteSaver.from_conn_string(str(args.folder / "state.db")) as saver:
         graph = workflow.build().compile(checkpointer=saver)
-        config = {"configurable": {"thread_id": run_id(args.as_of)}, "max_concurrency": WORKERS}
-        print(describe(graph.get_state(config)) if args.command == "status"
-              else run(graph, config, args.as_of, args.deadline, args.folder))
+        config = settings(args.as_of)
+        if args.command == "resume":
+            print(resume(graph, saver, args.deadline, args.folder))
+        elif args.command == "status":
+            print(describe(graph.get_state(config)))
+        else:
+            print(run(graph, config, args.as_of, args.deadline, args.folder))
 
 
 if __name__ == "__main__":

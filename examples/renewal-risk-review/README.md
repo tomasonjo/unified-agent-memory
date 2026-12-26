@@ -48,7 +48,8 @@ their address in `UAM_USER_ID`. The session lists the questions. Say what you de
 
 > q1: they signed, so I renew them on the open quote.
 
-Then call `review.py run` again. `review.py run --deadline` finishes the review without the answers that are missing.
+Then call `review.py resume`. It goes on with every review that has not ended and starts none, so a daily job can call it
+while a monthly job calls `review.py run`. `review.py resume --deadline` finishes without the answers that are missing.
 The report and the saved state are in `reviews/`.
 
 ## Mail
