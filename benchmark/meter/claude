@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Stands before the real `claude` on the PATH of the benchmark's sessions. The plugin's
+background jobs start `claude -p` and drop what the call cost; this passes the call on
+unchanged and writes its cost to BENCHMARK_CALLS."""
+import json
+import os
+import subprocess
+import sys
+
+real, log = os.environ["BENCHMARK_CLAUDE"], os.environ["BENCHMARK_CALLS"]
+if not os.environ.get("UAM_IN_LLM_SUBPROCESS"):
+    os.execv(real, [real, *sys.argv[1:]])
+done = subprocess.run([real, *sys.argv[1:]], input=sys.stdin.buffer.read(), capture_output=True)
+try:
+    out = json.loads(done.stdout)
+    row = {"cost": out.get("total_cost_usd"), "usage": out.get("usage"),
+           "models": list(out.get("modelUsage") or {}), "failed": bool(out.get("is_error"))}
+except ValueError:
+    row = {"failed": True}
+with open(log, "a") as f:
+    f.write(json.dumps(row) + "\n")
+sys.stdout.buffer.write(done.stdout)
+sys.stderr.buffer.write(done.stderr)
+sys.exit(done.returncode)
