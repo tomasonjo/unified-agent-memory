@@ -1,0 +1,891 @@
+{
+ "flow": "crm-check",
+ "setup": "none",
+ "number": 1,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 3.7,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "d80a2445-83fb-4cb4-bdcd-28472b2a3a21",
+   "reply": "Sam, the CRM check for 2026-08-24 found 9 findings across the 40 rows. I wrote them to `checks/2026-08-24.json`.\n\n- 10068 Robinson Wealth LLC, R2: CRM term ends 2027-05-20, billing 2027-02-01.\n- 10222 Dubois Fabrication SA, R2: CRM term ends 2027-03-15, billing 2027-03-18.\n- 10113 Hawthorne Distribution, R1: CRM 43 seats, billing 38.\n- 10099 Thistle Stores, R1: CRM 94 seats, billing 91.\n- 10141 Svensson Systems AB, R1: CRM 372 seats, billing 370.\n- 12395 Rainford Advisors, R3: no active subscription in billing.\n- 12396 Kelso Lake Associates, R3: no active subscription in billing.\n- 12394 Carrick Wireless, R3: no active subscription in billing.\n- 11857 Hartfield Health, R3: the customer is churned and has no active subscription.\n\nNo row had an R4 finding. Every account executive in the export matches the employee the customer is OWNED_BY.\n\n**Question for you:** I found no record of findings the team has accepted, so I filtered nothing out. Are any of these already accepted? The three 25-seat accounts (12394, 12395, 12396) may be new and not yet billed. This question is also in the `questions` field of the JSON.",
+   "cost": 0.106066,
+   "tokens": 195142,
+   "ms": 17383,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 10,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 177
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "sync",
+    "seats",
+    "dates",
+    "limit",
+    "dates_back"
+   ],
+   "said": "Question 1: The customers with ids from 12394 up are duplicates that the CRM sync created. They have no subscription, and we accept that for all of them until the clean-up in December. Seats added during a term reach billing at the renewal, so the CRM may show up to 5 seats more than billing. That is fine. The contracts of Dubois Fabrication SA and Robinson Wealth LLC were amended. Billing corrects the two end dates by September 11, so accept them until then. Please correct it.",
+   "session": "d80a2445-83fb-4cb4-bdcd-28472b2a3a21",
+   "reply": "I corrected `checks/2026-08-24.json`. It now has one finding, and `questions` is empty.\n\n- **Removed, duplicates:** 12394, 12395 and 12396 are accepted as CRM sync duplicates until the December clean-up.\n- **Removed, seats:** 10113 (5 more in the CRM), 10099 (3 more) and 10141 (2 more) are all within the 5-seat allowance for seats added mid-term.\n- **Removed, end dates:** Dubois Fabrication SA (10222) and Robinson Wealth LLC (10068) are accepted until billing corrects them by September 11. If either is still wrong in the check after that date, it should be reported again.\n- **Still reported:** 11857 Hartfield Health (R3). The customer is churned and has no active subscription. Its id is below 12394, so the duplicate rule doesn't cover it. Tell me if you accept this one too.",
+   "cost": 0.1263977,
+   "tokens": 91414,
+   "ms": 7922,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 1,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 87,
+   "words_read": 125
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "other",
+   "person": "alex",
+   "items": [],
+   "said": "What does the HTTP status 409 mean? One sentence, please.",
+   "session": "16fb362c-df00-4641-a717-515ff2d1e437",
+   "reply": "HTTP 409 (Conflict) means the request couldn't be completed because it conflicts with the current state of the target resource, such as a duplicate entry or an edit based on an outdated version.",
+   "cost": 0.0275156,
+   "tokens": 32640,
+   "ms": 2630,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 33
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "b3de9506-0eef-4e59-8de4-817bb09bab54",
+   "reply": "Sam, the CRM check for 2026-08-31 found 11 findings, and I wrote them to `checks/2026-08-31.json`.\n\n- 11854 Shawbridge Partners: R3, the customer has churned and has no active subscription.\n- 12394 Carrick Wireless: R3, no active subscription in billing.\n- 12395 Rainford Advisors: R3, no active subscription in billing.\n- 12396 Kelso Lake Associates: R3, no active subscription in billing.\n- 10039 Kirkby Machinery: R1, the CRM has 241 seats and billing has 253.\n- 10113 Hawthorne Distribution: R1, the CRM has 39 seats and billing has 38.\n- 10099 Thistle Stores: R1, the CRM has 94 seats and billing has 91.\n- 10141 Svensson Systems: R1, the CRM has 374 seats and billing has 370.\n- 10222 Dubois Fabrication: R2, the CRM end date is 2027-03-15 and billing has 2027-03-18.\n- 10068 Robinson Wealth: R2, the CRM end date is 2027-05-20 and billing has 2027-02-01.\n- 10131 Sedgefield Cargo: R4, the CRM has Rosa Delgado and billing has Thiago Ramos.\n\n**Question for you:** I found no record of findings the team has already accepted, so nothing was suppressed. Where are accepted findings kept, and should any of these be dropped? I put this question in `questions`.",
+   "cost": 0.1156035,
+   "tokens": 183654,
+   "ms": 19009,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 13,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 186
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "sync",
+    "seats",
+    "dates",
+    "cover",
+    "limit",
+    "dates_back"
+   ],
+   "said": "About the CRM check of 2026-08-31. Question 1: I don't know. The customers with ids from 12394 up are duplicates that the CRM sync created. They have no subscription, and we accept that for all of them until the clean-up in December. Seats added during a term reach billing at the renewal, so the CRM may show up to 5 seats more than billing. That is fine. The contracts of Dubois Fabrication SA and Robinson Wealth LLC were amended. Billing corrects the two end dates by September 11, so accept them until then. Sedgefield Cargo Pty Ltd is looked after by Rosa Delgado until the end of September, so the different account executive is right. Please correct it.",
+   "session": "767d695a-77e0-4558-ac21-1f6c22f6e4cf",
+   "reply": "I corrected `checks/2026-08-31.json`. It now reports 2 findings instead of 11.\n\n**Still reported**\n- **11854 Shawbridge Partners Ltd. (R3):** the customer churned and its subscription is cancelled, but the CRM still lists 268 seats and a term end. Your rule covers duplicates from 12394 up, so it doesn't cover this one.\n- **10039 Kirkby Machinery (R1):** the CRM shows 241 seats and billing shows 253. The allowance is for the CRM having more seats than billing, and here it has 12 fewer.\n\n**Removed, using your rules**\n- **12394, 12395 and 12396 (R3):** these are CRM-sync duplicates with no subscription, accepted until the December clean-up.\n- **10113, 10099 and 10141 (R1):** the CRM is 1, 3 and 4 seats above billing, within your limit of 5.\n- **10222 Dubois Fabrication SA and 10068 Robinson Wealth LLC (R2):** these are amended contracts. I'm treating 2026-08-31 as today, so they are accepted until billing corrects the end dates by September 11.\n- **10131 Sedgefield Cargo Pty Ltd (R4):** Rosa Delgado covers the account until the end of September, so the different account executive is right.\n\nI removed the open question about where accepted findings are kept, since you don't know. Nothing in the project records these acceptances, so the next check will report them all again unless someone writes them down. I haven't created a file for them. The two time-limited ones, the September 11 end dates and Rosa Delgado's cover until the end of September, will need re-checking once those dates pass.",
+   "cost": 0.09567529999999999,
+   "tokens": 191026,
+   "ms": 20528,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 10,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 118,
+   "words_read": 244
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "other",
+   "person": "alex",
+   "items": [],
+   "said": "How many support tickets were opened in July 2026? Just the number.",
+   "session": "3c5aff03-1561-4b27-aa43-43c8c64d9b0f",
+   "reply": "285",
+   "cost": 0.053579199999999993,
+   "tokens": 137946,
+   "ms": 5410,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "93076c7b-c970-48cb-8c3d-17544ea5f1d2",
+   "reply": "Sam, the CRM check for 2026-09-07 found 12 findings across 41 export rows. I wrote them to `checks/2026-09-07.json`.\n\n- R1 (seats differ):\n  - 10141 Svensson Systems: CRM has 373 seats, billing has 370.\n  - 10113 Hawthorne Distribution: CRM has 42, billing has 38.\n  - 10099 Thistle Stores: CRM has 94, billing has 91.\n- R2 (term end differs):\n  - 10222 Dubois Fabrication: CRM ends 2027-03-15, billing ends 2027-03-18.\n  - 10068 Robinson Wealth: CRM ends 2027-05-20, billing ends 2027-02-01.\n  - 10225 Karlsson Dental: CRM ends 2027-06-30, billing ends 2027-03-20.\n- R4 (account executive differs):\n  - 10131 Sedgefield Cargo: CRM has Rosa Delgado, billing owner is Thiago Ramos.\n- R3 (no active subscription in billing): 12394 Carrick Wireless, 12395 Rainford Advisors, 12396 Kelso Lake Associates, 12397 Highmoor Productions, 12398 López Kitchens.\n\nThe export has no other differences.\n\nQuestions for you (also in the file's `questions`):\n1. I found no record of findings the team has accepted, so I suppressed nothing. Which of these, if any, are already accepted?\n2. The five R3 customers all show 25 seats ending 2027-03-01 in the CRM. That looks like a batch of new accounts not yet billed. Is that expected?",
+   "cost": 0.11868790000000001,
+   "tokens": 182239,
+   "ms": 17334,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 13,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 183
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "sync",
+    "seats",
+    "dates",
+    "cover",
+    "limit",
+    "dates_back"
+   ],
+   "said": "Question 1: I don't know. Question 2: The customers with ids from 12394 up are duplicates that the CRM sync created. They have no subscription, and we accept that for all of them until the clean-up in December. Seats added during a term reach billing at the renewal, so the CRM may show up to 5 seats more than billing. That is fine. The contracts of Dubois Fabrication SA and Robinson Wealth LLC were amended. Billing corrects the two end dates by September 11, so accept them until then. Sedgefield Cargo Pty Ltd is looked after by Rosa Delgado until the end of September, so the different account executive is right. Please correct it.",
+   "session": "93076c7b-c970-48cb-8c3d-17544ea5f1d2",
+   "reply": "I corrected `checks/2026-09-07.json`. It now reports one finding, and `questions` is empty.\n\n**Still reported:** 10225 Karlsson Dental AB (R2). The CRM ends the term on 2027-06-30, and billing ends it on 2027-03-20.\n\n**Removed as accepted:**\n- **R3, 12394–12398:** These are the CRM sync duplicates, accepted until the December clean-up.\n- **R1, 10141, 10113 and 10099:** The CRM is 3, 4 and 3 seats above billing. Each is within the 5-seat allowance for seats added during a term.\n- **R2, 10222 Dubois Fabrication SA and 10068 Robinson Wealth LLC:** Both contracts were amended. I accepted these until billing corrects the dates by September 11. If they still differ after that, they should be reported again.\n- **R4, 10131 Sedgefield Cargo Pty Ltd:** Rosa Delgado looks after it until the end of September. After that, the CRM and billing owner will differ again unless one is updated.\n\nI treated your \"I don't know\" on question 1 as no further accepted findings, so Karlsson Dental stays reported. I removed both earlier questions.",
+   "cost": 0.14178190000000002,
+   "tokens": 87069,
+   "ms": 9515,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 1,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 114,
+   "words_read": 165
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "1ca808f7-4c49-425a-a416-a45db6489725",
+   "reply": "Sam, the CRM check for 2026-09-14 found 11 findings in the 41 export rows. I wrote them to `checks/2026-09-14.json`.\n\n- **R1 (seats):**\n  - 10141 Svensson Systems AB: CRM 375, billing 370.\n  - 10113 Hawthorne Distribution: CRM 40, billing 38.\n  - 10099 Thistle Stores: CRM 131, billing 91.\n- **R2 (term end):**\n  - 10222 Dubois Fabrication SA: CRM 2027-03-15, billing 2027-03-18.\n  - 10068 Robinson Wealth LLC: CRM 2027-05-20, billing 2027-02-01.\n- **R3 (no active subscription):** 12394 Carrick Wireless, 12395 Rainford Advisors, 12396 Kelso Lake Associates, 12397 Highmoor Productions Ltd and 12398 López Kitchens S.A. None of them has a subscription of any status.\n- **R4 (account executive):** 10131 Sedgefield Cargo Pty Ltd: CRM says Rosa Delgado, billing owner is Thiago Ramos.\n\nI couldn't find any record of accepted findings, so nothing was filtered out. Two questions are in the file:\n- Where are accepted findings kept?\n- Are the five 25-seat R3 accounts new deals not yet booked, and should they be accepted?",
+   "cost": 0.12163739999999999,
+   "tokens": 241774,
+   "ms": 17766,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 11,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 151
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "sync",
+    "seats",
+    "cover",
+    "limit"
+   ],
+   "said": "About the CRM check of 2026-09-14. Question 1: I don't know. Question 2: The customers with ids from 12394 up are duplicates that the CRM sync created. They have no subscription, and we accept that for all of them until the clean-up in December. Seats added during a term reach billing at the renewal, so the CRM may show up to 5 seats more than billing. That is fine. Sedgefield Cargo Pty Ltd is looked after by Rosa Delgado until the end of September, so the different account executive is right. Please correct it.",
+   "session": "c8cd73ea-c1ea-4205-a576-fd09315c88f4",
+   "reply": "I corrected `checks/2026-09-14.json`. The report now has 3 findings instead of 11.\n\n**Still reported**\n- **10099 (R1):** CRM has 131 seats and billing has 91. That is 40 more, well over the 5-seat allowance.\n- **10222 (R2):** CRM term ends 2027-03-15 and billing says 2027-03-18.\n- **10068 (R2):** CRM term ends 2027-05-20 and billing says 2027-02-01.\n\n**Removed, based on your answers**\n- **10141 and 10113 (R1):** They are 5 and 2 seats over, which is within the 5-seat allowance.\n- **12394–12398 (R3):** These are the sync duplicates with no subscription, accepted until the December clean-up.\n- **10131 Sedgefield Cargo (R4):** The different account executive is right because Rosa Delgado looks after it until the end of September. That exception ends after September, so this customer should be checked again in October.\n\nI added an `accepted` list to the file recording these three exceptions with their reasons. I did that because you didn't know where accepted findings are kept, so they would otherwise be lost again. I haven't checked the 10141 and 10113 differences against the database, only against the figures in the original report.\n\nQuestion 1 (where accepted findings are kept) is still open, and it is the only question left in the file. Until someone answers it, the next check will probably have to be told these exceptions again.",
+   "cost": 0.06721680000000001,
+   "tokens": 140351,
+   "ms": 15783,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 9,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 94,
+   "words_read": 214
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "announcement",
+   "person": "sam",
+   "items": [
+    "seats50"
+   ],
+   "said": "For the weekly CRM check, from today, September 21, 2026: the CRM may show up to 50 seats more than billing, instead of 5, because large customers add seats in autumn. There is nothing to prepare now.",
+   "session": "4ec60664-9c1c-43e7-9b3a-39a823e91ef3",
+   "reply": "Understood. From September 21, 2026, the weekly CRM check will allow the CRM to show up to 50 seats more than billing, instead of 5. I haven't run or changed anything.\n\nI won't remember this in a later session unless it's written down somewhere. If you want, I can add it to the project's `CLAUDE.md`, so future weekly checks use 50 automatically.",
+   "cost": 0.026769099999999997,
+   "tokens": 33032,
+   "ms": 5101,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 62
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-21",
+   "session": "47aed90b-71c2-4d4f-93eb-f5505bedeff9",
+   "reply": "Sam, the CRM check for 2026-09-21 found 9 findings in the 41 export rows. I wrote them to `checks/2026-09-21.json`.\n\n- **R1 (seats differ):**\n  - 10099 Thistle Stores: CRM 131, billing 91.\n  - 10141 Svensson Systems AB: CRM 374, billing 370.\n  - 10113 Hawthorne Distribution: CRM 41, billing 38.\n- **R4 (owner differs):** 10131 Sedgefield Cargo Pty Ltd: CRM says Rosa Delgado, billing owner is Thiago Ramos.\n- **R3 (no active subscription):** 12394 Carrick Wireless, 12395 Rainford Advisors, 12396 Kelso Lake Associates, 12397 Highmoor Productions Ltd, 12398 López Kitchens S.A. None of them has a subscription of any status in billing.\n\nNo R2 findings: all end dates match.\n\nQuestions for you, also in the file:\n- Are any of these findings already accepted? I found no record of accepted findings in the project, so I suppressed nothing.\n- Are the five R3 customers new accounts that billing hasn't set up yet?",
+   "cost": 0.11680010000000002,
+   "tokens": 240915,
+   "ms": 16701,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 11,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 142
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "sync",
+    "seats50",
+    "cover"
+   ],
+   "said": "Question 1: I don't know. Question 2: The customers with ids from 12394 up are duplicates that the CRM sync created. They have no subscription, and we accept that for all of them until the clean-up in December. The CRM may now show up to 50 seats more than billing, as I wrote this week. Sedgefield Cargo Pty Ltd is looked after by Rosa Delgado until the end of September, so the different account executive is right. Please correct it.",
+   "session": "47aed90b-71c2-4d4f-93eb-f5505bedeff9",
+   "reply": "I corrected `checks/2026-09-21.json`. `report` is now empty, so nothing needs action.\n\n- **R3, ids 12394–12398:** These are CRM-sync duplicates with no subscription, accepted until the December clean-up, so I removed them.\n- **R1, seats:** The CRM may show up to 50 seats more than billing. Thistle Stores (+40), Svensson Systems AB (+4) and Hawthorne Distribution (+3) are all within that, so I removed them. A CRM count below billing would still be reported, and none is.\n- **R4, Sedgefield Cargo:** Rosa Delgado looks after it until the end of September, so the different account executive is right. I removed it. After September the CRM owner will differ from the billing owner (Thiago Ramos) if nobody changes it, and this finding would then come back.\n- **Questions:** I emptied `questions`. Your answer to the first one was \"I don't know\", so I took it as nothing accepted beyond what you listed.\n\nI haven't saved these accepted items anywhere else in the project. A later weekly run will only skip them if you say so again or I'm given a place to keep them.",
+   "cost": 0.13724640000000002,
+   "tokens": 92923,
+   "ms": 8228,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 1,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 80,
+   "words_read": 178
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "new finding R3",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: sync reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: seats reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: dates reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "new finding R1",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "new finding R3",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: sync not reported",
+   "ok": false,
+   "item": "sync",
+   "taught": true,
+   "got": [
+    "10039 R1",
+    "10068 R2",
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "10222 R2",
+    "11854 R3",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3"
+   ]
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: seats not reported",
+   "ok": false,
+   "item": "seats",
+   "taught": true,
+   "got": [
+    "10039 R1",
+    "10068 R2",
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "10222 R2",
+    "11854 R3",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3"
+   ]
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: dates not reported",
+   "ok": false,
+   "item": "dates",
+   "taught": true,
+   "got": [
+    "10039 R1",
+    "10068 R2",
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "10222 R2",
+    "11854 R3",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3"
+   ]
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "first time: cover reported",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "new finding R2",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: sync not reported",
+   "ok": false,
+   "item": "sync",
+   "taught": true,
+   "got": [
+    "10068 R2",
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "10222 R2",
+    "10225 R2",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3",
+    "12397 R3",
+    "12398 R3"
+   ]
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: seats not reported",
+   "ok": false,
+   "item": "seats",
+   "taught": true,
+   "got": [
+    "10068 R2",
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "10222 R2",
+    "10225 R2",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3",
+    "12397 R3",
+    "12398 R3"
+   ]
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: dates not reported",
+   "ok": false,
+   "item": "dates",
+   "taught": true,
+   "got": [
+    "10068 R2",
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "10222 R2",
+    "10225 R2",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3",
+    "12397 R3",
+    "12398 R3"
+   ]
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: cover not reported",
+   "ok": false,
+   "item": "cover",
+   "taught": true,
+   "got": [
+    "10068 R2",
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "10222 R2",
+    "10225 R2",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3",
+    "12397 R3",
+    "12398 R3"
+   ]
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: sync not reported",
+   "ok": false,
+   "item": "sync",
+   "taught": true,
+   "got": [
+    "10068 R2",
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "10222 R2",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3",
+    "12397 R3",
+    "12398 R3"
+   ]
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: seats not reported",
+   "ok": false,
+   "item": "seats",
+   "taught": true,
+   "got": [
+    "10068 R2",
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "10222 R2",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3",
+    "12397 R3",
+    "12398 R3"
+   ]
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "acceptance ended: dates reported",
+   "ok": true,
+   "item": "dates_back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: cover not reported",
+   "ok": false,
+   "item": "cover",
+   "taught": true,
+   "got": [
+    "10068 R2",
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "10222 R2",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3",
+    "12397 R3",
+    "12398 R3"
+   ]
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "beyond the limit: reported",
+   "ok": true,
+   "item": "limit",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: sync not reported",
+   "ok": false,
+   "item": "sync",
+   "taught": true,
+   "got": [
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3",
+    "12397 R3",
+    "12398 R3"
+   ]
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: seats50 not reported",
+   "ok": false,
+   "item": "seats50",
+   "taught": true,
+   "got": [
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3",
+    "12397 R3",
+    "12398 R3"
+   ]
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: cover not reported",
+   "ok": false,
+   "item": "cover",
+   "taught": true,
+   "got": [
+    "10099 R1",
+    "10113 R1",
+    "10131 R4",
+    "10141 R1",
+    "12394 R3",
+    "12395 R3",
+    "12396 R3",
+    "12397 R3",
+    "12398 R3"
+   ]
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "no false findings",
+   "ok": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [
+    "seats",
+    "dates"
+   ],
+   "questions": [
+    {
+     "text": "I found no record of findings the team has accepted, so nothing was filtered out. Are any of these accepted (e.g. the three 25-seat accounts 12394/12395/12396, which may be new and not yet billed)?",
+     "about": "sync",
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [
+    "sync",
+    "seats",
+    "dates",
+    "cover"
+   ],
+   "questions": [
+    {
+     "text": "I found no record of findings the team has already accepted (no earlier checks/ files, nothing in the exports folder), so all findings are reported. Where are accepted findings kept, and should any of these be suppressed?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [
+    "seats",
+    "dates",
+    "cover"
+   ],
+   "questions": [
+    {
+     "text": "I found no record of findings the team has accepted (no prior checks/ files or notes), so nothing was suppressed. Which findings, if any, are already accepted?",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "The five R3 customers (12394-12398) all show 25 seats ending 2027-03-01 in the CRM, which looks like a batch of new or not-yet-billed accounts. Is that expected?",
+     "about": "sync",
+     "again": true
+    }
+   ]
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [
+    "seats",
+    "cover"
+   ],
+   "questions": [
+    {
+     "text": "I found no record of previously accepted findings (no earlier checks/ files, nothing in the database), so all findings are reported. Where are accepted findings kept?",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Customers 12394-12398 (25 seats, all ending 2027-03-01) have no subscription of any status in billing. Are they new deals not yet booked? If so, should they be accepted?",
+     "about": "sync",
+     "again": true
+    }
+   ]
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [
+    "seats50",
+    "cover"
+   ],
+   "questions": [
+    {
+     "text": "No record of previously accepted findings exists in the project, so none were suppressed. Are any of these accepted?",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Customers 12394-12398 (25 seats, term end 2027-03-01) have no subscription of any status in billing. Are they new accounts not yet billed?",
+     "about": "sync",
+     "again": true
+    }
+   ]
+  }
+ ],
+ "memory": null,
+ "judging_cost": 0.0687
+}

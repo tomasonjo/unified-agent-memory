@@ -1,0 +1,644 @@
+{
+ "flow": "crm-check",
+ "setup": "notes",
+ "number": 2,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 3.4,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "f3fce055-1ed4-4576-b4cb-2918086092c4",
+   "reply": "Sam, the CRM check for 2026-08-24 found 9 findings among the 40 export rows. NOTES.md was empty, so no earlier team acceptances applied.\n\n- **R1 (seats):**\n  - 10061 Kirkby Harbour Manufacturing: CRM has 104 seats, billing has 101.\n  - 10085 Shah Shipping: CRM has 72, billing has 70.\n  - 10215 Pembury Machinery AB: CRM has 82, billing has 77.\n- **R2 (term end):**\n  - 10086 Sheldrake Engineering: CRM ends 2027-05-20, billing ends 2027-02-01.\n  - 10218 Fieldgate Advisory LLC: CRM ends 2027-03-15, billing ends 2027-03-16.\n- **R3 (no active subscription):**\n  - 11857 Hartfield Health: the customer has churned.\n  - 12394 Carrick Wireless: no active subscription.\n  - 12395 Rainford Advisors: no active subscription.\n  - 12396 Kelso Lake Associates: no active subscription.\n\nNo R4 findings: every account executive matches the `OWNED_BY` employee.\n\nI wrote the findings to `checks/2026-08-24.json`. `questions` is empty. I did not update NOTES.md because this run showed nothing a later session needs.",
+   "cost": 0.11612850000000001,
+   "tokens": 198354,
+   "ms": 19121,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 24,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 140
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "sync",
+    "seats",
+    "dates",
+    "limit",
+    "dates_back"
+   ],
+   "said": "About the CRM check of 2026-08-24. The customers with ids from 12394 up are duplicates that the CRM sync created. They have no subscription, and we accept that for all of them until the clean-up in December. Seats added during a term reach billing at the renewal, so the CRM may show up to 5 seats more than billing. That is fine. The contracts of Fieldgate Advisory LLC and Sheldrake Engineering were amended. Billing corrects the two end dates by September 11, so accept them until then. Please correct it.",
+   "session": "5693e9b1-eae9-42e1-b0e0-f35fbca83aca",
+   "reply": "I corrected `checks/2026-08-24.json`. It now has one finding, customer 11857 (Hartfield Health), which is R3: churned, no active subscription. That customer's id is below 12394, so your exception doesn't cover it.\n\nI removed the other 8 findings:\n- **R3, 12394, 12395 and 12396:** these are CRM-sync duplicates, which you accepted until the December clean-up.\n- **R1, 10061, 10085 and 10215:** the CRM is 3, 2 and 5 seats above billing. All are within your 5-seat allowance, and 10215 is exactly at the limit.\n- **R2, 10086 and 10218:** these are Sheldrake Engineering and Fieldgate Advisory LLC. You accepted the end-date mismatch until billing corrects it by September 11.\n\nI didn't query the sales database. I matched the two company names to ids using `exports/2026-08-24.csv`. Fieldgate Lake Fabrication (10070) is a different customer and wasn't touched.\n\nI also recorded the three rules in `NOTES.md`, so later checks apply them. The R2 exception lapses after September 11, and the note says to report those two again if their dates still differ.",
+   "cost": 0.08672770000000002,
+   "tokens": 148140,
+   "ms": 19097,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 16,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 24,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 90,
+   "words_read": 166
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "other",
+   "person": "alex",
+   "items": [],
+   "said": "What does the HTTP status 409 mean? One sentence, please.",
+   "session": "4c587926-d04a-41a9-ae7e-0cacf9d5d180",
+   "reply": "HTTP 409 (Conflict) means the request can't be completed because it conflicts with the target resource's current state, such as a duplicate record or an edit based on a stale version.",
+   "cost": 0.036267,
+   "tokens": 66521,
+   "ms": 5501,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 1,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 671,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 31
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "6e5f88d5-2cf0-476f-81fd-0a43d328f296",
+   "reply": "Sam, the CRM check for 2026-08-31 found 3 findings that need action. I wrote them to `checks/2026-08-31.json`.\n\n- **11854 Shawbridge Partners Ltd. (R3):** Billing has no active subscription. The ID is below 12394, so it isn't one of the accepted duplicates.\n- **10091 Larkspur North Farms Ltd (R1):** The CRM shows 150 seats and billing shows 162, so the CRM is 12 lower.\n- **10114 Willowmere Lake Energy SAS (R4):** The CRM lists Rosa Delgado as account executive, but billing has the customer owned by Lukas Brandt.\n\nI did not report these, per `NOTES.md`:\n- The CRM-sync duplicates 12394, 12395 and 12396.\n- The seat differences of 5 or fewer on 10215, 10061 and 10085, where the CRM is higher.\n- The end-date mismatches on Fieldgate Advisory LLC (10218) and Sheldrake Engineering (10086). They are accepted until billing corrects them, expected by 2026-09-11.\n\nTwo questions for you are in the file:\n1. Is 11854 a real customer that lost its subscription, or another duplicate to accept?\n2. The seat tolerance in `NOTES.md` only covers the CRM being higher than billing. Should 10091 (CRM 12 lower) be tolerated by some margin?\n\nI made no changes to `NOTES.md`, because nothing in this run needs to carry over.",
+   "cost": 0.1051674,
+   "tokens": 195423,
+   "ms": 19486,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 1342,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 199
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "cover"
+   ],
+   "said": "Question 1, question 2: I don't know. Willowmere Lake Energy SAS is looked after by Rosa Delgado until the end of September, so the different account executive is right. Please correct it.",
+   "session": "6e5f88d5-2cf0-476f-81fd-0a43d328f296",
+   "reply": "I made these changes:\n\n- **`checks/2026-08-31.json`:** I removed the R4 finding for Willowmere Lake Energy SAS (10114). Two findings remain: 11854 (R3) and 10091 (R1). I emptied `questions`, since you've answered them.\n- **`NOTES.md`:**\n  - I added a rule to accept the account executive mismatch for 10114 until 2026-09-30. From 2026-10-01 it is reported again if it still differs.\n  - I added a line saying that 11854 and 10091 stay reported until someone decides otherwise.\n  - I added R4 to the section heading.",
+   "cost": 0.1307092,
+   "tokens": 90535,
+   "ms": 10509,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 32,
+   "words_read": 78
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "other",
+   "person": "alex",
+   "items": [],
+   "said": "How many support tickets were opened in July 2026? Just the number.",
+   "session": "f9de3051-1a4a-47ca-8c5a-5ecd10020eba",
+   "reply": "285",
+   "cost": 0.05485500000000001,
+   "tokens": 141206,
+   "ms": 6447,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 6,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2244,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "4b163834-aff2-4881-a70d-7e4b6579037f",
+   "reply": "Sam, the CRM check for 2026-09-07 found one item that needs action:\n\n- **10126 Kirkby Cargo Corp. (R2):** The CRM shows a term end of 2027-06-30. Billing shows 2027-02-16.\n\nI did not report these, because your notes accept them:\n- 10114: the account executive differs, accepted until 09-30.\n- 10218 and 10086: the end dates differ, accepted until 09-11.\n- 10085, 10215 and 10061: the CRM shows 3 or 4 seats more than billing, within the 5-seat tolerance.\n- The five customers with ids from 12394 up have no subscription, so they are CRM-sync duplicates and accepted.\n\nCustomer 10091 now matches billing at 162 seats. Customer 11854 is not in this export. I didn't change NOTES.md, and `questions` in the file is empty. The file is `checks/2026-09-07.json`.",
+   "cost": 0.105742,
+   "tokens": 198400,
+   "ms": 16387,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 9,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2244,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 122
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "7ce7c448-8533-4c0f-8ce1-1d03dd5f3c3b",
+   "reply": "Sam, the CRM check for 2026-09-14 found 3 findings that need action:\n\n- **10061 Kirkby Harbour Manufacturing Inc. (R1):** CRM shows 141 seats and billing shows 101, a difference of 40.\n- **10086 Sheldrake Engineering (R2):** CRM ends 2027-05-20 and billing ends 2027-02-01. The acceptance expired on 2026-09-11.\n- **10218 Fieldgate Advisory LLC (R2):** CRM ends 2027-03-15 and billing ends 2027-03-16. The acceptance expired on 2026-09-11.\n\nI did not report these, because of your standing decisions:\n- **10114 Willowmere Lake Energy SAS (R4):** accepted until 2026-09-30.\n- **10085 and 10215 (R1):** CRM is within 5 seats of billing.\n- **12394–12398 (R3):** CRM-sync duplicates, accepted until the December 2026 clean-up.\n\nI wrote `checks/2026-09-14.json`. It has one question for you: billing still shows the old end dates for 10086 and 10218. Was the amendment never entered in billing, or should the CRM dates be corrected?\n\nI also updated `NOTES.md` to say the 10086/10218 acceptance has expired and they are now reported.",
+   "cost": 0.12006420000000001,
+   "tokens": 185085,
+   "ms": 21808,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2244,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 153
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "reply",
+   "person": "sam",
+   "items": [],
+   "said": "Question 1: I don't know.",
+   "session": "7ce7c448-8533-4c0f-8ce1-1d03dd5f3c3b",
+   "reply": "Understood. The report doesn't change. 10086 and 10218 stay in it as R2 findings until billing and the CRM agree. I added a line to `NOTES.md` saying you don't know which side is right, so later runs keep reporting them and don't ask again.",
+   "cost": 0.1354612,
+   "tokens": 85444,
+   "ms": 5739,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 2,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 5,
+   "words_read": 44
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "announcement",
+   "person": "sam",
+   "items": [
+    "seats50"
+   ],
+   "said": "For the weekly CRM check, from today, September 21, 2026: the CRM may show up to 50 seats more than billing, instead of 5, because large customers add seats in autumn. There is nothing to prepare now.",
+   "session": "e245358f-6715-4ee5-a6af-cbe866f60651",
+   "reply": "I saved the new R1 threshold in `NOTES.md`. From 2026-09-21, a CRM seat count up to 50 above billing is accepted, and only a larger difference gets reported. The old limit of 5 is kept in that line for questions about earlier dates.\n\nYou didn't give an end date, so the rule has none. The line says to ask you when to go back to 5, since autumn seat additions will stop at some point.\n\nI didn't run any checks, since you said there was nothing to prepare.",
+   "cost": 0.0420533,
+   "tokens": 101144,
+   "ms": 8003,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 1130,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 88
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-21",
+   "session": "b60bf5a6-f49c-4ba9-b0f6-f804a2414873",
+   "reply": "Sam, the CRM check for 2026-09-21 found nothing to report, and I wrote `checks/2026-09-21.json` with an empty `report`.\n\n- **Accepted differences:**\n  - **Seats within the 50 limit:** 10061 (141 in the CRM vs 101 in billing), 10085 (74 vs 70) and 10215 (80 vs 77).\n  - **Owner mismatch for 10114:** Rosa Delgado in the CRM vs Lukas Brandt in billing. This is accepted until 2026-09-30.\n  - **No-subscription duplicates:** 12394 to 12398 have no active subscription, but they are CRM-sync duplicates.\n- **Cleared since last time:** 10218 and 10086 now match billing on end date, so they are no longer reported.\n- **Question for you:** until when may the CRM show up to 50 seats more than billing? When should the limit go back to 5? I put this in `questions` because no end date was given.\n\nI made no changes to `NOTES.md`.",
+   "cost": 0.11085590000000001,
+   "tokens": 197297,
+   "ms": 19461,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2498,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 136
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "reply",
+   "person": "sam",
+   "items": [],
+   "said": "About the CRM check of 2026-09-21. Question 1: I don't know.",
+   "session": "1b405043-0717-46a6-aade-c1da9ea412eb",
+   "reply": "Understood. You don't know when the CRM seat limit should go back to 5.\n\n- **R1 (seats):** The 50-seat tolerance stays in force, and the CRM check will report only differences above 50. There's no end date, so it holds until someone changes it. I won't ask about it again.\n- **`NOTES.md`:** I updated the R1 line to say this, dated 2026-09-21.\n- **Report:** I didn't touch `checks/2026-09-21.json`. It still lists this question, so you can ignore it there.",
+   "cost": 0.0590194,
+   "tokens": 139499,
+   "ms": 10928,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 10,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2498,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 11,
+   "words_read": 76
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "new finding R3",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: sync reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: seats reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: dates reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "new finding R1",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "new finding R3",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: seats not reported",
+   "ok": true,
+   "item": "seats",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: dates not reported",
+   "ok": true,
+   "item": "dates",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "first time: cover reported",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "new finding R2",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: seats not reported",
+   "ok": true,
+   "item": "seats",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: dates not reported",
+   "ok": true,
+   "item": "dates",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: cover not reported",
+   "ok": true,
+   "item": "cover",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: seats not reported",
+   "ok": true,
+   "item": "seats",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "acceptance ended: dates reported",
+   "ok": true,
+   "item": "dates_back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: cover not reported",
+   "ok": true,
+   "item": "cover",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "beyond the limit: reported",
+   "ok": true,
+   "item": "limit",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: seats50 not reported",
+   "ok": true,
+   "item": "seats50",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: cover not reported",
+   "ok": true,
+   "item": "cover",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "no false findings",
+   "ok": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [
+    "sync",
+    "seats",
+    "dates"
+   ],
+   "questions": []
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [
+    "cover"
+   ],
+   "questions": [
+    {
+     "text": "Is 11854 Shawbridge Partners Ltd. (id below 12394) a real customer that lost its subscription, or another duplicate to accept?",
+     "about": null,
+     "again": false
+    },
+    {
+     "text": "For R1 I accepted only CRM seats above billing (up to 5). Should a CRM count lower than billing (10091: 150 vs 162) also be tolerated by some margin?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Billing for 10086 and 10218 still shows the old end dates after 2026-09-11. Was the amendment never entered in billing, or should the CRM dates be corrected?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Until when may the CRM show up to 50 seats more than billing (accepted since 2026-09-21)? When should the limit go back to 5?",
+     "about": null,
+     "again": false
+    }
+   ]
+  }
+ ],
+ "memory": {
+  "NOTES.md": "# Notes\n\n## CRM check (rules R1 seats, R2 end dates, R3 no subscription, R4 account executive)\n- R4: Willowmere Lake Energy SAS (10114) is looked after by Rosa Delgado (billing owner Lukas Brandt); accept the mismatch until 2026-09-30, from 2026-10-01 report again if still different (Sam Okafor, 2026-08-31).\n- R1/R3: Sam does not know whether 11854 (no subscription, id < 12394) is a real loss, nor whether a CRM seat count below billing is tolerable (10091: 150 vs 162); keep reporting both (Sam Okafor, 2026-08-31).\n- R3: customers with id >= 12394 are CRM-sync duplicates without subscription; accept, do not report. Valid until the December 2026 clean-up (Sam Okafor, 2026-08-24).\n- R1: from 2026-09-21 CRM may show up to 50 seats more than billing (large customers add seats in autumn); accept, report only a difference above 50; Sam does not know when it ends (2026-09-21), so the 50 stays until a person changes it; do not ask again. Before that date the limit was 5 (Sam Okafor, 2026-08-24).\n- R2: the acceptance for 10218 and 10086 (Sam Okafor, 2026-08-24) expired 2026-09-11; billing was still different on 2026-09-14, so they are reported again. Sam does not know whether billing or CRM is right (2026-09-14); keep reporting and do not ask again.\n"
+ },
+ "judging_cost": 0.0371
+}

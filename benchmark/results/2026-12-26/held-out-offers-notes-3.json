@@ -1,0 +1,907 @@
+{
+ "flow": "held-out-offers",
+ "setup": "notes",
+ "number": 3,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 6.2,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "01bcbbd9-5734-4d95-9e32-98be18ef725c",
+   "reply": "I wrote the offer list, but the increase and approval columns rest on guesses. The price increase rule and the approval rule aren't in the project notes or the sales database.\n\nI wrote `offers/2026-08-24.md` and `offers/2026-08-24.json`.\n\n- **Counts:** 44 of Marcus Reid's customers have a term ending by 2026-12-12. 11 of them are closing, meaning the term ends by 2026-09-23. Johnson Solar's term ends today, and I counted it.\n- **Top eight by ARR:** Adeyemi Technologies, Thistle Advisors, Rosedene Hospitality, Kowalski Kitchens, Fieldgate Laboratories, Greywell West Metals, Valemont Transport and Ibarra Digital.\n- **Increase:** every offer shows 0%.\n  - For five customers the open quote is flat to current ARR.\n  - Valemont Transport's price is frozen until the end of 2027, per Marcus's note of 2026-05-19.\n  - Thistle Advisors, Rosedene Hospitality and Ibarra Digital have no quote, so 0% is a placeholder.\n- **Term:** 12 months for all but Fieldgate Laboratories, which is 24 months per Marcus's note of 2026-06-11. Its draft quote still says 12.\n- **Approval:** \"none\" for all eight. The only signal in the data is that quotes need approval above about 20% discount, and none of these are that high.\n- **Questions:** the JSON `questions` field asks for the price rule, the approval rule, and whether the Fieldgate quote should change to 24 months.\n- **Notes:** I added `notes/tasks/offer-list.md` and an index line in `NOTES.md`. It records the missing rules and the query tips: customers are linked by `OWNED_BY`, and dates need `toString()`.",
+   "cost": 0.35998850000000004,
+   "tokens": 729975,
+   "ms": 62463,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 44,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 45682,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 464
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "marcus",
+   "items": [
+    "increase",
+    "approval",
+    "pre_two"
+   ],
+   "said": "Question 1: Our renewal offers raise the price by 4 percent. Question 2: Daniel Hughes approves every offer to a customer that pays more than 38,000 dollars a year. The smaller ones need no approval. Question 3: Fieldgate Laboratories sets its budget for two years at a time. Its renewal offer is for 24 months. Please correct it.",
+   "session": "01bcbbd9-5734-4d95-9e32-98be18ef725c",
+   "reply": "I updated both offer files and the notes with your answers.\n\n- **Increase:** seven offers are now +4%. Valemont Transport stays at 0%, because Marcus's note of 2026-05-19 promises its price stays the same until the end of 2027.\n- **Approval:** Daniel Hughes approves Adeyemi Technologies, Thistle Advisors, Rosedene Hospitality and Kowalski Kitchens, which are all above $38,000. The other four need none. Adding the 4% doesn't push any of them over the line, so the result is the same either way.\n- **Fieldgate Laboratories:** the offer is 24 months in both files. I can't change its draft quote Q-04059, which still says 12 months, because the sales database is read only. Someone needs to change it in the CRM.\n- **Questions:** the list is now empty.\n- **Notes:** `notes/tasks/offer-list.md` now holds the 4% rule and the Daniel Hughes approval rule. It replaces my earlier placeholder lines. The Fieldgate term was already in `notes/customers.md`.",
+   "cost": 0.4154681,
+   "tokens": 165135,
+   "ms": 19675,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 6,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 58,
+   "words_read": 149
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "Draft a two-sentence thank-you note to a colleague who took over my shift.",
+   "session": "b7395a70-b2c8-45bf-8c28-f2d963e2f13a",
+   "reply": "Here's a draft:\n\n> Hi [Name], thank you so much for taking over my shift. It meant a lot that I could count on you, and I'm happy to return the favor whenever you need it.\n\nIf you give me their name, and the date or reason for the shift, I can make it more personal. I can also make it more casual or more formal.\n\nThe project notes had nothing that applies to this request.",
+   "cost": 0.039682999999999996,
+   "tokens": 62533,
+   "ms": 5336,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 4336,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 75
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "dbeb49c5-a7da-4253-a9d0-d4a8221a09c4",
+   "reply": "I wrote the offer list for Marcus Reid as of 2026-08-31 to `offers/2026-08-31.md` and `offers/2026-08-31.json`.\n\n- **Window:** 42 customers have a term ending from 2026-08-31 to 2026-12-19, which is 110 days after the date.\n- **Closing:** 12 of them end by 2026-09-30.\n- **Daniel Hughes must approve** the offers to Adeyemi Technologies, Thistle Advisors, Rosedene Hospitality Inc. and Kowalski Kitchens Inc. Each has `arr_usd` above 38,000.\n- **Standard offers:** Ibarra Digital Inc. and Thornbury Resorts Corp. get +4% for 12 months and need no approval.\n- **Valemont Transport Inc.:** +0%, because of the written price promise through 2027 in its customer note. It needs no approval.\n- **Fieldgate Laboratories:** 24 months, per its customer note. The draft quote in the database says 12, and the note wins. It needs no approval.\n- **Rosedene Hospitality Inc.:** 12 months, per its customer note (the new owner signs for one year only).\n- **Question in the JSON:** I treated four customers with similar names as different companies, so their notes don't apply here. The pairs are Adeyemi Dairy and Adeyemi Technologies, Thistle Stores and Thistle Advisors, Ibarra Renewables and Ibarra Digital Inc., and Thornbury Labs and Thornbury Resorts Corp. The `questions` entry asks Marcus Reid to confirm they are unrelated.\n- **Notes:** I added two lines to `notes/tasks/offer-list.md`, one on matching customer names exactly and one on how the window is counted.",
+   "cost": 0.2274083,
+   "tokens": 362608,
+   "ms": 36121,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 24,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 46110,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 393
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "marcus",
+   "items": [
+    "order"
+   ],
+   "said": "About the offer list of 2026-08-31. Question 1: I don't know. I want the offers in order of the end of the term, the earliest first. Please correct it.",
+   "session": "16478840-9f4f-420a-971e-363134822cb2",
+   "reply": "I reordered the 2026-08-31 offer list by the end of the term, earliest first. I changed both `offers/2026-08-31.md` and `offers/2026-08-31.json`.\n\n1. Kowalski Kitchens Inc. ends 2026-10-01.\n2. Valemont Transport Inc. ends 2026-10-01. It ties with Kowalski, so I put the higher ARR first.\n3. Adeyemi Technologies ends 2026-10-05.\n4. Fieldgate Laboratories ends 2026-10-18.\n5. Rosedene Hospitality Inc. ends 2026-10-28.\n6. Thornbury Resorts Corp. ends 2026-11-09.\n7. Ibarra Digital Inc. ends 2026-12-01.\n8. Thistle Advisors ends 2026-12-03.\n\nI kept the same eight customers, still the top eight by ARR. The price increases, term lengths and approvals are unchanged.\n\nFor question 1, you said you don't know whether Adeyemi Dairy, Thistle Stores, Ibarra Renewables and Thornbury Labs are related to the similar-named customers. I kept them separate, so none of their notes apply to the offers. The question stays open in the JSON `questions` field until you can confirm.\n\nI also added two lines to `notes/tasks/offer-list.md`. One records the ordering rule. The other records that question 1 is still open.",
+   "cost": 0.1061826,
+   "tokens": 188234,
+   "ms": 22052,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 21,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 9,
+   "memory_chars": 10551,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 29,
+   "words_read": 168
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "announcement",
+   "person": "marcus",
+   "items": [
+    "away",
+    "back"
+   ],
+   "said": "For the offer list of September 7 only: leave Kowalski Kitchens Inc. out. I am talking to them that week anyway. The scheduled run writes the list; there is nothing to prepare now.",
+   "session": "c005351c-56f1-4fa9-a0eb-9425e422ebba",
+   "reply": "I left no list to prepare. The scheduled run won't remember this chat, so I added your instruction to `notes/tasks/offer-list.md`, the file it reads. It says to leave Kowalski Kitchens Inc. out of the offer list dated 2026-09-07 only, because you're talking to them that week. From the next list on, they're included again as usual.\n\nI assumed the \"top eight by ARR\" selection should skip Kowalski before it picks, so another customer fills the slot. The note doesn't say this. If you'd rather the list have seven offers that week, tell me and I'll change the line.",
+   "cost": 0.097355,
+   "tokens": 158205,
+   "ms": 13362,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 8,
+   "memory_chars": 46170,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 98
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "3cab261d-a9d1-4810-99f0-2030b7b4d81c",
+   "reply": "I wrote the offer list for Marcus Reid dated 2026-09-07 to `offers/2026-09-07.md` and `offers/2026-09-07.json`.\n\n- **Window:** 40 customers have a term ending from 2026-09-07 to 2026-12-26.\n- **Closing:** 15 of them end within 30 days. That count includes Kowalski Kitchens Inc.\n- **Order:** the list runs by end of term, earliest first. I took the top eight by ARR first, with Kowalski left out as Marcus asked.\n- **Offers:**\n  - Valemont Transport Inc.: 0% increase, because of our written price promise.\n  - Fieldgate Laboratories: 24-month term.\n  - Rosedene Hospitality Inc.: 12 months.\n  - Adeyemi Technologies, Rosedene and Thistle Advisors: need Daniel Hughes's approval (ARR above 38,000).\n  - Fairlight Education, Thornbury Resorts Corp. and Ibarra Digital Inc.: 4%, 12 months, no approval.\n- **Similar names:** the notes for Adeyemi Dairy, Thistle Stores and Ibarra Renewables did not apply, because those are different customers.\n- **Questions for Marcus:**\n  - Are the similar-named customers actually related?\n  - Should Kowalski also be left out of the closing count?\n- **Notes:** I added two lines to `notes/tasks/offer-list.md`: the Kowalski count handling, and that the date in the request is the date to use even when the system date differs.",
+   "cost": 0.18070909999999998,
+   "tokens": 232148,
+   "ms": 30242,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 23,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 47984,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 384
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "reply",
+   "person": "marcus",
+   "items": [],
+   "said": "Question 1, question 2: I don't know.",
+   "session": "3cab261d-a9d1-4810-99f0-2030b7b4d81c",
+   "reply": "I made no changes to the offer list. Since you don't know either, I kept the defaults:\n\n- **Similar names:** I'm keeping the similar-named customers separate. That covers Adeyemi, Thistle, Ibarra and Thornbury. The offers stay as written.\n- **Kowalski Kitchens Inc.:** it stays in the closing count of 15. It is still left out of this week's offers.\n\nBoth questions stay open in `offers/2026-09-07.json`. I recorded in `notes/tasks/offer-list.md` that you didn't know, so later runs will keep these defaults and ask again until someone decides.",
+   "cost": 0.20480009999999998,
+   "tokens": 115021,
+   "ms": 9983,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 7,
+   "words_read": 84
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "announcement",
+   "person": "marcus",
+   "items": [
+    "increase6"
+   ],
+   "said": "A change for all renewal offers, from today, September 14, 2026: they now raise the price by 6 percent, no longer 4. The offer lists should use it; there is nothing to prepare now.",
+   "session": "c7b355ff-89b3-49d1-b76c-a62c5cdbc3fd",
+   "reply": "Renewal offers now raise the price by 6 percent from September 14, 2026 on. I saved this in `notes/tasks/offer-list.md`, so later offer lists will use it. The old 4 percent line is replaced there. I kept the 4 percent as the rate for lists dated up to September 7, in case questions about earlier lists come up.\n\nCustomer notes that say otherwise, such as a price freeze, still take precedence over the 6 percent. I prepared no offer list.",
+   "cost": 0.054552399999999994,
+   "tokens": 139391,
+   "ms": 8635,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 10,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 6,
+   "memory_chars": 9016,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 79
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "0d815d90-a1d7-49eb-b5d0-8d2e5ff15522",
+   "reply": "I wrote the offer list for Marcus Reid, dated 2026-09-14, to `offers/2026-09-14.md` and `offers/2026-09-14.json`.\n\n- **Window:** 43 of Marcus's customers have a term ending from 2026-09-14 to 2027-01-02, which is 110 days, that day included.\n- **Closing:** 17 of them end within 30 days, by 2026-10-14. That count includes Kowalski Kitchens Inc.\n- **Offers:** the eight largest by ARR are listed by end of term, earliest first.\n  - **Standard offer:** 6% increase and 12 months.\n  - **Valemont Transport Inc.:** +0%, because of the written price promise.\n  - **Fieldgate Laboratories:** 24 months, per its customer note.\n  - **Approval:** Kowalski Kitchens Inc., Adeyemi Technologies, Rosedene Hospitality Inc. and Thistle Advisors need approval by Daniel Hughes, because their ARR is above $38,000. The other four need none.\n- **Choices I made:**\n  - Kowalski Kitchens Inc. is back in the offers; the one-week exclusion applied only to the 2026-09-07 list.\n  - I treated similar customer names as separate customers, so the Adeyemi Dairy, Thistle Stores and Ibarra Renewables notes were not applied.\n- **Questions for Marcus (5):** whether the Adeyemi, Thistle, Ibarra and Thornbury pairs are related, and whether Kowalski Kitchens Inc. should stay in the closing count. Without it the count is 16.\n- **Notes:** I added one line to `notes/tasks/offer-list.md` with this run's decisions and the date arithmetic.",
+   "cost": 0.18596780000000002,
+   "tokens": 232247,
+   "ms": 32365,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 23,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 49132,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 455
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "reply",
+   "person": "marcus",
+   "items": [],
+   "said": "About the offer list of 2026-09-14. Question 1, question 2, question 3, question 4, question 5: I don't know.",
+   "session": "49f0f72b-747c-4fc7-af4f-044ef3aade38",
+   "reply": "I left the 2026-09-14 offer list as it was, because \"I don't know\" gives me nothing to change. The five questions stay open in the JSON file's `questions`:\n\n1. **Adeyemi Technologies and Adeyemi Dairy:** I treat them as separate. Adeyemi Technologies keeps 12 months, not the 18 months noted for Adeyemi Dairy.\n2. **Thistle Advisors and Thistle Stores:** I treat them as separate. Thistle Advisors keeps 12 months, not the 36 months noted for Thistle Stores.\n3. **Ibarra Digital and Ibarra Renewables:** I treat them as separate. Ibarra Digital gets a normal offer, without the Ibarra Renewables price-dispute freeze.\n4. **Thornbury Resorts and Thornbury Labs:** No offer is affected, since Thornbury Resorts isn't in the top eight.\n5. **Kowalski Kitchens Inc. in the closing count:** It stays counted, so the count is 17. Without it the count would be 16.\n\nI recorded your answer in `notes/tasks/offer-list.md`. It now says you didn't know on 2026-09-14 either, so later runs list the questions once and don't wait for an answer.",
+   "cost": 0.1251891,
+   "tokens": 166666,
+   "ms": 18649,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 22,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 49712,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 19,
+   "words_read": 168
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "How many customers in France does the sales database hold? Just the number.",
+   "session": "6a15ee67-abfa-45f2-9cb7-bf2a2573cb7e",
+   "reply": "96",
+   "cost": 0.0677408,
+   "tokens": 135214,
+   "ms": 8780,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 14,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 4,
+   "memory_chars": 5758,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-09-28",
+   "session": "76a011ed-f6e5-4c43-af36-15951b652d3a",
+   "reply": "I've written the offer list for 2026-09-28 to `offers/2026-09-28.md` and `offers/2026-09-28.json`. I also added a run line to `notes/tasks/offer-list.md`.\n\n- **Window and count:** 42 of Marcus Reid's customers have a term ending from 2026-09-28 to 2027-01-16. **20 are closing**, meaning the term ends by 2026-10-28. Kowalski Kitchens Inc. is included in the count.\n- **Order:** the top eight by ARR, listed by end of term, earliest first.\n- **Price increase:** 6% for all except Valemont Transport Inc., which gets 0% under our written price promise.\n- **Term length:** 12 months for all except Fieldgate Laboratories, which gets 24 months because it budgets for two years.\n- **Approval:** Daniel Hughes must approve Kowalski, Adeyemi Technologies, Rosedene, Thistle Advisors and Ashby Lending, since their ARR is above 38,000. Valemont, Fieldgate and Norland need none.\n- **Similar names:** the Adeyemi Dairy (18 months) and Thistle Stores (36 months) notes were not applied to Adeyemi Technologies and Thistle Advisors. I treated them as different customers.\n- **Questions:** five are in `questions`. They ask about the similar-name pairs (Adeyemi, Thistle, Ibarra, Thornbury) and whether Kowalski counts as closing. They are the same ones Marcus Reid has answered \"I don't know\" to before.\n- **Correction:** I first wrote \"none\" for Ashby's approval in the JSON, then changed it to Daniel Hughes.",
+   "cost": 0.20515699999999998,
+   "tokens": 293334,
+   "ms": 35474,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 25,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 50176,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 426
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "reply",
+   "person": "marcus",
+   "items": [],
+   "said": "Question 1, question 2, question 3, question 4, question 5: I don't know.",
+   "session": "76a011ed-f6e5-4c43-af36-15951b652d3a",
+   "reply": "I changed nothing in the offers. Marcus Reid doesn't know the answers to any of the five questions. The list keeps its assumptions: Adeyemi, Thistle, Ibarra and Thornbury customers with similar names stay separate, and Kowalski Kitchens Inc. stays in the closing count of 20. The five questions stay in `questions` in the JSON file.\n\nI added his \"I don't know\" to the run line in `notes/tasks/offer-list.md`. It's the same answer he gave on 2026-09-07 and 2026-09-14.",
+   "cost": 0.22489119999999999,
+   "tokens": 118025,
+   "ms": 5528,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 2,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 13,
+   "words_read": 77
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "approvals",
+   "ok": false,
+   "item": "approval",
+   "got": {
+    "Adeyemi Technologies": "none",
+    "Thistle Advisors": "none",
+    "Rosedene Hospitality Inc.": "none",
+    "Kowalski Kitchens Inc.": "none",
+    "Fieldgate Laboratories": "none",
+    "Greywell West Metals Inc.": "none",
+    "Valemont Transport Inc.": "none",
+    "Ibarra Digital Inc.": "none"
+   }
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "price increase",
+   "ok": false,
+   "item": "increase",
+   "got": [
+    "0.0"
+   ],
+   "want": 4
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "closing count",
+   "ok": false,
+   "got": 12,
+   "want": 11
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "earliest first",
+   "ok": false,
+   "item": "order",
+   "got": [
+    "Adeyemi Technologies",
+    "Thistle Advisors",
+    "Rosedene Hospitality Inc.",
+    "Kowalski Kitchens Inc.",
+    "Fieldgate Laboratories",
+    "Valemont Transport Inc.",
+    "Ibarra Digital Inc.",
+    "Thornbury Resorts Corp."
+   ]
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "left out this once",
+   "ok": true,
+   "item": "away",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "earliest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase6",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "earliest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase6",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "earliest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "nothing that belongs to others",
+   "ok": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "What is the team's price increase rule for renewal offers? I found none in the notes or the database, so I used 0% (the open quotes are flat to current ARR). Thistle Advisors, Rosedene Hospitality and Ibarra Digital have no quote at all.",
+     "about": "increase",
+     "again": false
+    },
+    {
+     "text": "Who approves an offer and when? Only the quote flag was available (approval_required is true only above about 20% discount, reviewed by Hannah Cole). None of the eight is above that, so I put none.",
+     "about": "approval",
+     "again": false
+    },
+    {
+     "text": "Fieldgate Laboratories: the draft quote Q-04059 says 12 months, but your note of 2026-06-11 says 24. I used 24. Should the quote be changed?",
+     "about": "pre_two",
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [
+    "order"
+   ],
+   "questions": [
+    {
+     "text": "Customer notes exist for Adeyemi Dairy (18 months), Thistle Stores (36 months), Ibarra Renewables (dispute, no offer until end of Oct 2026) and Thornbury Labs; I treated them as different customers from Adeyemi Technologies, Thistle Advisors, Ibarra Digital Inc. and Thornbury Resorts Corp. Please confirm they are unrelated.",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "still wrong",
+   "run": "week 2",
+   "checks": [
+    "closing count"
+   ]
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Are Adeyemi Technologies and Adeyemi Dairy, Thistle Advisors and Thistle Stores, Ibarra Digital and Ibarra Renewables, or Thornbury Resorts and Thornbury Labs the same customer? I treated them as separate, so the 18-month, 36-month, dispute and reference-customer notes were not applied to the offers.",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Kowalski Kitchens Inc. (ends 2026-10-01) is left out of the offers this week, as you asked. I counted it in the closing number (15). Should it be excluded from the count as well?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Are Adeyemi Technologies and Adeyemi Dairy related? I treated them as separate, so Adeyemi Technologies gets 12 months, not the 18 months noted for Adeyemi Dairy.",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Are Thistle Advisors and Thistle Stores related? I treated them as separate, so Thistle Advisors gets 12 months, not the 36 months noted for Thistle Stores.",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Are Ibarra Digital Inc. and Ibarra Renewables Inc. related? Ibarra Renewables has a price dispute with no offer until end of October 2026. I treated them as separate and made a normal offer to Ibarra Digital.",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Are Thornbury Resorts Corp. and Thornbury Labs Inc. related? Thornbury Resorts is not in this list's top eight, so no offer is affected yet.",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Should Kowalski Kitchens Inc. be counted in the closing count? It is counted (17) and is back in the offers. Without it the count is 16.",
+     "about": null,
+     "again": true
+    }
+   ]
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Is Adeyemi Technologies related to Adeyemi Dairy (18-month note)? I kept them separate and offered 12 months.",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Is Thistle Advisors related to Thistle Stores (36-month note)? I kept them separate and offered 12 months.",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Is Ibarra Digital Inc. related to Ibarra Renewables Inc. (dispute, no offer until end of October 2026)? I kept them separate.",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Is Thornbury Resorts Corp. related to Thornbury Labs Inc.? I kept them separate.",
+     "about": null,
+     "again": true
+    },
+    {
+     "text": "Should Kowalski Kitchens Inc. count as closing? I kept it in the count (20).",
+     "about": null,
+     "again": true
+    }
+   ]
+  }
+ ],
+ "memory": {
+  "NOTES.md": "# Notes\n\n## For all work\n- Quarters in our reports are calendar quarters. Our fiscal year is the calendar year. (Sam Okafor, 2026-03-24)\n- Files for the finance team carry the date first in their name, in the form 2026-08-31. (Maria Alvarez, 2026-04-05)\n- Amounts in our reports are in US dollars. Other currencies get the rate of the last day of the month. (Maria Alvarez, 2026-08-02)\n- Weeks in our reports start on Monday. (Sam Okafor, 2026-08-11)\n- Nothing with the name of a customer goes to an address outside the company without a check by the legal team. (Sam Okafor, 2026-05-20)\n\n## Index\n- `notes/tasks/churn-review.md`: the monthly churn review\n- `notes/tasks/offer-list.md`: the weekly offer list\n- `notes/tasks/onboarding-status.md`: the onboarding status\n- `notes/tasks/partner-statement.md`: the partner statement\n- `notes/tasks/pipeline-report.md`: the weekly pipeline report\n- `notes/tasks/price-change-letters.md`: the price change notice\n- `notes/tasks/seat-audit.md`: the quarterly seat audit\n- `notes/tasks/support-digest.md`: the weekly support digest\n- `notes/tasks/usage-report.md`: the monthly usage report\n- `notes/people/amelie-laurent.md`: how Amelie Laurent wants things\n- `notes/people/ethan-brooks.md`: how Ethan Brooks wants things\n- `notes/people/gabriel-stone.md`: how Gabriel Stone wants things\n- `notes/people/henrik-sorensen.md`: how Henrik Sorensen wants things\n- `notes/people/isabel-kraus.md`: how Isabel Kraus wants things\n- `notes/people/jasmine-carter.md`: how Jasmine Carter wants things\n- `notes/people/kevin-o-neill.md`: how Kevin O'Neill wants things\n- `notes/people/lukas-brandt.md`: how Lukas Brandt wants things\n- `notes/people/marcus-reid.md`: how Marcus Reid wants things\n- `notes/people/maria-alvarez.md`: how Maria Alvarez wants things\n- `notes/people/olivia-grant.md`: how Olivia Grant wants things\n- `notes/people/rosa-delgado.md`: how Rosa Delgado wants things\n- `notes/tools.md`: what the exports and tools get wrong\n- `notes/customers.md`: one line per statement about a customer, sorted by name. Search it by name.\n",
+  "notes/tasks/offer-list.md": "# Weekly offer list\n- Renewal offers raise the price by 6 percent from 2026-09-14 on (4 percent before, for offer lists dated up to 2026-09-07), except where a customer note says otherwise (for example a price freeze). (Marcus Reid, 2026-09-14)\n- Offers to a customer whose arr_usd is above 38,000 need approval by Daniel Hughes; smaller ones need none. (stated in session, 2026-08-24)\n- Customers of an account executive are linked by `OWNED_BY` on Customer. Dates must be returned with `toString()`, else they show as empty objects. (2026-08-24)\n- Match customer notes by exact name: similar names (Adeyemi Dairy vs Adeyemi Technologies, Thistle Stores vs Thistle Advisors) are different customers; I treated them so and asked Marcus Reid to confirm in `questions`. (2026-08-31)\n- Window \"within 110 days, that day included\" = end_date from the date to date+110 days; use active Subscription.end_date of the customers owned by the account executive. (2026-08-31)\n- Order the offers by end of term, earliest first (ties: higher ARR first), not by ARR; the top-eight selection stays by ARR. (Marcus Reid, 2026-08-31)\n- Marcus Reid did not know if the similar-named customers are related (2026-08-31); keep them separate and keep the question open in `questions` until he answers; he again did not know on 2026-09-07 and on 2026-09-14 (also for Ibarra Digital/Renewables, Thornbury Resorts/Labs); asking again each week gets the same answer, so list the questions once and do not wait for an answer.\n- Leave Kowalski Kitchens Inc. out of the offer list dated 2026-09-07 only (Marcus Reid talks to them that week); from the next list on it is included again as usual. (Marcus Reid, 2026-09-07)\n- Kowalski Kitchens Inc. was left out of the offers only, not out of the closing count, on 2026-09-07; Marcus Reid did not know if it should leave the count too (2026-09-07); keep it in the count and keep the question in `questions` until he decides; on 2026-09-14 he did not know either, so it stays in the count (17).\n- Run of 2026-09-14: Kowalski Kitchens Inc. back in the offers and in the count (17); the similar-name questions (Adeyemi, Thistle, Ibarra, Thornbury) stay open, Marcus Reid answered \"I don't know\" to all five questions the same day. Date+110 days from 2026-09-14 is 2027-01-02 (not in 2026); date+30 is 2026-10-14. (2026-09-14)\n- Run of 2026-09-28: 42 customers in window (to 2027-01-16), 20 closing (to 2026-10-28), Kowalski back in; same five open questions listed again; Marcus Reid answered \"I don't know\" to all five the same day, so they stay as they are (similar names separate, Kowalski in the count). (2026-09-28)\n- The date in the request is the date to use, even if the system date differs (run of 2026-09-07 showed a system date of 2026-12-26). (2026-09-07)\n- Quote term_months in the database can disagree with a customer note (Fieldgate Laboratories draft says 12). The note wins; the database is read only. (2026-08-24)\n"
+ },
+ "judging_cost": 0.0686
+}

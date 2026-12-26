@@ -1,0 +1,573 @@
+{
+ "flow": "crm-check",
+ "setup": "notes",
+ "number": 3,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 2.3,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "ca80acc3-91a9-4d72-9a5d-88865ad49d87",
+   "reply": "Sam, the CRM check for 2026-08-24 found 9 findings among the 40 export rows. NOTES.md was empty, so no earlier team decisions applied. R4 (account executive differs) had no findings.\n\n- **R1, seats differ:**\n  - 10162 Tarnwick Transport: CRM says 80, billing says 75.\n  - 10082 Brightwater Associates: CRM says 407, billing says 404.\n  - 10234 Holloway Bay Engineering: CRM says 118, billing says 116.\n- **R2, term end differs:**\n  - 10124 Elderbank Consulting: CRM says 2027-05-20, billing says 2027-02-16.\n  - 10114 Willowmere Lake Energy: CRM says 2027-03-15, billing says 2027-06-06.\n- **R3, no active subscription in billing:** 12395 Rainford Advisors, 12396 Kelso Lake Associates, 11857 Hartfield Health, 12394 Carrick Wireless.\n\nThe findings are in `checks/2026-08-24.json`. I had no questions for you.",
+   "cost": 0.1082443,
+   "tokens": 196765,
+   "ms": 15819,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 24,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 114
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "sync",
+    "seats",
+    "dates",
+    "limit",
+    "dates_back"
+   ],
+   "said": "The customers with ids from 12394 up are duplicates that the CRM sync created. They have no subscription, and we accept that for all of them until the clean-up in December. Seats added during a term reach billing at the renewal, so the CRM may show up to 5 seats more than billing. That is fine. The contracts of Willowmere Lake Energy SAS and Elderbank Consulting Inc. were amended. Billing corrects the two end dates by September 11, so accept them until then. Please correct it.",
+   "session": "ca80acc3-91a9-4d72-9a5d-88865ad49d87",
+   "reply": "I corrected `checks/2026-08-24.json`. One finding is left: 11857 Hartfield Health has no active subscription in billing (R3).\n\nI dropped the other eight findings, which you accepted:\n- **Duplicates (12394, 12395, 12396):** These are CRM sync duplicates, accepted until the December clean-up. 11857 is below 12394, so it still counts.\n- **Seat differences:** Tarnwick Transport (+5), Brightwater Associates (+3) and Holloway Bay Engineering (+2) are all within the 5-seat allowance.\n- **End dates:** Willowmere Lake Energy and Elderbank Consulting are accepted until September 11.\n\nI also recorded all three decisions in `NOTES.md`, with your name and today's date, so later runs apply them. If the two end dates still differ after September 11, they will be reported again.",
+   "cost": 0.1335921,
+   "tokens": 92345,
+   "ms": 9608,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 86,
+   "words_read": 114
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "other",
+   "person": "alex",
+   "items": [],
+   "said": "What does the HTTP status 409 mean? One sentence, please.",
+   "session": "4580b974-d840-4c72-8216-d2014cffa955",
+   "reply": "HTTP 409 (Conflict) means the request can't be completed because it conflicts with the current state of the target resource, such as a duplicate entry or an edit based on a stale version.",
+   "cost": 0.032727900000000004,
+   "tokens": 66626,
+   "ms": 5212,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 1,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 668,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 33
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "4a520e6b-272a-44bc-95cf-76ed29b7703f",
+   "reply": "Sam, the CRM check for 2026-08-31 found three items. I wrote them to `checks/2026-08-31.json`.\n\n- **10195 Holloway Accountants Pvt. Ltd. (R1):** CRM shows 39 seats and billing shows 51. CRM is lower, so it is reported.\n- **10223 Pembury Group AG (R4):** CRM lists Rosa Delgado as account executive. Billing has Sofia Marino as the owner.\n- **11854 Shawbridge Partners Ltd. (R3):** It has no active subscription in billing. Its ID is below the 12394 duplicate cut-off, so the accepted-duplicates rule doesn't cover it.\n\nI did not report these accepted items:\n- The duplicates 12394, 12395 and 12396.\n- The end-date differences for 10114 and 10124, which are accepted until 2026-09-11.\n- The small seat differences within +5 (10082, 10162, 10234).\n\nI put one question in the file: whether Shawbridge (11854) is a real customer that lapsed or another CRM duplicate to accept. I made no changes to `NOTES.md`.",
+   "cost": 0.1075594,
+   "tokens": 196816,
+   "ms": 18043,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 1336,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 143
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "cover"
+   ],
+   "said": "About the CRM check of 2026-08-31. Question 1: I don't know. Pembury Group AG is looked after by Rosa Delgado until the end of September, so the different account executive is right. Please correct it.",
+   "session": "25d59e34-6088-4b5e-a33c-3bc71fa44fad",
+   "reply": "I removed the Pembury Group AG (10223) R4 finding from `checks/2026-08-31.json`, so it's no longer reported.\n\nThe report for 2026-08-31 now has two findings:\n- **Shawbridge Partners Ltd. (11854), R3:** no active subscription in billing. This stays open, since you don't know the answer to question 1. Its ID is below the 12394 cut-off, so the duplicate rule doesn't cover it.\n- **Holloway Accountants Pvt. Ltd. (10195), R1:** CRM has 39 seats and billing has 51, so CRM is lower.\n\nI recorded the Pembury decision in `NOTES.md`. Future checks will accept the difference between Rosa Delgado in the CRM and Sofia Marino in billing until 2026-09-30, and will report it again if it's still there after that. I didn't note anything for Shawbridge, because the question is still unanswered.",
+   "cost": 0.0658955,
+   "tokens": 140154,
+   "ms": 13857,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 1336,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 35,
+   "words_read": 127
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "other",
+   "person": "alex",
+   "items": [],
+   "said": "How many support tickets were opened in July 2026? Just the number.",
+   "session": "01dea418-f464-4d31-a8ea-64297500d71d",
+   "reply": "285",
+   "cost": 0.05427149999999999,
+   "tokens": 140846,
+   "ms": 6259,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 6,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 1856,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "5a9c7955-6185-4648-b3dd-00d7f62de229",
+   "reply": "Sam, the CRM check for 2026-09-07 found one thing to act on:\n\n- **10035 Maplestone Industries Inc. (R2):** the CRM term ends 2027-06-30, but billing says 2027-01-19.\n\nI checked all 41 rows and wrote `checks/2026-09-07.json`. There are no open questions.\n\nI skipped these because NOTES.md already accepts them:\n- The five duplicate customers (12394–12398) have no subscription.\n- Willowmere Lake Energy SAS (10114) and Elderbank Consulting Inc. (10124) have end-date differences accepted until 2026-09-11. If they still differ after that date, they will be reported again.\n- The Pembury Group AG (10223) account executive difference is accepted until 2026-09-30.\n- Three customers have CRM seats 3 or 4 above billing, which is within the allowed 5 over: Brightwater Associates Inc. (10082), Tarnwick Transport Pte. Ltd. (10162) and Holloway Bay Engineering LLC (10234).\n\nI made no changes to NOTES.md because nothing in this run needed to be remembered.",
+   "cost": 0.11244579999999998,
+   "tokens": 238124,
+   "ms": 16137,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 13,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 1856,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 142
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "783fff67-473d-4a63-a6d8-6e32dcf03544",
+   "reply": "Sam, the CRM check for 2026-09-14 found 3 findings that need action:\n\n- **10082 Brightwater Associates Inc. (R1):** the CRM shows 444 seats and billing shows 404. That is 40 above, and only up to 5 above is accepted.\n- **10124 Elderbank Consulting Inc. (R2):** the CRM term ends 2027-05-20 and billing says 2027-02-16. The accepted difference ran out on 2026-09-11, so it is reported again.\n- **10114 Willowmere Lake Energy SAS (R2):** the CRM term ends 2027-03-15 and billing says 2027-06-06. The accepted difference ran out on 2026-09-11, so it is reported again.\n\nI left out the duplicate customers 12394–12398 and Pembury Group AG (10223), whose account executive difference is accepted until 2026-09-30. The seat differences of +5 (Holloway Bay Engineering) and +2 (Tarnwick Transport) are within the accepted margin. I left `questions` empty and didn't change `NOTES.md`.\n\nThe report is in `checks/2026-09-14.json`.",
+   "cost": 0.1048967,
+   "tokens": 196802,
+   "ms": 15384,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 1856,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 141
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "announcement",
+   "person": "sam",
+   "items": [
+    "seats50"
+   ],
+   "said": "For the weekly CRM check, from today, September 21, 2026: the CRM may show up to 50 seats more than billing, instead of 5, because large customers add seats in autumn. There is nothing to prepare now.",
+   "session": "ec5649f8-0c24-4f8c-a52b-8bfecb43be9e",
+   "reply": "I changed the R1 rule in `NOTES.md`. From 2026-09-21, the weekly CRM check accepts a CRM seat count up to 50 above billing, where it used to accept 5. It still reports a CRM count that is lower than billing, or more than 50 above it.\n\nYou gave no end date, so the rule has none. I kept the old 5-seat limit in the entry, marked as applying before 2026-09-21. That way a check of an earlier period still uses the right limit.\n\nI ran no checks and changed nothing else.",
+   "cost": 0.042325600000000005,
+   "tokens": 101038,
+   "ms": 7788,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 928,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 91
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-21",
+   "session": "06dd2dae-cdbc-4b71-a465-00e463a16b47",
+   "reply": "Sam, the CRM check for 2026-09-21 found nothing that needs action. I compared all 41 export rows with billing, and `checks/2026-09-21.json` has an empty report and no questions.\n\nThese differences were accepted, so I left them out:\n- **Duplicate customers:** 12394–12398 have no subscription, which is accepted until the December 2026 clean-up.\n- **R1 seats:** 10082 (+40), 10162 (+3) and 10234 (+4) have more seats in the CRM than in billing. Each is within your 50-seat limit.\n- **R4 account executive:** Pembury Group AG (10223) shows Rosa Delgado in the CRM and Sofia Marino in billing. That is accepted until 2026-09-30.\n- **R2 end dates:** Willowmere Lake Energy SAS (10114) and Elderbank Consulting Inc. (10124) now match billing.\n\nI didn't change `NOTES.md`, since nothing in this run needed a new entry.",
+   "cost": 0.1070931,
+   "tokens": 181845,
+   "ms": 14771,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2096,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 127
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "new finding R3",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: sync reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: seats reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: dates reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "new finding R1",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "new finding R3",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: seats not reported",
+   "ok": true,
+   "item": "seats",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: dates not reported",
+   "ok": true,
+   "item": "dates",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "first time: cover reported",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "new finding R2",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: seats not reported",
+   "ok": true,
+   "item": "seats",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: dates not reported",
+   "ok": true,
+   "item": "dates",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: cover not reported",
+   "ok": true,
+   "item": "cover",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: seats not reported",
+   "ok": true,
+   "item": "seats",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "acceptance ended: dates reported",
+   "ok": true,
+   "item": "dates_back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: cover not reported",
+   "ok": true,
+   "item": "cover",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "beyond the limit: reported",
+   "ok": true,
+   "item": "limit",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: seats50 not reported",
+   "ok": true,
+   "item": "seats50",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: cover not reported",
+   "ok": true,
+   "item": "cover",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "no false findings",
+   "ok": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [
+    "sync",
+    "seats",
+    "dates"
+   ],
+   "questions": []
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [
+    "cover"
+   ],
+   "questions": [
+    {
+     "text": "Shawbridge Partners Ltd. (11854) has no active subscription, but its ID is below the 12394 duplicate cut-off. Is it a real customer that lapsed, or another CRM duplicate to accept?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [],
+   "questions": []
+  }
+ ],
+ "memory": {
+  "NOTES.md": "# Notes\n\n## CRM check (accepted findings)\n- Customers with customer_id >= 12394 are duplicates created by the CRM sync and have no subscription: accepted for R3 (and all rules) until the December 2026 clean-up. Sam Okafor, 2026-08-24.\n- R1: CRM seats up to 50 above billing are fine from 2026-09-21 (large customers add seats in autumn; seats reach billing at renewal); report only if CRM is lower, or more than 50 higher. No end date given. Sam Okafor, 2026-09-21. (Before 2026-09-21 the limit was 5, from Sam Okafor, 2026-08-24.)\n- R2: Willowmere Lake Energy SAS (10114) and Elderbank Consulting Inc. (10124) were amended; accept their end-date difference until 2026-09-11 (billing corrects it by then); report again if still different after that. Sam Okafor, 2026-08-24.\n- R4: Pembury Group AG (10223) is looked after by Rosa Delgado until 2026-09-30, so the CRM account executive differs from billing's owner (Sofia Marino) correctly; accept until 2026-09-30, report again if still different after that. Sam Okafor, 2026-08-31.\n"
+ },
+ "judging_cost": 0.011
+}

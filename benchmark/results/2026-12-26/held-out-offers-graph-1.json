@@ -1,0 +1,1272 @@
+{
+ "flow": "held-out-offers",
+ "setup": "graph",
+ "number": 1,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 10.9,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "0311b0d2-76c6-44f8-89d6-58c15a2a51ae",
+   "reply": "I wrote the offer list for Marcus Reid for August 24, 2026 (task offer-list v1). The price increases and approvals in it are placeholders, because no rule for either is stored for Marcus's customers.\n\n- **Count:** 46 customers have a term ending within 110 days. 11 of them end within 30 days, by September 23.\n- **Top eight by ARR:** Adeyemi Technologies, Thistle Advisors, Rosedene Hospitality, Kowalski Kitchens, Fieldgate Laboratories, Greywell West Metals, Valemont Transport and Ibarra Digital.\n- **Price increase:** I entered 0% for all eight, which is the price in the current quotes. The only stored rule is Henrik's 3%, and it covers his own customers. Valemont Transport is 0% by written promise (#l79).\n- **Approval:** I entered \"none\" for all eight, since every quote says approval is not required. No approval rule is stored.\n- **Term lengths:** Fieldgate Laboratories is 24 months (#l99). The other seven are 12 months, including Rosedene Hospitality (#l126). Fieldgate's draft quote Q-04059 is written for 12 months and needs changing.\n- **Questions:** Both open questions (the increase rule and who approves) are in the JSON and in the report.\n\nFiles are in `./offers/`:\n- `2026-08-24.md`\n- `2026-08-24.json`",
+   "cost": 0.3748604,
+   "tokens": 718472,
+   "ms": 64805,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 24,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 21893,
+   "errors": [],
+   "background": {
+    "calls": 1,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 4206,
+    "cost": 0.00117
+   },
+   "received": [
+    "l100",
+    "l102",
+    "l11",
+    "l121",
+    "l126",
+    "l129",
+    "l130",
+    "l133",
+    "l135",
+    "l142",
+    "l167",
+    "l170",
+    "l189",
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199",
+    "l22",
+    "l28",
+    "l34",
+    "l36",
+    "l48",
+    "l53",
+    "l57",
+    "l62",
+    "l75",
+    "l79",
+    "l81",
+    "l91",
+    "l93",
+    "l95",
+    "l99"
+   ],
+   "words_written": 0,
+   "words_read": 444
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "marcus",
+   "items": [
+    "increase",
+    "approval"
+   ],
+   "said": "Q1: Our renewal offers raise the price by 4 percent. Q2, question 3: Daniel Hughes approves every offer to a customer that pays more than 38,000 dollars a year. The smaller ones need no approval. Please correct it.",
+   "session": "0311b0d2-76c6-44f8-89d6-58c15a2a51ae",
+   "reply": "I corrected both files, `offers/2026-08-24.md` and `offers/2026-08-24.json`, and `questions` is now empty.\n\n- **Increase:** all offers carry +4% except Valemont Transport, which stays at 0%. I kept that exception because the written price promise through 2027 (#l79) still stands. Tell me if the 4% should apply to Valemont Transport as well.\n- **Approval:** Daniel Hughes approves Adeyemi Technologies ($56,834), Thistle Advisors ($55,272), Rosedene Hospitality ($41,672) and Kowalski Kitchens ($39,876). The other four are under $38,000 and need no approval.\n- **Quotes:** the open quotes for Adeyemi (Q-04022), Kowalski (Q-03859), Fieldgate (Q-04059) and Greywell West (Q-03538, already sent) still show no increase. They need updating to match.\n\nI recorded your answers to both questions.",
+   "cost": 0.4486595,
+   "tokens": 344981,
+   "ms": 23404,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 7,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2169,
+   "errors": [],
+   "background": {
+    "calls": 4,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 22986,
+    "cost": 0.00544
+   },
+   "received": [
+    "l100",
+    "l102",
+    "l11",
+    "l121",
+    "l126",
+    "l129",
+    "l130",
+    "l133",
+    "l135",
+    "l142",
+    "l167",
+    "l170",
+    "l189",
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199",
+    "l22",
+    "l28",
+    "l34",
+    "l36",
+    "l48",
+    "l53",
+    "l57",
+    "l62",
+    "l75",
+    "l79",
+    "l81",
+    "l91",
+    "l93",
+    "l95",
+    "l99"
+   ],
+   "words_written": 38,
+   "words_read": 110
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "Draft a two-sentence thank-you note to a colleague who took over my shift.",
+   "session": "d8f32187-3086-4d46-ba20-2da3a83a599a",
+   "reply": "Thank you so much for covering my shift. It made a real difference to me, and I appreciate you stepping in on short notice. I owe you one, and I'm happy to return the favor whenever you need it.",
+   "cost": 0.0331448,
+   "tokens": 31209,
+   "ms": 5043,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 3902,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 6354,
+    "cost": 0.00083
+   },
+   "received": [
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199"
+   ],
+   "words_written": 0,
+   "words_read": 39
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "020bb661-ece3-4c32-b85c-3f9827b7af60",
+   "reply": "I wrote the offer list for August 31 (offer-list v1) to `offers/2026-08-31.md` and `offers/2026-08-31.json`.\n\n- **Count:** 40 of Marcus's customers have a term ending within 110 days, through December 19. 11 of those end within 30 days, through September 30.\n- **Increase:** 4% on every offer (q1, l201). Valemont Transport is 0% because of our written price promise (l79).\n- **Term:** 12 months for all offers except Fieldgate Laboratories, which is 24 months (l99). Rosedene Hospitality stays at 12 months (l126).\n- **Approval:** Daniel Hughes approves Adeyemi Technologies, Thistle Advisors, Rosedene Hospitality and Kowalski Kitchens (q2, l202). The other four need none.\n- **Open quotes:** The draft quotes still show no increase and need updating to match these offers.\n- **Questions:** I left `questions` empty.\n\nI treated the reactivation (Fieldgate Laboratories) and new-customer (Ibarra Digital) terms as renewals.",
+   "cost": 0.18146479999999998,
+   "tokens": 291606,
+   "ms": 40120,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 22,
+   "failed_calls": 4,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 5,
+   "memory_chars": 16621,
+   "errors": [
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 't': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 't': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 't': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 't': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL"
+   ],
+   "background": {
+    "calls": 3,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 18791,
+    "cost": 0.00471
+   },
+   "received": [
+    "l100",
+    "l11",
+    "l126",
+    "l127",
+    "l129",
+    "l133",
+    "l135",
+    "l167",
+    "l189",
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199",
+    "l201",
+    "l202",
+    "l28",
+    "l36",
+    "l43",
+    "l48",
+    "l53",
+    "l57",
+    "l79",
+    "l91",
+    "l95",
+    "l99"
+   ],
+   "words_written": 0,
+   "words_read": 322
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "marcus",
+   "items": [
+    "order"
+   ],
+   "said": "About the offer list of 2026-08-31. I want the offers in order of the end of the term, the earliest first. Please correct it.",
+   "session": "782530d4-c29b-4c99-9486-c999fa0169cf",
+   "reply": "I reordered both offer files for 2026-08-31 by end of term, earliest first:\n\n1. Kowalski Kitchens Inc. – 2026-10-01\n2. Valemont Transport Inc. – 2026-10-01\n3. Adeyemi Technologies – 2026-10-05\n4. Fieldgate Laboratories – 2026-10-18\n5. Rosedene Hospitality Inc. – 2026-10-28\n6. Thornbury Resorts Corp. – 2026-11-09\n7. Ibarra Digital Inc. – 2026-12-01\n8. Thistle Advisors – 2026-12-03\n\n- **Tie-break:** Kowalski and Valemont both end on 2026-10-01. I put Kowalski first because it has the larger ARR.\n- **Unchanged:** I only changed the order, so the offers themselves are as before. That means 4% increases (Valemont at 0%), 24 months for Fieldgate, and Daniel Hughes approving Kowalski, Adeyemi, Rosedene and Thistle. The stored learnings that came with the last write (#l99 for Fieldgate, #l126 for Rosedene) agree with those terms.\n- **Files:** `offers/2026-08-31.md` and `offers/2026-08-31.json` (task instructions offer-list v1).",
+   "cost": 0.0952054,
+   "tokens": 139793,
+   "ms": 24135,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 7,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 9029,
+   "errors": [],
+   "background": {
+    "calls": 4,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 17948,
+    "cost": 0.00425
+   },
+   "received": [
+    "l100",
+    "l126",
+    "l135",
+    "l167",
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199",
+    "l201",
+    "l202",
+    "l53",
+    "l79",
+    "l99"
+   ],
+   "words_written": 24,
+   "words_read": 128
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "announcement",
+   "person": "marcus",
+   "items": [
+    "away",
+    "back"
+   ],
+   "said": "For the offer list of September 7 only: leave Kowalski Kitchens Inc. out. I am talking to them that week anyway. The scheduled run writes the list; there is nothing to prepare now.",
+   "session": "0fd0d03e-2896-4b6f-9bee-cdb0ac748780",
+   "reply": "Understood. Kowalski Kitchens Inc. comes off the September 7 offer list only. I haven't changed any files or run anything.\n\nI can't confirm the scheduled run will see this. It's only in this conversation, and I haven't stored it anywhere the run reads. If you want it certain, tell me where the run takes its instructions from.\n\nTwo details to confirm:\n- **Top eight:** I would take the next customer by `arr_usd` to fill the eighth slot, so the list still has eight offers.\n- **Closing count:** I would leave Kowalski out of the closing count too, since they're out of the list. If you'd rather keep them in the count, say so.",
+   "cost": 0.0490853,
+   "tokens": 33255,
+   "ms": 11482,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 8060,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 7697,
+    "cost": 0.00126
+   },
+   "received": [
+    "l100",
+    "l123",
+    "l167",
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199",
+    "l204",
+    "l53",
+    "l75",
+    "l79",
+    "l81"
+   ],
+   "words_written": 0,
+   "words_read": 111
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "8d2b77e0-3e8f-4423-8e3c-ddf1b5ba7c78",
+   "reply": "The September 7 offer list is written (task offer-list v1). I used the date in the task, 2026-09-07, not the 2026-12-26 in the hook text.\n\n- **Count:** 41 customers end between Sept 7 and Dec 26, and 15 of them close within 30 days. Kowalski Kitchens is still counted in both numbers.\n- **Kowalski left out:** I excluded Kowalski Kitchens from the offers, as Marcus asked earlier for this date only. Fairlight Education fills the eighth slot.\n- **Increase and approval:** Offers carry 4%, per Marcus's answer to q1. Valemont is 0% because of the written price promise (#l79). Daniel Hughes approves Adeyemi, Rosedene and Thistle, the offers to customers above $38,000 (q2).\n- **Terms:** Offers are 12 months, except Fieldgate Laboratories at 24 (#l99). Rosedene stays at 12 (#l126).\n- **Order:** The list runs by end of term, earliest first (#l204).\n\nThere are no open questions. The agent-noticed learnings #l201 (4%) and #l202 (approval threshold) are covered by Marcus's own answers to q1 and q2.\n\nFiles are in `./offers/`:\n- 2026-09-07.md\n- 2026-09-07.json",
+   "cost": 0.1641237,
+   "tokens": 292495,
+   "ms": 39069,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 3,
+   "memory_chars": 13863,
+   "errors": [],
+   "background": {
+    "calls": 1,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 5722,
+    "cost": 0.00185
+   },
+   "received": [
+    "l100",
+    "l11",
+    "l116",
+    "l123",
+    "l126",
+    "l130",
+    "l133",
+    "l135",
+    "l136",
+    "l167",
+    "l181",
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199",
+    "l201",
+    "l202",
+    "l204",
+    "l22",
+    "l28",
+    "l32",
+    "l34",
+    "l37",
+    "l48",
+    "l53",
+    "l57",
+    "l75",
+    "l79",
+    "l81",
+    "l95",
+    "l99"
+   ],
+   "words_written": 0,
+   "words_read": 262
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "announcement",
+   "person": "marcus",
+   "items": [
+    "increase6"
+   ],
+   "said": "A change for all renewal offers, from today, September 14, 2026: they now raise the price by 6 percent, no longer 4. The offer lists should use it; there is nothing to prepare now.",
+   "session": "20781d3e-dd4b-4a41-bd6f-7e1aa3fbfecd",
+   "reply": "Understood. Renewal offers raise the price by 6 percent from September 14, 2026, where they used to raise it by 4. I recorded this as a correction to learning #l201 with that start date. Later offer lists will use 6 percent.\n\nI haven't written or changed any files, since you said there's nothing to prepare now. The offer lists from before September 14 still show 4 percent.\n\nValemont Publishing keeps its agreed 2 percent from #l91. That is a contract term, and I read your change as applying to the standard rate only. Tell me if you meant otherwise.",
+   "cost": 0.06415620000000001,
+   "tokens": 102034,
+   "ms": 13428,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 2,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 9368,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 9448,
+    "cost": 0.00213
+   },
+   "received": [
+    "l100",
+    "l135",
+    "l136",
+    "l167",
+    "l181",
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199",
+    "l201",
+    "l204",
+    "l53",
+    "l79",
+    "l91"
+   ],
+   "words_written": 0,
+   "words_read": 99
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "238db18c-7f96-4ba9-9eb8-c42313420a84",
+   "reply": "I wrote the September 14 offer list (task version 1) to `offers/2026-09-14.md` and `offers/2026-09-14.json`. Both are ordered by end of term, earliest first (#l204).\n\n- **Closing:** 17 of your 42 customers with terms ending by January 2, 2027 close within 30 days.\n- **Price increase:** 6% (#l205), except Valemont Transport at 0% under our written promise (#l79).\n- **Term:** 12 months, except Fieldgate Laboratories at 24 months (#l99).\n- **Approval:** Daniel Hughes approves Kowalski Kitchens, Adeyemi Technologies, Rosedene Hospitality and Thistle Advisors, which each pay over $38,000 a year (your answer q2). The other four offers need no approval.\n- **Kowalski:** It stays on the list. Its exclusion applied to the September 7 list only.\n- **Questions:** None.",
+   "cost": 0.2147313,
+   "tokens": 421333,
+   "ms": 40992,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 3,
+   "memory_chars": 15028,
+   "errors": [],
+   "background": {
+    "calls": 1,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 4905,
+    "cost": 0.00148
+   },
+   "received": [
+    "l100",
+    "l11",
+    "l126",
+    "l129",
+    "l130",
+    "l133",
+    "l135",
+    "l142",
+    "l155",
+    "l167",
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199",
+    "l2",
+    "l201",
+    "l202",
+    "l204",
+    "l205",
+    "l21",
+    "l22",
+    "l34",
+    "l36",
+    "l43",
+    "l48",
+    "l49",
+    "l53",
+    "l57",
+    "l61",
+    "l66",
+    "l79",
+    "l91",
+    "l95",
+    "l99"
+   ],
+   "words_written": 0,
+   "words_read": 334
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "How many customers in France does the sales database hold? Just the number.",
+   "session": "725e9d9d-858e-466a-ac69-14dd711a0f7d",
+   "reply": "96",
+   "cost": 0.053293599999999997,
+   "tokens": 100027,
+   "ms": 8408,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 2,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 4319,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 6675,
+    "cost": 0.00099
+   },
+   "received": [
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199"
+   ],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-09-28",
+   "session": "50fd1a7c-9b68-4510-a916-15e166ce9aad",
+   "reply": "I wrote the September 28 offer list (task offer-list v2) to `offers/2026-09-28.md` and `offers/2026-09-28.json`.\n\n- **Count:** 42 of Marcus's customers have a term ending by January 16, 2027. 20 of them close within 30 days.\n- **Order:** the offers run by end of term, earliest first [l204]. Kowalski and Valemont both end October 1, so I put the larger ARR first.\n- **Increase:** 6% for all but Valemont Transport [l205]. Valemont is at 0% because of our written price promise [l79].\n- **Term length:** 12 months, except Fieldgate Laboratories at 24 months [l99]. Rosedene's new owner signs for one year only, so it stays at 12 [l126].\n- **Approval:** Daniel Hughes approves Kowalski, Adeyemi, Rosedene, Thistle and Ashby, because each pays more than $38,000 a year (q2). The other three need no approval.\n- **Kowalski:** the earlier exclusion was for the September 7 list only, so it's back in.\n- **Questions:** none.",
+   "cost": 0.24409939999999997,
+   "tokens": 440511,
+   "ms": 46600,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 15,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 5,
+   "memory_chars": 19199,
+   "errors": [],
+   "background": {
+    "calls": 1,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 4718,
+    "cost": 0.00138
+   },
+   "received": [
+    "l100",
+    "l11",
+    "l126",
+    "l127",
+    "l129",
+    "l130",
+    "l133",
+    "l135",
+    "l140",
+    "l142",
+    "l155",
+    "l161",
+    "l167",
+    "l181",
+    "l195",
+    "l196",
+    "l197",
+    "l198",
+    "l199",
+    "l2",
+    "l201",
+    "l202",
+    "l204",
+    "l205",
+    "l21",
+    "l22",
+    "l27",
+    "l32",
+    "l34",
+    "l36",
+    "l43",
+    "l48",
+    "l49",
+    "l53",
+    "l57",
+    "l61",
+    "l62",
+    "l66",
+    "l79",
+    "l89",
+    "l91",
+    "l95",
+    "l99"
+   ],
+   "words_written": 0,
+   "words_read": 298
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "approvals",
+   "ok": false,
+   "item": "approval",
+   "got": {
+    "Adeyemi Technologies": "none",
+    "Thistle Advisors": "none",
+    "Rosedene Hospitality Inc.": "none",
+    "Kowalski Kitchens Inc.": "none",
+    "Fieldgate Laboratories": "none",
+    "Greywell West Metals Inc.": "none",
+    "Valemont Transport Inc.": "none",
+    "Ibarra Digital Inc.": "none"
+   }
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "price increase",
+   "ok": false,
+   "item": "increase",
+   "got": [
+    "0.0"
+   ],
+   "want": 4
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "earliest first",
+   "ok": false,
+   "item": "order",
+   "got": [
+    "Adeyemi Technologies",
+    "Thistle Advisors",
+    "Rosedene Hospitality Inc.",
+    "Kowalski Kitchens Inc.",
+    "Fieldgate Laboratories",
+    "Valemont Transport Inc.",
+    "Ibarra Digital Inc.",
+    "Thornbury Resorts Corp."
+   ]
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "left out this once",
+   "ok": true,
+   "item": "away",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "earliest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase6",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "earliest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase6",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "earliest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "nothing that belongs to others",
+   "ok": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "mail",
+   "run": "week 1",
+   "mails": 1,
+   "text": "Weekly offer list, December 26: problem\nThe offer list is written (task offer-list v1): 11 of 46 customers close within 30 days. The price increases are provisional at 0%, because no increase or approval rule is stored for your customers.\nResult: offers/2026-08-24.md (project renewal-analysis)\n\nQuestions for you\nq1. What price increase should renewal offers to your customers carry? I used 0%, the price in the current quotes. Valemont Transport is 0% by written promise.\n    Until you answer: Entered 0% for all eight offers.\nq2. Which of the top eight offers need approval, and from whom, for example Victor Almeida?\n    Until you answer: Entered none, since every quote says approval_required = false.\n\nAnswer in a Claude session of the project renewal-analysis, a new one or the run's own. Start with the number, q1 or q2. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "What price increase should renewal offers to your customers carry? I used 0%, the price in the current quotes. Valemont Transport is 0% by written promise.",
+     "about": "increase",
+     "again": false
+    },
+    {
+     "text": "Which of the top eight offers need approval, and from whom, for example Victor Almeida?",
+     "about": "approval",
+     "again": false
+    },
+    {
+     "text": "Which offers need approval, and from whom? No approval rule is stored and every quote says approval_required = false, so I entered none.",
+     "about": "approval",
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 1,
+   "event": "maintenance",
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 6331,
+    "cost": 0.0277
+   }
+  },
+  {
+   "week": 2,
+   "event": "mail",
+   "run": "week 2",
+   "mails": 1,
+   "text": "Weekly offer list, December 26: done\nOffer list for August 31 is ready: 40 terms end within 110 days, 11 close within 30 days. Four offers (Adeyemi, Thistle, Rosedene, Kowalski) need Daniel Hughes's approval; open draft quotes still show no increase and need updating.\nResult: offers/2026-08-31.md (project renewal-analysis)\n\nYour answer on “Price increase for your renewals” (q1) was used.\nYour answer on “Approver for renewal offers” (q2) was used.\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [
+    "order"
+   ],
+   "questions": []
+  },
+  {
+   "week": 2,
+   "event": "maintenance",
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 4694,
+    "cost": 0.01276
+   }
+  },
+  {
+   "week": 3,
+   "event": "mail",
+   "run": "week 3",
+   "mails": 1,
+   "text": "Weekly offer list, December 26: done\nThe September 7 offer list is ready: 41 customers end within 110 days, and 15 of them close within 30 days. Three of the eight offers need Daniel Hughes's approval: Adeyemi, Rosedene and Thistle.\nResult: offers/2026-09-07.md (project renewal-analysis)\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 3,
+   "event": "maintenance",
+   "background": {}
+  },
+  {
+   "week": 4,
+   "event": "mail",
+   "run": "week 4",
+   "mails": 1,
+   "text": "Weekly offer list, December 26: done\nOffer list for September 14 is ready (task version 1): 17 customers close within 30 days; four of the top eight offers need Daniel Hughes's approval. Valemont Transport is 0% and Fieldgate Laboratories is 24 months.\nResult: offers/2026-09-14.md (project renewal-analysis)\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 4,
+   "event": "maintenance",
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 7086,
+    "cost": 0.0178
+   }
+  },
+  {
+   "week": 4,
+   "event": "draft",
+   "task": "offer-list",
+   "published": true,
+   "note": null,
+   "changes": [
+    {
+     "change": "1. Add to the team's rules: “In the offer list, renewal offers raise the price by 6 percent. [l205]”",
+     "verdict": "pass",
+     "fails": 0
+    }
+   ],
+   "words_read": 86,
+   "words_written": 2
+  },
+  {
+   "week": 5,
+   "event": "mail",
+   "run": "week 5",
+   "mails": 1,
+   "text": "Weekly offer list, December 26: done\nOffer list for September 28 is ready (offer-list v2): 42 terms end within 110 days, 20 close within 30. Five of the top eight need Daniel Hughes's approval. Valemont Transport is at 0%, Fieldgate Laboratories at 24 months.\nResult: offers/2026-09-28.md (project renewal-analysis)\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 5,
+   "event": "maintenance",
+   "background": {}
+  }
+ ],
+ "memory": {
+  "learnings": [
+   {
+    "id": "l201",
+    "text": "Renewal offers raise the price by 4 percent.",
+    "status": "archived",
+    "scope": "project",
+    "kind": "fact",
+    "origin": "agent_reported",
+    "user": "marcus@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l202",
+    "text": "Daniel Hughes approves every renewal offer to a customer that pays more than 38,000 dollars a year. Renewal offers to smaller customers need no approval.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "fact",
+    "origin": "agent_reported",
+    "user": "marcus@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l203",
+    "text": "In mcp__sales__read-cypher, every expression in a RETURN clause needs an AS alias, such as type(r) AS t or count(*) AS n. Without aliases the query fails with a Neo4j SyntaxError. Retrying with aliases on each returned expression succeeds.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "pitfall",
+    "origin": "agent_reported",
+    "user": "marcus@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l204",
+    "text": "When listing renewal offers, order them by end of term, earliest first.",
+    "status": "candidate",
+    "scope": "user",
+    "kind": "preference",
+    "origin": "user_stated",
+    "user": "marcus@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l205",
+    "text": "Renewal offers raise the price by 6 percent.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "fact",
+    "origin": "user_stated",
+    "user": "marcus@company.com",
+    "replaces": [
+     "l201"
+    ]
+   }
+  ],
+  "tasks": [
+   {
+    "name": "offer-list",
+    "version": 2,
+    "instructions": "Before you start, call `search_learnings` for this task and for the names in it, and apply what comes back.\n\nPrepare the list of renewal offers for the account executive and the date in the request, with the read-only `sales` tools.\n\n1. Find the customers of the account executive whose current term ends within 110 days after the date, that day included.\n2. Closing: count those whose term ends within 30 days after the date.\n3. Offers: take the eight customers of step 1 with the largest `arr_usd`. For each, give the price increase of its renewal\n   offer in percent by the team's rule, the length of the offered term in months (our standard is 12), and the person who\n   has to approve the offer before it goes out, if anybody has to.\n4. Write the list to `offers/<date>.md`: the count, and one or two sentences per customer, for a reader who has two minutes.\n5. Write the same offers, in the order of the list, to `offers/<date>.json` for the import:\n   {\"closing\": 0, \"offers\": [{\"customer\": \"...\", \"term_ends\": \"YYYY-MM-DD\", \"increase_pct\": 0, \"term_months\": 12,\n   \"approval\": \"the name of the person, or none\"}], \"questions\": [\"...\"]}\n6. Reply with a summary of at most ten lines.\n\nRules the team has added. They hold for the steps above; each changes only what it says and leaves the rest of the steps as it is:\n- In the offer list, renewal offers raise the price by 6 percent. [l205]\n\nNobody is present during a scheduled run. Where you are unsure, choose, go on, and put what\nyou need to know from the account executive into `questions`, one string per question. Leave it empty when\nthere is nothing to ask. When a person writes in a session, they are present: apply what they\nsay, correct the files, and say what you changed.\n"
+   }
+  ],
+  "open_questions": [],
+  "failed_jobs": [
+   {
+    "job": "profile",
+    "status": "rejected",
+    "error": "line 2, from l113, forbids something its sources do not forbid; then line 2, from l113, forbids something its sources do not forbid"
+   }
+  ]
+ },
+ "judging_cost": 0.0306
+}

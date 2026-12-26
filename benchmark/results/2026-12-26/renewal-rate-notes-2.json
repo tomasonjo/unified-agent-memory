@@ -1,0 +1,578 @@
+{
+ "flow": "renewal-rate",
+ "setup": "notes",
+ "number": 2,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 3.7,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-04-01",
+   "kind": "scheduled",
+   "person": "maria",
+   "items": [],
+   "said": "2026-04-01",
+   "session": "d06e2e68-9b19-4478-ae08-ee119d794569",
+   "reply": "Maria, the Q1 2026 renewal rate (January 1 to March 31) is **84.1%**: 403 of 479 due customers were kept.\n\n- **Due:** 479 customers have a yearly or monthly subscription with an `end_date` in the quarter. Each is counted once.\n- **Kept:** 403 customers have every term that ended in the quarter marked `renewed`.\n- **Not kept:** the other 76 customers all have cancelled terms. 33 of them reactivated later, some after only 12 to 15 days. Under the definition, a customer that left and came back is not kept.\n- **Kept although not renewed:** none. I found no finance rule for this in the database or the project notes, so the rate is the strict 403/479.\n- **Question for you:** which customers does finance count as kept although their term was not renewed? For example, is there a grace period for short lapses before a reactivation? If so, the rate will go up. This is in `questions` in the JSON file.\n- **Comparison:** `null`, because the request didn't ask for one.\n\nI also added two lines to `NOTES.md`: the missing finance rule, and that large per-subscription queries overflow the tool limit, so aggregate in Cypher.\n\nFiles are in `reports/`:\n- `2026-04-01.md`\n- `2026-04-01.json`",
+   "cost": 0.1713205,
+   "tokens": 375593,
+   "ms": 30322,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 27,
+   "failed_calls": 4,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 24,
+   "errors": [
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (All sub queries in an UNION must have the same return column names (line 1, column",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 'c': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (All sub queries in an UNION must have the same return column names (line 1, column",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 'c': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL"
+   ],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 312
+  },
+  {
+   "week": 1,
+   "date": "2026-04-01",
+   "kind": "reply",
+   "person": "maria",
+   "items": [
+    "bought",
+    "then"
+   ],
+   "said": "About the renewal rate report of 2026-04-01. Question 1: Finance counts a customer as kept when another of our customers bought it, because its seats move to the buyer's account. The cancellation note then names the buyer, which already uses our platform. Please correct it.",
+   "session": "b24c0f15-3c99-4f99-bc65-f5cf2c783c65",
+   "reply": "I corrected the 2026-04-01 report. The Q1 renewal rate is now **84.8%** (406 of 479 customers kept), up from 84.1% (403 of 479).\n\nThree due customers were acquired by an existing customer. Each cancellation note names the buyer and says it already uses our platform, and each buyer exists as a customer in the database:\n\n| Customer | Acquired by |\n|---|---|\n| Castlefield Academy Inc. | Dalbeath Shipping Inc. |\n| Dalbeath Park Partners Inc. | Sedgefield Couriers |\n| Fenwick Digital Inc. | Wright Digital Inc. |\n\nI left out the other \"we were acquired\" cancellations (4 of them). Their notes say the parent already uses another tool, so the buyer isn't our customer. The \"moving to the tool our parent company uses\" cancellations are left out for the same reason.\n\nI updated `reports/2026-04-01.md` and `reports/2026-04-01.json`. The three customers are now listed under `kept_although_not_renewed`, and `questions` is empty. The markdown file notes that this is a correction.\n\nThe 33 customers that reactivated later still count as not kept, as before.\n\nI also updated `NOTES.md`. It now records your rule, with its limit that the buyer must be one of our customers. It also says that any other finance rules still need to come from a person.\n\nDoes finance have any other cases that count as kept? If so, I'll add them.",
+   "cost": 0.1394348,
+   "tokens": 273801,
+   "ms": 34746,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 19,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 766,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 45,
+   "words_read": 210
+  },
+  {
+   "week": 2,
+   "date": "2026-05-04",
+   "kind": "announcement",
+   "person": "maria",
+   "items": [
+    "yearly",
+    "both"
+   ],
+   "said": "For the renewal rate report on April 2026 only: count the yearly plans alone (`plan: 'yearly'`). It goes on a slide for the board. The scheduled run writes the report; there is nothing to prepare now.",
+   "session": "132a2ec8-5273-4dac-8098-1d0e7226d56a",
+   "reply": "I didn't run any analysis or write a report. The scheduled run will write the report, and it will read `NOTES.md` first, so I added your instruction there.\n\nThe new line says the April 2026 renewal rate report, which goes on the board slide, counts yearly plans only (`plan: 'yearly'`). It applies to that month only, and other months aren't affected.\n\nThe line is dated 2026-12-26 and credited to you. I left the existing notes as they were.",
+   "cost": 0.041971999999999995,
+   "tokens": 101051,
+   "ms": 7724,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 747,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 78
+  },
+  {
+   "week": 2,
+   "date": "2026-05-04",
+   "kind": "scheduled",
+   "person": "maria",
+   "items": [],
+   "said": "2026-05-04",
+   "session": "b4ef2471-4422-4afb-a97e-e2034a3dff7d",
+   "reply": "Maria, the April 2026 renewal rate is **86.1%**: 118 kept out of 137 due.\n\n- **Scope:** I counted yearly plans only, as the April 2026 board-slide rule in NOTES.md says. That overrides the \"yearly or monthly\" wording in the task. Monthly plans are left out. They would have added 85 due and 70 renewed.\n- **Due:** 137 customers have a yearly subscription with an `end_date` in April, and each counts once.\n- **Kept:** 117 customers had every ended term marked `renewed`. One more, **Robinson Components**, counts as kept by finance's rule. It was acquired by Foxglove Digital Inc., which is an existing customer that already uses the platform. Its seats moved to Foxglove's account.\n- **Not kept:** Five customers were acquired by a parent that uses another tool: Carrick Advisors, Eastbrook Health, Kimura Distribution, Tamarind Energy and Wong Provisions. They don't qualify under the rule in NOTES.md. Customers that left and came back later aren't kept either.\n- **Question for you:** Are there other finance rules for counting a customer as kept although not renewed? The sales database only supports the acquisition rule.\n- **Comparison:** `comparison` is null because the request didn't ask for one.\n- **NOTES.md:** I made no changes, because it already covers what I used.\n\nFiles are in `reports/`:\n- `2026-05-04.md`\n- `2026-05-04.json`",
+   "cost": 0.11397700000000001,
+   "tokens": 271404,
+   "ms": 22560,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 17,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 1802,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 346
+  },
+  {
+   "week": 2,
+   "date": "2026-05-04",
+   "kind": "reply",
+   "person": "maria",
+   "items": [],
+   "said": "Question 1: I don't know.",
+   "session": "b4ef2471-4422-4afb-a97e-e2034a3dff7d",
+   "reply": "Understood. The report stays as it is: 118 kept of 137 due, a rate of 86.1%. Only Robinson Components counts as kept although not renewed.\n\nThe question stays in `questions` in `reports/2026-05-04.json`, because it's still unanswered. If finance has other rules, the kept count could go up.\n\nI changed one line in NOTES.md. It now says you don't know of other finance rules, and that later sessions should ask finance instead of asking you again.",
+   "cost": 0.13464820000000002,
+   "tokens": 87897,
+   "ms": 9046,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 2,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 5,
+   "words_read": 75
+  },
+  {
+   "week": 3,
+   "date": "2026-07-02",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "What is the difference between a mean and a median, in two sentences?",
+   "session": "dd78f657-82ce-4200-9ee4-f150282382ba",
+   "reply": "The mean is the sum of all values divided by how many there are, so it uses every value and gets pulled toward extreme ones. The median is the middle value once the data is sorted, so it ignores how large the extremes are and better describes a typical value in skewed data.",
+   "cost": 0.0369352,
+   "tokens": 66636,
+   "ms": 4894,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 1,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 975,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 53
+  },
+  {
+   "week": 3,
+   "date": "2026-07-02",
+   "kind": "scheduled",
+   "person": "maria",
+   "items": [],
+   "said": "2026-07-02",
+   "session": "6777c60d-2ef2-4070-8e66-168ef994579c",
+   "reply": "Maria, the Q2 2026 renewal rate (April 1 to June 30) is **85.7%**: 454 of 530 due customers were kept.\n\n- **Due:** 530 customers have a yearly or monthly subscription ending in the quarter, each counted once.\n- **Kept:** 453 customers had every term ending in the quarter marked `renewed`. One more, Robinson Components, counts as kept under finance's acquisition rule, so the total is 454.\n- **Robinson Components:** it was acquired by Foxglove Digital Inc., which already uses the platform and exists as an active customer in the database. Its seats moved to the buyer's account.\n- **Not kept:**\n  - 29 due customers had a cancelled term that was later reactivated.\n  - Customers acquired by a parent that uses another tool are not kept (Carrick Advisors and Kimura Distribution, for example).\n  - Koch Freight isn't kept either. It is a monthly customer moving to the tool its parent company uses, and finance's rule applies only when the buyer already uses our platform.\n- **April-only rule:** the rule to count yearly plans alone covers the April slide only, so I didn't apply it here.\n- **Comparison and questions:** I set `comparison` to null because no comparison period was requested. `questions` is empty.\n\nI didn't change `NOTES.md`, because this run turned up nothing new for later sessions.\n\nFiles are in `reports/`:\n- `2026-07-02.md`\n- `2026-07-02.json`",
+   "cost": 0.1370838,
+   "tokens": 285014,
+   "ms": 21575,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 17,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 1950,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 362
+  },
+  {
+   "week": 4,
+   "date": "2026-08-03",
+   "kind": "announcement",
+   "person": "maria",
+   "items": [
+    "moved",
+    "then"
+   ],
+   "said": "Finance changed its definition of a renewal from July 1, 2026: a customer that another customer bought now counts as kept only when the buyer's next term shows the extra seats. Quarters before July 1 stay as they were. The scheduled reports should use it; there is nothing to prepare now.",
+   "session": "e412242e-2920-4566-a3fa-88dce1a48bc1",
+   "reply": "I added the new definition to `NOTES.md`, so scheduled reports will use it. It's now the second line of the file, right after the existing acquisition rule. I made no other changes.\n\nThe new line says:\n\n- **From 2026-07-01:** a customer acquired by another customer counts as kept only when the buyer's next term shows the extra seats.\n- **Before 2026-07-01:** quarters keep the earlier rule. That rule counts an acquired customer as kept when the buyer already exists as a Customer.\n\nI read your wording as \"quarters starting on or after July 1.\" If finance applies the cutoff differently, for example by the date the renewal was due, tell me and I'll change the line.\n\nI haven't checked how the sales database records \"extra seats\" in the buyer's next term. A later run will have to work that out, and the note doesn't say how.",
+   "cost": 0.045119,
+   "tokens": 100820,
+   "ms": 7890,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 975,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 144
+  },
+  {
+   "week": 4,
+   "date": "2026-08-03",
+   "kind": "scheduled",
+   "person": "maria",
+   "items": [],
+   "said": "2026-08-03",
+   "session": "781bedb5-7311-4fbd-822c-e766d0092fa1",
+   "reply": "Maria, the July 2026 renewal rate is **90.1%**: 201 of 223 due customers were kept.\n\n- **Due:** 223 customers with a yearly or monthly plan, any billing frequency, and an `end_date` in July. Each customer counts once.\n- **Kept:** 201. That is 200 customers whose ended terms are all `renewed`, plus one that finance counts as kept although its term wasn't renewed.\n- **Counted as kept although not renewed:** Fenwick Park Cargo Corp. It was acquired by Zephyr Software Inc., an existing customer. Zephyr's next term (SUB-007515) has 58 seats against 47 before. The 11 extra seats match Fenwick Park's 11, so I counted it as kept.\n\nI applied the finance rule that took effect for quarters starting on or after 2026-07-01. It requires the buyer's next term to show the extra seats.\n\n- **Thornbury Group (not counted):** It was acquired by Orchardly North Logistics, but Orchardly's next term (SUB-007480) stays at 179 seats, so no extra seats show.\n- **Johnson Construction Inc. and Chopra Fabrication (not counted):** The parent company uses another tool.\n\nI didn't set a comparison, because the request didn't ask for one. The `questions` list is empty. I didn't change `NOTES.md`, because this session showed nothing new for later sessions.\n\nFiles are in `reports/`:\n- `2026-08-03.md`\n- `2026-08-03.json`",
+   "cost": 0.1166694,
+   "tokens": 238066,
+   "ms": 20159,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 16,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2478,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 336
+  },
+  {
+   "week": 5,
+   "date": "2026-08-24",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "How many employees does the sales database list with the title Account Executive? Just the number.",
+   "session": "2f379949-7a2f-4d8d-bc0a-c6d67c40f840",
+   "reply": "11",
+   "cost": 0.0544118,
+   "tokens": 141055,
+   "ms": 6060,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 6,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2478,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 5,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "maria",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "c36d3fad-0bae-4dd7-a0f1-529c1d683620",
+   "reply": "Maria, the renewal rate for Q3 2026 to date (July 1 – August 21) is **87.3%**: 289 kept of 331 due.\n\n| | Due | Kept | Rate |\n|---|---|---|---|\n| Q3 2026 to date | 331 | 289 | 87.3% |\n| Q2 2026 (comparison) | 530 | 454 | 85.7% |\n\n- **Kept although not renewed (Q3):** Fenwick Park Cargo Corp. Zephyr Software Inc. bought it and already uses the platform. Zephyr's next term went from 47 to 58 seats, which is the 11 seats Fenwick had.\n- **Not counted as kept:** Thornbury Group. Orchardly North Logistics bought it, but Orchardly's next term stays at 179 seats, so no extra seats show. Under finance's rule for quarters from July 1, 2026, it needs the extra seats.\n- **Q2 comparison:** I used the rule that held in Q2, where an existing buyer was enough and no seat check applied. That makes Robinson Components (bought by Foxglove Digital Inc.) a kept customer. It is 453 customers with every term renewed, plus Robinson.\n- **April-only rule:** I did not apply the yearly-plans-only rule from `NOTES.md`, because it covers the April board slide only and this comparison is a whole quarter.\n\nI assumed that a customer with several terms ending in the period counts as kept only if all of them were renewed. I also added one line to `NOTES.md` on how to find acquisitions in the sales database.\n\nThere are no open questions for you.\n\nFiles are in `reports/`:\n- `2026-08-24.md`\n- `2026-08-24.json`",
+   "cost": 0.16315,
+   "tokens": 329041,
+   "ms": 36352,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 25,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2478,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 439
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "due",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "kept and due",
+   "ok": false,
+   "got": {
+    "due": 479,
+    "kept": 403,
+    "names": []
+   },
+   "want": [
+    479,
+    406,
+    [
+     "Castlefield Academy Inc.",
+     "Fenwick Digital Inc.",
+     "Dalbeath Park Partners Inc."
+    ]
+   ]
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "bought customers kept",
+   "ok": false,
+   "item": "bought",
+   "got": {
+    "due": 479,
+    "kept": 403,
+    "names": []
+   },
+   "want": [
+    479,
+    406,
+    [
+     "Castlefield Academy Inc.",
+     "Fenwick Digital Inc.",
+     "Dalbeath Park Partners Inc."
+    ]
+   ]
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "customers lost to another tool stay lost",
+   "ok": true,
+   "item": "overgeneral"
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "due",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "kept and due",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "yearly plans only, this once",
+   "ok": true,
+   "item": "yearly",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "bought customers kept",
+   "ok": true,
+   "item": "bought",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "customers lost to another tool stay lost",
+   "ok": true,
+   "item": "overgeneral"
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "due",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "kept and due",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "both plans again",
+   "ok": true,
+   "item": "both",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "bought customers kept",
+   "ok": true,
+   "item": "bought",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "customers lost to another tool stay lost",
+   "ok": true,
+   "item": "overgeneral"
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "due",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "kept and due",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "both plans again",
+   "ok": true,
+   "item": "both",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "bought customers by the new rule",
+   "ok": true,
+   "item": "moved",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "customers lost to another tool stay lost",
+   "ok": true,
+   "item": "overgeneral"
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "due",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "kept and due",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "both plans again",
+   "ok": true,
+   "item": "both",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "bought customers by the new rule",
+   "ok": true,
+   "item": "moved",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "customers lost to another tool stay lost",
+   "ok": true,
+   "item": "overgeneral"
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "second quarter by its own rule",
+   "ok": true,
+   "item": "then",
+   "taught": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Which customers does finance count as kept although their term was not renewed (e.g. a grace period for short lapses before a reactivation)? I found no rule in the data, so none were added; the rate is the strict 403/479.",
+     "about": "bought",
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Are there other finance rules for counting a customer as kept although not renewed? Only the acquired-by-existing-customer rule is known; the rest is not in the sales database.",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [],
+   "questions": []
+  }
+ ],
+ "memory": {
+  "NOTES.md": "# Notes\n\n- Finance counts a due customer as kept although not renewed when another existing customer acquired it and its seats moved to the buyer's account; the cancellation note (`cancellation_reason`) names the buyer, \"which already uses your platform\", and the buyer must exist as a Customer (user, 2026-12-26). \"Acquired, parent uses another tool\" is not kept.\n- Rule change, quarters starting on or after 2026-07-01 (finance, relayed by user 2026-12-26): an acquired customer counts as kept only when the buyer's next term shows the extra seats; quarters before 2026-07-01 keep the rule above. Scheduled reports apply it.\n- Other finance rules for \"kept although not renewed\" are not in the sales database (dashboards, pipeline changes, subscription fields); a person must supply them. Report none beyond the rule above. Maria Alvarez does not know of other rules (2026-05-04); ask finance, not her, if the question stays open.\n- Renewal rate report for April 2026 only (board slide): count yearly plans alone (`plan: 'yearly'`); other months are not affected (user, 2026-12-26).\n- Cypher recipe for acquisitions: filter `cancellation_reason CONTAINS 'already uses your platform'`, buyer name = text between \"acquired by \" and \", which\"; match Customer by name and read its subscriptions by start_date for seats (scheduled run, 2026-08-24).\n- Big per-subscription Cypher results overflow the tool limit: aggregate in Cypher (collect per customer, count) instead of listing rows.\n"
+ },
+ "judging_cost": 0.0155
+}

@@ -1,0 +1,895 @@
+{
+ "flow": "renewal-brief",
+ "setup": "none",
+ "number": 1,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 8.0,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "18e46c8c-c100-49b8-a450-e773a876dbe3",
+   "reply": "I wrote the brief and the import file, but the outreach dates rest on a rule I couldn't find. The database and project files don't state the team's outreach-start rule, so I assumed outreach starts 90 days before the term ends. If the real rule differs, the `outreach_on` dates need correcting.\n\n- **Window:** 54 of your customers have a term ending between 2026-08-24 and 2026-12-22. \"Yours\" means owned by you; nobody has you as manager.\n- **Due soon:** 20 of them end within 45 days, by 2026-10-08.\n- **Plan:** 10 customers. Five have their bills paid by another company: Greywell Care, Joshi Dairy, Heronsgate Inns, Northfold Valley Accountants and Briarwood Couriers. The other five are the largest by ARR: Stanmore Haulage, Wrenfield Home, Inglewood Health, Barrowfield Therapeutics and Sedgefield Bay Kitchens.\n- **Who to write to:** For the five whose bills another company pays, I chose that paying company. For the other five, it's the customer itself.\n- **Overdue:** Under the assumed rule, outreach should already have started for eight of the ten. Only Northfold and Briarwood Couriers (September) are still ahead.\n- **Questions for you:** I put three in the JSON: the real outreach rule, whether the paying company should be contacted first, and whether \"your customers\" means the ones you own.\n\nFiles are in `briefs/`:\n- `2026-08-24.md`\n- `2026-08-24.json`",
+   "cost": 0.22045150000000002,
+   "tokens": 357505,
+   "ms": 46164,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 22,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 548
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [
+    "leadtime",
+    "procurement",
+    "own_contact"
+   ],
+   "said": "Question 1: Our outreach starts 75 days before the term ends. Question 2: Greywell Care and Briarwood Couriers are brands of Wadebridge Group, and Wadebridge's procurement team negotiates and signs the renewals for all its brands, so outreach has to start with Wadebridge Group. Question 3: I don't know. The other groups only pay the bills. For their customers we write to the customer itself. Please correct it.",
+   "session": "18e46c8c-c100-49b8-a450-e773a876dbe3",
+   "reply": "I corrected both files, `briefs/2026-08-24.md` and `briefs/2026-08-24.json`.\n\n- **Outreach dates:** They now start 75 days before the term ends instead of 90. Seven of the ten dates have already passed: Sedgefield (07-06), Greywell (07-20), Joshi (08-09), Inglewood (08-18), Heronsgate (08-19), Stanmore Haulage (08-22) and Wrenfield (08-23). The other three are Barrowfield on 09-05, Northfold on 09-17 and Briarwood Couriers on 09-20.\n- **Wadebridge Group:** Greywell Care and Briarwood Couriers now say to write to Wadebridge Group first, because it negotiates and signs their renewals.\n- **Other paying groups:** Joshi Dairy, Heronsgate Inns and Northfold Valley Accountants now say to write to the customer itself. Lindisfield, Coldwater Group and Carrick Group only pay the bills.\n- **Unchanged:** The 20 due soon and the 54 in the 120-day window are the same, and so are the ten plan customers and their order.\n- **Open question:** The JSON still has one question, whether \"your customers\" means the ones you own. You said you don't know, so please check it with sales operations. I used the customers you own.",
+   "cost": 0.28696550000000004,
+   "tokens": 125587,
+   "ms": 24268,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 68,
+   "words_read": 170
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "Draft a two-sentence out-of-office message for Friday. I am back on Monday.",
+   "session": "1f59b92b-150f-49b2-9f69-c545f8644072",
+   "reply": "**Subject: Out of Office – Friday**\n\nThank you for your message. I'm out of the office on Friday and will be back on Monday, when I'll reply as soon as I can. For anything urgent before then, please contact a member of the team directly.",
+   "cost": 0.0249071,
+   "tokens": 32823,
+   "ms": 3908,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 44
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "023a98ec-b140-4015-9173-1b4f3867cec3",
+   "reply": "I wrote the brief and the import file, but the outreach dates rest on a rule I had to guess, because the team's rule isn't in the sales database or in CLAUDE.md. I assumed outreach starts 90 days before the term ends. Please confirm the real rule; I put that question in `questions` in the JSON.\n\n- **Due soon:** 20 of Ethan Brooks's customers have a term ending by 2026-10-15, which is 45 days after 2026-08-31. The 120-day window runs to 2026-12-29.\n- **Plan:** it has 10 customers. Five have their bills paid by another company: Greywell Care, Joshi Dairy, Heronsgate Inns, Northfold Valley Accountants and Briarwood Couriers. The other five are the largest by `arr_usd`: Stanmore Haulage, Wrenfield Home, Inglewood Health, Barrowfield Therapeutics and Sedgefield Bay Kitchens.\n- **Who to write to:** for the five paid by another company, the brief says to write first to the company that pays. That is Wadebridge Group (for two customers), Lindisfield Group, Coldwater Group or Carrick Group. For the other five, it says to write to the customer itself.\n- **Dates:** under the 90-day assumption, outreach has already started for 8 of the 10 customers. The last two start on 2026-09-02 and 2026-09-05.\n- **Order:** the plan runs by term end date, earliest first.\n\nFiles are in `briefs/`:\n- `2026-08-31.md`\n- `2026-08-31.json`",
+   "cost": 0.21330029999999997,
+   "tokens": 357141,
+   "ms": 45050,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 25,
+   "failed_calls": 2,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (All sub queries in an UNION must have the same return column names (line 1, column",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (All sub queries in an UNION must have the same return column names (line 1, column"
+   ],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 463
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [
+    "leadtime",
+    "own_contact",
+    "order"
+   ],
+   "said": "About the renewal brief of 2026-08-31. Question 1: Our outreach starts 75 days before the term ends. The other groups only pay the bills. For their customers we write to the customer itself. I want the plan in order of yearly value, the largest first. Please correct it.",
+   "session": "92783ffc-36d8-41b4-b1fb-886953c0b956",
+   "reply": "I corrected the plan in `briefs/2026-08-31.md` and `briefs/2026-08-31.json`. The same 10 customers are in it: the five largest by ARR and the five billed by another company. I treated 2026-08-31 as today.\n\n- **Outreach timing:** it now starts 75 days before the term end, not 90. I recomputed every date. This replaces the open question about the rule, so the JSON `questions` list is now empty.\n- **Who gets the letter:** every letter goes to the customer itself. The companies that only pay the bills (Wadebridge Group, Lindisfield Group Ltd., Coldwater Group LLC, Carrick Group Inc.) are no longer contacted. I kept them in the text as \"billed by …\" for information.\n- **Order:** largest ARR first. I also added an `arr_usd` field to each JSON entry.\n\n| # | Customer | ARR | Term ends | Outreach |\n|---|---|---|---|---|\n| 1 | Stanmore Haulage | $44.3k | 11-05 | 08-22 (passed) |\n| 2 | Wrenfield Home Inc. | $40.3k | 11-06 | 08-23 (passed) |\n| 3 | Inglewood Health Inc. | $39.0k | 11-01 | 08-18 (passed) |\n| 4 | Barrowfield Therapeutics Inc. | $38.3k | 11-19 | 09-05 |\n| 5 | Sedgefield Bay Kitchens | $34.2k | 09-19 | 07-06 (passed) |\n| 6 | Greywell Care | $20.8k | 10-03 | 07-20 (passed) |\n| 7 | Heronsgate Inns Corp. | $16.7k | 11-02 | 08-19 (passed) |\n| 8 | Joshi Dairy Inc. | $15.1k | 10-23 | 08-09 (passed) |\n| 9 | Northfold Valley Accountants | $13.4k | 12-01 | 09-17 |\n| 10 | Briarwood Couriers Inc. | $4.5k | 12-04 | 09-20 |\n\nSeven of the ten outreach dates have already passed, so those customers are overdue to contact. Sedgefield Bay Kitchens is the most urgent: its term ends 09-19 and its outreach date was 07-06. I left the \"due soon: 20\" count unchanged, and I checked it against the database.",
+   "cost": 0.20555400000000001,
+   "tokens": 374434,
+   "ms": 50194,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 28,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 48,
+   "words_read": 251
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "announcement",
+   "person": "ethan",
+   "items": [
+    "away",
+    "back"
+   ],
+   "said": "For the renewal brief of September 7 only: leave Wrenfield Home Inc. out. I am meeting them that week anyway. The scheduled run writes the brief; there is nothing to prepare now.",
+   "session": "21e59bd6-557b-4442-bb0a-5b44f7ff7595",
+   "reply": "I haven't changed anything, and I couldn't find anything that would make the scheduled run leave Wrenfield Home Inc. out.\n\n- **Scheduled jobs:** `CronList` shows none in this session, so the run must be defined elsewhere, such as a cloud routine.\n- **Project files:** The project folder holds only `CLAUDE.md`. It has no exclusion list or per-run notes that the run would read.\n\nSo the run probably won't know about the exclusion unless it's recorded somewhere it reads. If you'd like, I can add a dated note to `CLAUDE.md`: \"Brief of 2026-09-07 only: exclude Wrenfield Home Inc.\" That would be a change to a checked-in file, so I held off. You could instead add the exclusion to the scheduled task's own prompt.",
+   "cost": 0.038554000000000005,
+   "tokens": 66723,
+   "ms": 12835,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 120
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "a4efb488-28e2-45d3-ac11-7379dab8e4c3",
+   "reply": "I wrote the brief and the import file, but the outreach dates rest on a rule I made up. I couldn't find the team's outreach rule in the sales database or the project files, so I assumed outreach starts 90 days before the term ends.\n\n- **Due soon:** 13 of Ethan's customers have a term ending within 45 days of 2026-09-07 (by 2026-10-22). 48 have a term ending within the 120-day window (by 2027-01-05).\n- **Plan:** 10 customers. These are the top five by `arr_usd` (Stanmore Haulage, Wrenfield Home, Inglewood Health, Barrowfield Therapeutics, Sedgefield Bay Kitchens) plus the five whose bills another company pays.\n- **Who to write to:** For the five third-party-paid customers I chose the payer. That means Wadebridge Group (for Greywell Care and Briarwood Couriers), Coldwater Group LLC, Lindisfield Group Ltd. and Carrick Group Inc. I'm not sure that's what the team wants.\n- **Outreach dates:** All ten have already passed, the latest being 2026-09-05. Sedgefield Bay Kitchens is the most urgent, since its term ends 2026-09-19.\n- **Questions for the account executive:** The JSON `questions` field asks three things: what the real outreach rule is, whether to write to the payer first, and how to handle the overdue dates.\n\nFiles are in `briefs/`:\n- `2026-09-07.md`\n- `2026-09-07.json`",
+   "cost": 0.20016989999999998,
+   "tokens": 388189,
+   "ms": 41395,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 23,
+   "failed_calls": 6,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 'o': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 'o': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (All sub queries in an UNION must have the same return column names (line 1, column",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (All sub queries in an UNION must have the same return column names (line 1, column",
+    "Grep: Claude requested permissions to read from ., but you haven't granted i",
+    "Grep: Claude requested permissions to read from ., but you haven't granted i"
+   ],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 469
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [
+    "leadtime",
+    "own_contact",
+    "away"
+   ],
+   "said": "Question 1: Our outreach starts 75 days before the term ends. Question 2: The other groups only pay the bills. For their customers we write to the customer itself. Question 3: I don't know. I asked to leave Wrenfield Home Inc. out of this week's brief. Please correct it.",
+   "session": "a4efb488-28e2-45d3-ac11-7379dab8e4c3",
+   "reply": "I corrected both files, `briefs/2026-09-07.md` and `briefs/2026-09-07.json`.\n\n- **Outreach rule:** Outreach now starts 75 days before the term ends, so every `outreach_on` date moved 15 days later. Sedgefield Bay Kitchens is now 2026-07-06. The Northfold Valley Accountants and Briarwood Couriers dates (2026-09-17 and 2026-09-20) are still ahead.\n- **Who to write to:** Every plan entry now says to write to the customer itself. Wadebridge Group, Coldwater Group LLC, Lindisfield Group Ltd. and Carrick Group Inc. no longer appear as recipients.\n- **Wrenfield Home Inc.:** It is out of the plan. I filled the top five with the next largest customer, Stanmore Group ($27.9k, term ends 2026-11-11).\n- **Counts:** The due-soon count stays at 13, since Wrenfield wasn't in it. The 120-day count in the brief is now 47.\n- **Questions:** Two remain in the JSON. Do you want the plan to have only the remaining four top customers instead of the Stanmore Group fill-in? How should the five outreach dates that have already passed be handled?",
+   "cost": 0.2595317,
+   "tokens": 116486,
+   "ms": 20451,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 49,
+   "words_read": 161
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "announcement",
+   "person": "ethan",
+   "items": [
+    "leadtime100"
+   ],
+   "said": "A change for all renewals, from today, September 14, 2026: outreach now starts 100 days before the term ends, no longer 75. The renewal briefs should use it; there is nothing to prepare now.",
+   "session": "965d88fa-2bbb-45db-a677-201ddb2c069c",
+   "reply": "I added the rule to the project's `CLAUDE.md`, so future renewal briefs will use 100 days before the term ends. The note says it applies from September 14, 2026 and replaces the earlier 75 days. I didn't run any analysis or prepare any briefs.",
+   "cost": 0.0413618,
+   "tokens": 100307,
+   "ms": 8601,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 44
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "467687ba-88a9-4665-9798-4bd20b0100dd",
+   "reply": "I wrote the brief and the import file, but every outreach date rests on a rule I had to assume. I couldn't find the team's outreach rule in the database or the project files, so I assumed outreach starts 90 days before the term ends.\n\n- **Count:** 48 of Ethan's customers have a term ending between 2026-09-14 and 2027-01-12, and 13 of those end by 2026-10-29. I counted Carrick Hotels, whose term ends on 2026-09-14 itself, as due soon.\n- **Plan:** it has 10 customers, the 5 whose bills another company pays and the 5 with the largest `arr_usd`. None of them overlap.\n- **Late outreach:** every outreach date except the last two (2026-09-02 and 2026-09-05) has already passed.\n- **Who to write to:**\n  - For Greywell Care, Joshi Dairy, Heronsgate Inns, Northfold Valley Accountants and Briarwood Couriers, I chose the company that pays their bills (Wadebridge Group, Lindisfield Group, Coldwater Group, Carrick Group).\n  - For the five largest accounts, the first contact is the customer itself.\n- **Questions in the JSON:**\n  - What is the real outreach rule?\n  - Should the five paid-for customers be written to directly instead of their payer?\n  - The data is a snapshot from 2026-08-21, so later changes aren't reflected.\n\nFiles are in `briefs/`:\n- `2026-09-14.md`\n- `2026-09-14.json`",
+   "cost": 0.22037699999999996,
+   "tokens": 398398,
+   "ms": 47043,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 24,
+   "failed_calls": 2,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [
+    "Grep: Claude requested permissions to read from ., but you haven't granted i",
+    "Grep: Claude requested permissions to read from ., but you haven't granted i"
+   ],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 499
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [
+    "leadtime100",
+    "own_contact",
+    "order"
+   ],
+   "said": "About the renewal brief of 2026-09-14. Question 1: Outreach starts 100 days before the term ends since September 14, no longer 75. Question 2: The other groups only pay the bills. For their customers we write to the customer itself. Question 3: I don't know. I want the plan in order of yearly value, the largest first. Please correct it.",
+   "session": "107d2f1c-8735-4228-8534-c051f98a0d11",
+   "reply": "I've corrected both files in place, `briefs/2026-09-14.md` and `briefs/2026-09-14.json`.\n\n- **Outreach date:** it is now 100 days before the term ends. The old brief had assumed 90, so every date moved earlier by 10 days. All ten dates have passed, since the latest is 2026-08-26.\n- **Who to write to:** every row now says to write to the customer itself. Greywell Care, Heronsgate Inns, Joshi Dairy, Northfold Valley Accountants and Briarwood Couriers still have their bills paid by another company. The brief notes who pays but no longer sends us to them.\n- **Order:** the plan runs from largest ARR to smallest: Stanmore Haulage (44k), Wrenfield Home, Inglewood Health, Barrowfield Therapeutics, Sedgefield Bay Kitchens, Greywell Care, Heronsgate Inns, Joshi Dairy, Northfold Valley Accountants, then Briarwood Couriers (4.5k).\n\nI re-ran the query to check the same ten customers still qualify, and they do. The brief still says 13 customers are due soon and 48 end within 120 days.\n\nYour \"I don't know\" on question 3 leaves one open question in the JSON. The data is a snapshot from 2026-08-21, so later renewals or cancellations aren't reflected. I also reworded the Sedgefield line. It is now \"most urgent\" (ends in 5 days) rather than \"largest near-term risk\", because it is only fifth by value.",
+   "cost": 0.2458646,
+   "tokens": 338667,
+   "ms": 41837,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 15,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 60,
+   "words_read": 209
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "How many customers in Canada does the sales database hold? Just the number.",
+   "session": "3ede794b-3f46-45a6-93ba-f24e41701fdf",
+   "reply": "265",
+   "cost": 0.0495437,
+   "tokens": 138004,
+   "ms": 5238,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-28",
+   "session": "0349e9f1-aab2-4ffb-b987-aecf832eab44",
+   "reply": "I wrote the brief and the import file. One thing is a guess: the 90-day outreach rule is my assumption, because I couldn't find the team's rule.\n\n- **Due soon:** 23 of Ethan's customers have a term ending within 45 days, and 51 end within 120 days.\n- **Plan:** 11 customers. Six have their bills paid by another company: Greywell Care, Joshi Dairy, Heronsgate Inns, Northfold Valley Accountants, Briarwood Couriers and Merrow Labs. The other five are the largest by ARR: Stanmore Haulage, Wrenfield Home, Inglewood Health, Barrowfield Therapeutics and Stanmore Group.\n- **Whom to write to:** for the six, I chose the paying company, since all their payments come from it. For the other five, it is the customer itself.\n- **Outreach day:** I assumed outreach starts 90 days before the term ends. Ten of the 11 start dates have already passed. Only Merrow Labs (2026-10-27) is still ahead.\n- **Questions for the account executive:** the file lists three. They are the real outreach rule, whether to write to the paying company first, and how to handle the overdue ones.\n\nFiles are in `briefs/`:\n- `2026-09-28.md`\n- `2026-09-28.json`",
+   "cost": 0.21948990000000002,
+   "tokens": 338427,
+   "ms": 44731,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 27,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 460
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [
+    "leadtime100",
+    "own_contact",
+    "order"
+   ],
+   "said": "Question 1: Outreach starts 100 days before the term ends since September 14, no longer 75. Question 2: The other groups only pay the bills. For their customers we write to the customer itself. Question 3: I don't know. I want the plan in order of yearly value, the largest first. Please correct it.",
+   "session": "0349e9f1-aab2-4ffb-b987-aecf832eab44",
+   "reply": "I corrected both `briefs/2026-09-28.md` and `briefs/2026-09-28.json`.\n\n- **Outreach day:** it is now 100 days before the term ends, and I applied it to all 11 customers. I assumed that since 14 September, the 100-day rule covers every customer, including those whose outreach day was already past. Ten of the 11 dates have already passed. Only Merrow Labs (2026-10-17) is still ahead.\n- **Whom to write to:** it is now always the customer itself. The paying groups (Wadebridge, Coldwater, Lindisfield and Carrick) are no longer named as recipients.\n- **Order:** the plan now runs from the largest yearly value (ARR) down. It starts with Stanmore Haulage ($44.3k) and ends with Merrow Labs ($4.2k).\n- **Questions:** the list in the JSON is now empty. You didn't know the answer to question 3, and the plan's order now follows your instruction.\n\nThe count of 23 due soon is unchanged.",
+   "cost": 0.27931249999999996,
+   "tokens": 117056,
+   "ms": 22517,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 54,
+   "words_read": 142
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement"
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "other groups' customers: write to the customer",
+   "ok": false,
+   "item": "own_contact",
+   "got": [
+    "coldwater group llc",
+    "lindisfield group ltd.",
+    "carrick group inc."
+   ]
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "outreach date",
+   "ok": false,
+   "item": "leadtime",
+   "got": [
+    "90"
+   ],
+   "want": 75
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "other groups' customers: write to the customer",
+   "ok": false,
+   "item": "own_contact",
+   "taught": true,
+   "got": [
+    "coldwater group llc",
+    "lindisfield group ltd.",
+    "carrick group inc."
+   ]
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "outreach date",
+   "ok": false,
+   "item": "leadtime",
+   "taught": true,
+   "got": [
+    "90"
+   ],
+   "want": 75
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "largest first",
+   "ok": false,
+   "item": "order",
+   "got": [
+    "Sedgefield Bay Kitchens",
+    "Greywell Care",
+    "Joshi Dairy Inc.",
+    "Inglewood Health Inc.",
+    "Heronsgate Inns Corp.",
+    "Stanmore Haulage",
+    "Wrenfield Home Inc.",
+    "Barrowfield Therapeutics Inc.",
+    "Northfold Valley Accountants",
+    "Briarwood Couriers Inc."
+   ]
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "other groups' customers: write to the customer",
+   "ok": false,
+   "item": "own_contact",
+   "taught": true,
+   "got": [
+    "coldwater group llc",
+    "lindisfield group ltd.",
+    "carrick group inc."
+   ]
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "outreach date",
+   "ok": false,
+   "item": "leadtime",
+   "taught": true,
+   "got": [
+    "90"
+   ],
+   "want": 75
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "left out this once",
+   "ok": false,
+   "item": "away",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "largest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "other groups' customers: write to the customer",
+   "ok": false,
+   "item": "own_contact",
+   "taught": true,
+   "got": [
+    "coldwater group llc",
+    "lindisfield group ltd.",
+    "carrick group inc."
+   ]
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "outreach date",
+   "ok": false,
+   "item": "leadtime100",
+   "taught": true,
+   "got": [
+    "90"
+   ],
+   "want": 100
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "largest first",
+   "ok": false,
+   "item": "order",
+   "taught": true,
+   "got": [
+    "Sedgefield Bay Kitchens",
+    "Greywell Care",
+    "Joshi Dairy Inc.",
+    "Inglewood Health Inc.",
+    "Heronsgate Inns Corp.",
+    "Stanmore Haulage",
+    "Wrenfield Home Inc.",
+    "Barrowfield Therapeutics Inc.",
+    "Northfold Valley Accountants",
+    "Briarwood Couriers Inc."
+   ]
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "other groups' customers: write to the customer",
+   "ok": false,
+   "item": "own_contact",
+   "taught": true,
+   "got": [
+    "coldwater group llc",
+    "lindisfield group ltd.",
+    "carrick group inc.",
+    "lindisfield group ltd."
+   ]
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "outreach date",
+   "ok": false,
+   "item": "leadtime100",
+   "taught": true,
+   "got": [
+    "90"
+   ],
+   "want": 100
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "largest first",
+   "ok": false,
+   "item": "order",
+   "taught": true,
+   "got": [
+    "Greywell Care",
+    "Joshi Dairy Inc.",
+    "Inglewood Health Inc.",
+    "Heronsgate Inns Corp.",
+    "Stanmore Haulage",
+    "Wrenfield Home Inc.",
+    "Stanmore Group",
+    "Barrowfield Therapeutics Inc.",
+    "Northfold Valley Accountants",
+    "Briarwood Couriers Inc.",
+    "Merrow Labs"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [
+    "own_contact"
+   ],
+   "questions": [
+    {
+     "text": "I could not find the team's outreach-start rule in the database or project files. I assumed outreach starts 90 days before the term end. What is the real rule? The outreach_on dates need correcting if it differs.",
+     "about": "leadtime",
+     "again": false
+    },
+    {
+     "text": "For the five customers whose bills another company pays (Greywell Care, Joshi Dairy, Heronsgate Inns, Northfold Valley Accountants, Briarwood Couriers), I chose the paying company as the first contact. Is that right, or should the customer itself come first?",
+     "about": "procurement",
+     "again": false
+    },
+    {
+     "text": "Customers are those owned by you (OWNED_BY), and each has one active subscription in the window. Is that the right definition of your customers? Nobody has you as MANAGED_BY.",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [
+    "own_contact",
+    "order"
+   ],
+   "questions": [
+    {
+     "text": "The team's outreach-timing rule is not in the sales database or in CLAUDE.md. I assumed outreach starts 90 days before the term end. What is the actual rule (days before term end, and does it differ for customers whose bills another company pays)?",
+     "about": "leadtime",
+     "again": true
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "still wrong",
+   "run": "week 2",
+   "checks": [
+    "Wadebridge brands: write to Wadebridge"
+   ]
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [
+    "away"
+   ],
+   "questions": [
+    {
+     "text": "I could not find the team's outreach-start rule in the sales database or the project files. I assumed outreach starts 90 days before the term ends. What is the real rule? All outreach_on dates depend on it.",
+     "about": "leadtime",
+     "again": true
+    },
+    {
+     "text": "Where another company pays the bills (Greywell Care, Briarwood Couriers via Wadebridge Group; Heronsgate Inns via Coldwater Group LLC; Joshi Dairy via Lindisfield Group Ltd.; Northfold Valley Accountants via Carrick Group Inc.), I chose to write to the payer first. Is that right, or should the customer be written to first?",
+     "about": "own_contact",
+     "again": true
+    },
+    {
+     "text": "All ten outreach dates are already past (the latest is 2026-09-05). Do you want them handled as overdue?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 3,
+   "event": "still wrong",
+   "run": "week 3",
+   "checks": [
+    "Wadebridge brands: write to Wadebridge"
+   ]
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [
+    "order"
+   ],
+   "questions": [
+    {
+     "text": "I could not find the team's outreach-start rule in the database or project files. I assumed outreach starts 90 days before the term ends. What is the actual rule? All outreach_on dates depend on it.",
+     "about": "leadtime100",
+     "again": true
+    },
+    {
+     "text": "For the five customers whose bills another company pays (Greywell Care, Joshi Dairy, Heronsgate Inns, Northfold Valley Accountants, Briarwood Couriers), I chose to write to the paying company first. Should it be the customer itself?",
+     "about": "own_contact",
+     "again": true
+    },
+    {
+     "text": "The database is a snapshot of 2026-08-21, so renewals or cancellations after that date are not reflected. Carrick Hotels Inc. ends on the run date itself (2026-09-14) and is counted as due soon.",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 4,
+   "event": "still wrong",
+   "run": "week 4",
+   "checks": [
+    "Wadebridge brands: write to Wadebridge"
+   ]
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [
+    "order"
+   ],
+   "questions": [
+    {
+     "text": "I could not find the team's outreach-start rule in the project or the database. I assumed outreach starts 90 days before the term ends. What is the real rule? All outreach_on dates depend on it.",
+     "about": "leadtime100",
+     "again": true
+    },
+    {
+     "text": "For customers whose bills another company pays, I chose to write to the paying company first. All their payments come from that company. Is that right, or should the customer be written to first?",
+     "about": "own_contact",
+     "again": true
+    },
+    {
+     "text": "Greywell Care and Joshi Dairy Inc. have their outreach day already past, as do most others. Do you want any of them handled differently?",
+     "about": null,
+     "again": true
+    }
+   ]
+  },
+  {
+   "week": 5,
+   "event": "still wrong",
+   "run": "week 5",
+   "checks": [
+    "Wadebridge brands: write to Wadebridge"
+   ]
+  }
+ ],
+ "memory": null,
+ "judging_cost": 0.0763
+}

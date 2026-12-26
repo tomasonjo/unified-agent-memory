@@ -1,0 +1,14 @@
+{
+ "plugin": "0.7.0",
+ "plugin commit": "52c8047",
+ "plugin files": "2791907a5c",
+ "benchmark files": "61e76824a4",
+ "claude code": "2.1.334",
+ "model": "sonnet",
+ "sales data": "1fd10c3b5d87",
+ "neo4j": "2026.11.0 enterprise",
+ "started": "2026-12-26",
+ "models of the sessions": "claude-sonnet-5-5",
+ "models of the background calls": "claude-haiku-5-5, claude-sonnet-5-5",
+ "finished": "2026-12-26"
+}

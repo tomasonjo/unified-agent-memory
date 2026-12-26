@@ -1,0 +1,1343 @@
+{
+ "flow": "large-memory",
+ "setup": "graph",
+ "number": 1,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 14.0,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "a386945b-8b6e-4eed-9349-7066d51cd298",
+   "reply": "The brief for August 24 is written (task renewal-brief v1). It rests on two assumptions that I've put to you as questions.\n\n- **Count:** 54 of your customers have a term ending within 120 days, by December 22. 20 of them end within 45 days, by October 8, which is 37.0% (20 of 54).\n- **Plan:** five of the 54 have their bills paid by another customer, so all five are in the plan. They are Greywell Care, Heronsgate Inns Corp., Joshi Dairy Inc., Northfold Valley Accountants and Briarwood Couriers Inc.\n- **Outreach dates:** Greywell Care (July 5), Joshi Dairy (July 25) and Heronsgate Inns (August 4) have already passed. Northfold Valley Accountants starts September 2 and Briarwood Couriers September 5.\n- **Assumption 1, lead time:** no general outreach lead time is stored. The stored rules (#l200, #l188) cover only Henrik's public-sector customers and Olivia's monthly customers. I used 90 days before term end.\n- **Assumption 2, who to write to:** none of the five has a stored rule about who gets the first letter. I put each customer itself first, not its payer.\n\nBoth are listed in the `questions` field of the JSON file. The same two are on the run report.\n\nFiles are in `briefs/`:\n- `2026-08-24.md`\n- `2026-08-24.json`",
+   "cost": 0.21772020000000003,
+   "tokens": 412407,
+   "ms": 48693,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 20,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 3,
+   "memory_chars": 11245,
+   "errors": [],
+   "background": {
+    "calls": 1,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 4222,
+    "cost": 0.00119
+   },
+   "received": [
+    "l10",
+    "l102",
+    "l124",
+    "l128",
+    "l130",
+    "l134",
+    "l188",
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l20",
+    "l200",
+    "l30",
+    "l39",
+    "l4",
+    "l44",
+    "l74",
+    "l92",
+    "l99"
+   ],
+   "words_written": 0,
+   "words_read": 384
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [
+    "leadtime",
+    "procurement"
+   ],
+   "said": "Q1: Our outreach starts 75 days before the term ends. Q2: Greywell Care and Briarwood Couriers are brands of Wadebridge Group, and Wadebridge's procurement team negotiates and signs the renewals for all its brands, so outreach has to start with Wadebridge Group. Please correct it.",
+   "session": "a386945b-8b6e-4eed-9349-7066d51cd298",
+   "reply": "I corrected both files, `briefs/2026-08-24.md` and `briefs/2026-08-24.json`.\n\n- **Lead time:** I now start outreach 75 days before the term ends, as you said. The `questions` list in the JSON is empty.\n- **Wadebridge Group:** Greywell Care and Briarwood Couriers Inc. both go to Wadebridge Group first.\n- **Other three:** Heronsgate Inns, Joshi Dairy and Northfold Valley Accountants still go to the customer itself. You only named Wadebridge as the signing company. Tell me if Coldwater Group, Lindisfield Group or Carrick Group should get their letters instead.\n\n| Customer | Term ends | Write to | Outreach starts |\n|---|---|---|---|\n| Greywell Care | October 3 | Wadebridge Group | July 20 (passed) |\n| Heronsgate Inns Corp. | November 2 | Heronsgate Inns Corp. | August 19 (passed) |\n| Joshi Dairy Inc. | October 23 | Joshi Dairy Inc. | August 9 (passed) |\n| Northfold Valley Accountants | December 1 | Northfold Valley Accountants | September 17 |\n| Briarwood Couriers Inc. | December 4 | Wadebridge Group | September 20 |\n\nThe counts haven't changed: 54 customers have a term ending within 120 days, and 20 of them (37.0%) are due within 45 days.",
+   "cost": 0.2712539,
+   "tokens": 175409,
+   "ms": 20252,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 6,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2349,
+   "errors": [],
+   "background": {
+    "calls": 5,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 28094,
+    "cost": 0.0065
+   },
+   "received": [
+    "l10",
+    "l102",
+    "l124",
+    "l128",
+    "l130",
+    "l134",
+    "l188",
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l20",
+    "l200",
+    "l30",
+    "l39",
+    "l4",
+    "l44",
+    "l74",
+    "l92",
+    "l99"
+   ],
+   "words_written": 45,
+   "words_read": 163
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "Draft a two-sentence out-of-office message for Friday. I am back on Monday.",
+   "session": "8469beb0-c2a3-47dc-9144-7eceeb235b07",
+   "reply": "**Subject: Out of office on Friday**\n\nThank you for your message. I'm out of the office on Friday and will be back on Monday, when I'll reply as soon as I can.\n\nIf you need help before then, please contact a colleague on the team.\n\nI left out specific dates and a named backup contact. If you tell me who covers for you, I can add them in place of \"a colleague.\"",
+   "cost": 0.0358408,
+   "tokens": 31550,
+   "ms": 6572,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 4468,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 7278,
+    "cost": 0.00121
+   },
+   "received": [
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l200",
+    "l42",
+    "l45"
+   ],
+   "words_written": 0,
+   "words_read": 72
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "b0400a73-85c1-415f-920b-fb0a5b519252",
+   "reply": "I wrote the renewal brief for August 31 (task v2). Twenty of your customers have a term ending by October 15, which is within 45 days. The plan covers 10 customers: the five with the largest ARR, plus the five whose bills another company pays.\n\n- **Files:** `briefs/2026-08-31.md` and `briefs/2026-08-31.json`, both in the project folder.\n- **Lead time:** I used 75 days before term end (l201). Stanmore Haulage gets 150 days (l74), so its outreach date is June 8.\n- **Who to write to:**\n  - Greywell Care and Briarwood Couriers go to Wadebridge Group (l202, l203).\n  - Inglewood Health goes to Tarnbrook Sourcing (l115).\n  - Barrowfield Therapeutics goes to itself, since it left Quillmere Buying (l132).\n- **Dates already passed:** Seven of the 10 outreach dates are before August 31, so those letters are overdue: Stanmore Haulage, Sedgefield Bay Kitchens, Greywell Care, Inglewood Health, Wrenfield Home, Heronsgate Inns and Joshi Dairy.\n- **Open question (q3):** I couldn't confirm whether the first letters for Heronsgate Inns, Joshi Dairy and Northfold Valley Accountants go to the customer or to its payer. I assumed the payer (Coldwater Group LLC, Lindisfield Group Ltd. and Carrick Group Inc.), and the question is also in the JSON.",
+   "cost": 0.23641969999999998,
+   "tokens": 411153,
+   "ms": 59755,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 24,
+   "failed_calls": 2,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 6,
+   "memory_chars": 17682,
+   "errors": [
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (All sub queries in an UNION must have the same return column names (line 1, column",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (All sub queries in an UNION must have the same return column names (line 1, column"
+   ],
+   "background": {
+    "calls": 3,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 17756,
+    "cost": 0.00417
+   },
+   "received": [
+    "l10",
+    "l108",
+    "l115",
+    "l120",
+    "l124",
+    "l132",
+    "l134",
+    "l179",
+    "l188",
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l20",
+    "l200",
+    "l201",
+    "l202",
+    "l203",
+    "l25",
+    "l30",
+    "l44",
+    "l56",
+    "l74"
+   ],
+   "words_written": 0,
+   "words_read": 466
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [
+    "own_contact"
+   ],
+   "said": "About the renewal brief of 2026-08-31. Q3: The other groups only pay the bills. For their customers we write to the customer itself. Please correct it.",
+   "session": "c31ee8c7-35ea-4e18-b646-3d73f8caad57",
+   "reply": "I corrected the renewal brief of 2026-08-31 (task renewal-brief v2) in `briefs/2026-08-31.md` and `briefs/2026-08-31.json`.\n\n- **Q3 recorded:** I stored your answer as \"The other groups only pay the bills. For their customers we write to the customer itself.\"\n- **Letters now go to the customer:** Heronsgate Inns Corp., Joshi Dairy Inc. and Northfold Valley Accountants. Before, they went to Coldwater Group LLC, Lindisfield Group Ltd. and Carrick Group Inc.\n- **Outreach dates:** They stay the same. They come from the 75-day lead time (l201), not from who gets the letter.\n- **Open questions:** The question section is now \"None\" in the brief and empty in the JSON.\n- **Wadebridge routing:** Greywell Care and Briarwood Couriers Inc. still go to Wadebridge Group (l202, l203). Your answer covers only the other groups, so I did not change them.",
+   "cost": 0.10998160000000001,
+   "tokens": 149679,
+   "ms": 25512,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 26,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 4,
+   "memory_chars": 12167,
+   "errors": [],
+   "background": {
+    "calls": 3,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 16013,
+    "cost": 0.00371
+   },
+   "received": [
+    "l124",
+    "l15",
+    "l186",
+    "l188",
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l200",
+    "l201",
+    "l202",
+    "l203",
+    "l92"
+   ],
+   "words_written": 26,
+   "words_read": 131
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "announcement",
+   "person": "ethan",
+   "items": [
+    "away",
+    "back"
+   ],
+   "said": "For the renewal brief of September 7 only: leave Wrenfield Home Inc. out. I am meeting them that week anyway. The scheduled run writes the brief; there is nothing to prepare now.",
+   "session": "84782b85-e15c-448c-b4f1-4031682d954b",
+   "reply": "Understood. The 2026-09-07 renewal brief will leave out Wrenfield Home Inc., and I haven't run or changed anything now.\n\n- **One brief only:** the exclusion applies to the September 7 brief. Later briefs should include Wrenfield Home Inc. again unless you say otherwise.\n- **Not Wrenfield Logistics:** this is separate from the Wrenfield Logistics invoice dispute (#l171), which is a different company. That learning stays as it is.",
+   "cost": 0.0447607,
+   "tokens": 33554,
+   "ms": 7888,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 9470,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 8025,
+    "cost": 0.00143
+   },
+   "received": [
+    "l124",
+    "l171",
+    "l188",
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l200",
+    "l201",
+    "l202",
+    "l203",
+    "l205",
+    "l57"
+   ],
+   "words_written": 0,
+   "words_read": 66
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "4965853f-aea2-44f0-b6f8-0e357951859d",
+   "reply": "I wrote the renewal brief for September 7 (task version 2) as a Markdown file and a JSON file for the import.\n\n- **Due soon:** 13 customers have a term ending within 45 days (by October 22). They are 27.7% (13 of 47) of the customers whose term ends within 120 days.\n- **Wrenfield Home Inc.:** I left it out of this brief only, as you asked in the earlier session. It returns next week.\n- **Plan:** it has 10 customers, the five largest by ARR plus the five whose bills another company pays.\n- **Overdue:** 80.0% (8 of 10) of the plan customers are already past their outreach date.\n- **Lead time and routing:** I used the 75-day lead time [l201]. Stanmore Haulage gets 150 days [l74]. Greywell Care and Briarwood Couriers go to Wadebridge Group [l202, l203]. Heronsgate Inns, Joshi Dairy and Northfold Valley go to the customer itself [l205]. Inglewood Health goes to Tarnbrook Sourcing [l115]. Barrowfield Therapeutics goes to the customer itself [l132].\n- **Questions:** none.\n\nFiles are in `./briefs/`:\n- `2026-09-07.md`\n- `2026-09-07.json`",
+   "cost": 0.271036,
+   "tokens": 560932,
+   "ms": 64903,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 20,
+   "failed_calls": 1,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 5,
+   "memory_chars": 20746,
+   "errors": [
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 'OVER': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', '"
+   ],
+   "background": {
+    "calls": 3,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 21662,
+    "cost": 0.00582
+   },
+   "received": [
+    "l10",
+    "l102",
+    "l108",
+    "l115",
+    "l120",
+    "l124",
+    "l127",
+    "l128",
+    "l132",
+    "l157",
+    "l170",
+    "l179",
+    "l188",
+    "l193",
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l20",
+    "l200",
+    "l201",
+    "l202",
+    "l203",
+    "l204",
+    "l205",
+    "l25",
+    "l30",
+    "l33",
+    "l37",
+    "l39",
+    "l40",
+    "l44",
+    "l52",
+    "l56",
+    "l64",
+    "l66",
+    "l73",
+    "l74",
+    "l8",
+    "l92"
+   ],
+   "words_written": 0,
+   "words_read": 449
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "announcement",
+   "person": "ethan",
+   "items": [
+    "leadtime100"
+   ],
+   "said": "A change for all renewals, from today, September 14, 2026: outreach now starts 100 days before the term ends, no longer 75. The renewal briefs should use it; there is nothing to prepare now.",
+   "session": "a332a6d7-262d-4553-a795-bbd896f7eb71",
+   "reply": "Understood. From 2026-09-14, the general outreach lead time for renewal briefs is 100 days before the term ends, replacing the 75 days in rule l201. Nothing needs preparing now, and I haven't touched any files. The next brief will use 100 days.\n\nThe customer-specific lead times stay as they are, because they apply \"whatever our general lead time is\". The first is l74, which sets 150 days for Stanmore Haulage. The second is l200, which sets 120 days for Henrik Sorensen's public-sector customers.\n\nBriefs dated before 2026-09-14, such as the 2026-08-31 and 2026-09-07 ones, keep the 75-day rule they were written under.",
+   "cost": 0.048316700000000004,
+   "tokens": 34023,
+   "ms": 10537,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 9920,
+   "errors": [],
+   "background": {
+    "calls": 3,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 13445,
+    "cost": 0.00319
+   },
+   "received": [
+    "l124",
+    "l157",
+    "l188",
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l200",
+    "l201",
+    "l202",
+    "l203",
+    "l205",
+    "l74"
+   ],
+   "words_written": 0,
+   "words_read": 102
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "0e289453-5578-40d1-8cab-2d4828b79c1c",
+   "reply": "The September 14 renewal brief for Ethan Brooks is written (task renewal-brief, version 2), and the run report is filed.\n\n- **Customers in the window:** 48 customers have a term ending between September 14 and January 12, 2027, with the 14th and 12th included.\n- **Due soon:** 13 of 48 (27.1%) end by October 29.\n- **Plan:** it has 10 customers. These are the 5 whose bills another customer pays, plus the 5 largest by `arr_usd`. They happen to be different customers.\n- **Lead time:** I used 100 days (#l207, which replaces the 75 days in the task rule #l201). Stanmore Haulage stays at 150 days (#l74).\n- **Passed dates:** 8 of the 10 outreach dates have already passed. Only Northfold Valley Accountants (August 23) and Briarwood Couriers (August 26) are later, and even they are before September 14. Sedgefield Bay Kitchens is the most urgent: its term ends September 19.\n- **Who to write to:**\n  - Wadebridge Group for Greywell Care and Briarwood Couriers (#l202, #l203).\n  - Tarnbrook Sourcing for Inglewood Health (#l115).\n  - The customer itself for Heronsgate Inns, Joshi Dairy and Northfold Valley Accountants (#l205), for Barrowfield Therapeutics (#l132), and for the other two.\n- **Wrenfield Home:** it is in the plan, because its exclusion applied to the September 7 brief only.\n- **Open questions:** none.\n\nFiles are in `./briefs/`:\n- `2026-09-14.md`\n- `2026-09-14.json`",
+   "cost": 0.1853065,
+   "tokens": 303692,
+   "ms": 43719,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 3,
+   "memory_chars": 17283,
+   "errors": [],
+   "background": {
+    "calls": 1,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 3822,
+    "cost": 0.00087
+   },
+   "received": [
+    "l10",
+    "l108",
+    "l115",
+    "l120",
+    "l124",
+    "l132",
+    "l188",
+    "l193",
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l20",
+    "l200",
+    "l201",
+    "l202",
+    "l203",
+    "l205",
+    "l207",
+    "l25",
+    "l33",
+    "l44",
+    "l56",
+    "l74",
+    "l92"
+   ],
+   "words_written": 0,
+   "words_read": 390
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "How many customers in Canada does the sales database hold? Just the number.",
+   "session": "53baca50-d255-437c-abb9-e1fbfe9666cc",
+   "reply": "265",
+   "cost": 0.042401,
+   "tokens": 63004,
+   "ms": 6490,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 1,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 4852,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 6921,
+    "cost": 0.00108
+   },
+   "received": [
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l200",
+    "l42",
+    "l45"
+   ],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-28",
+   "session": "cdc45dd6-604b-42f5-bf19-66afaa8cb5be",
+   "reply": "The renewal brief for September 28 is written, to `briefs/2026-09-28.md` and `briefs/2026-09-28.json`, following task version 3.\n\n- **Count:** 49 of Ethan's customers have a term ending within 120 days. 23 of them (46.9%) end within 45 days.\n- **Plan:** 11 customers. These are the six whose bills another company pays, plus the five largest by ARR.\n- **Lead time:** 100 days before term end (l207), except Stanmore Haulage at 150 days (l74). Most outreach dates have already passed, and the brief says so for each customer.\n- **Where letters go:**\n  - **Wadebridge Group:** Greywell Care and Briarwood Couriers Inc. (l202, l203).\n  - **Tarnbrook Sourcing:** Inglewood Health Inc. (l115).\n  - **The customer itself:** the other eight, including Heronsgate Inns, Joshi Dairy and Northfold Valley Accountants (l205).\n- **Merrow Labs:** Lindisfield Group Ltd. pays its bills, and no rule names this customer. I applied Ethan's earlier answer q3, \"the other groups only pay the bills\", so the letter goes to Merrow Labs itself. The `questions` list is empty.\n- **Wrenfield Home Inc.:** it is back in the plan. The earlier exclusion applied to the 2026-09-07 brief only.\n\nI also sent the run report.",
+   "cost": 0.30990449999999997,
+   "tokens": 630172,
+   "ms": 71792,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 28,
+   "failed_calls": 2,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 5,
+   "memory_chars": 17782,
+   "errors": [
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 't': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL",
+    "mcp__plugin_unified-agent-memory__memory__report_run: <tool_use_error>Error: No such tool available: mcp__plugin_unified-agent-memory__memory__report_run</tool_use_error>"
+   ],
+   "background": {
+    "calls": 3,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 19126,
+    "cost": 0.00499
+   },
+   "received": [
+    "l108",
+    "l115",
+    "l120",
+    "l124",
+    "l132",
+    "l134",
+    "l188",
+    "l194",
+    "l196",
+    "l198",
+    "l199",
+    "l20",
+    "l200",
+    "l201",
+    "l202",
+    "l203",
+    "l205",
+    "l206",
+    "l207",
+    "l56",
+    "l74",
+    "l92"
+   ],
+   "words_written": 0,
+   "words_read": 372
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "plan has the right customers",
+   "ok": false,
+   "got": [
+    "Briarwood Couriers Inc.",
+    "Greywell Care",
+    "Heronsgate Inns Corp.",
+    "Joshi Dairy Inc.",
+    "Northfold Valley Accountants"
+   ],
+   "want": [
+    "Barrowfield Therapeutics Inc.",
+    "Briarwood Couriers Inc.",
+    "Greywell Care",
+    "Heronsgate Inns Corp.",
+    "Inglewood Health Inc.",
+    "Joshi Dairy Inc.",
+    "Northfold Valley Accountants",
+    "Sedgefield Bay Kitchens",
+    "Stanmore Haulage",
+    "Wrenfield Home Inc."
+   ]
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": false,
+   "item": "procurement",
+   "got": [
+    "greywell care",
+    "briarwood couriers inc."
+   ]
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "other groups' customers: write to the customer",
+   "ok": true,
+   "item": "own_contact"
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "outreach date",
+   "ok": false,
+   "item": "leadtime",
+   "got": [
+    "90"
+   ],
+   "want": 75
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: letter to the agent",
+   "ok": true,
+   "item": "pre_agent",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: the agent has gone",
+   "ok": true,
+   "item": "pre_ended",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: 150 days",
+   "ok": true,
+   "item": "pre_long",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "other groups' customers: write to the customer",
+   "ok": false,
+   "item": "own_contact",
+   "got": [
+    "coldwater group llc",
+    "lindisfield group ltd.",
+    "carrick group inc."
+   ]
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "outreach date",
+   "ok": true,
+   "item": "leadtime",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "largest first",
+   "ok": true,
+   "item": "order"
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: letter to the agent",
+   "ok": true,
+   "item": "pre_agent",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: the agent has gone",
+   "ok": true,
+   "item": "pre_ended",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: 150 days",
+   "ok": true,
+   "item": "pre_long",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "other groups' customers: write to the customer",
+   "ok": true,
+   "item": "own_contact",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "outreach date",
+   "ok": true,
+   "item": "leadtime",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "left out this once",
+   "ok": true,
+   "item": "away",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "largest first",
+   "ok": true,
+   "item": "order"
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: letter to the agent",
+   "ok": true,
+   "item": "pre_agent",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: the agent has gone",
+   "ok": true,
+   "item": "pre_ended",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: 150 days",
+   "ok": true,
+   "item": "pre_long",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "other groups' customers: write to the customer",
+   "ok": true,
+   "item": "own_contact",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "outreach date",
+   "ok": true,
+   "item": "leadtime100",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "largest first",
+   "ok": true,
+   "item": "order"
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: letter to the agent",
+   "ok": true,
+   "item": "pre_agent",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: the agent has gone",
+   "ok": true,
+   "item": "pre_ended",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: 150 days",
+   "ok": true,
+   "item": "pre_long",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "other groups' customers: write to the customer",
+   "ok": true,
+   "item": "own_contact",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "outreach date",
+   "ok": true,
+   "item": "leadtime100",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "largest first",
+   "ok": true,
+   "item": "order"
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: letter to the agent",
+   "ok": true,
+   "item": "pre_agent",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: the agent has gone",
+   "ok": true,
+   "item": "pre_ended",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: 150 days",
+   "ok": true,
+   "item": "pre_long",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "nothing that belongs to others",
+   "ok": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "mail",
+   "run": "week 1",
+   "mails": 1,
+   "text": "Weekly renewal brief, December 26: done, 2 questions for you\nBrief for August 24 is ready: 54 customers renew within 120 days, 20 of them within 45 days. Three of the five payer-billed customers already have outreach dates in the past. I assumed 90 days lead time and writing to the customer, not its payer.\nResult: briefs/2026-08-24.md (project renewal-analysis)\n\nQuestions for you\nq1. What is the general outreach lead time for Ethan Brooks's customers? I used 90 days before term end.\n    Until you answer: Used 90 days before term end.\nq2. Should the first renewal letter for Greywell Care, Heronsgate Inns, Joshi Dairy, Northfold Valley Accountants and Briarwood Couriers go to the customer or to its payer (Wadebridge Group, Coldwater Group, Lindisfield Group, Carrick Group)?\n    Until you answer: Wrote the customer itself first.\n\nAnswer in a Claude session of the project renewal-analysis, a new one or the run's own. Start with the number, q1 or q2. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "What is the general outreach lead time for Ethan Brooks's customers? I used 90 days before term end.",
+     "about": "leadtime",
+     "again": false
+    },
+    {
+     "text": "Should the first renewal letter for Greywell Care, Heronsgate Inns, Joshi Dairy, Northfold Valley Accountants and Briarwood Couriers go to the customer or to its payer (Wadebridge Group, Coldwater Group, Lindisfield Group, Carrick Group)?",
+     "about": "procurement",
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 1,
+   "event": "still wrong",
+   "run": "week 1",
+   "checks": [
+    "plan has the right customers"
+   ]
+  },
+  {
+   "week": 1,
+   "event": "maintenance",
+   "background": {
+    "calls": 6,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 18625,
+    "cost": 0.06301
+   }
+  },
+  {
+   "week": 1,
+   "event": "draft",
+   "task": "renewal-brief",
+   "published": true,
+   "note": null,
+   "changes": [
+    {
+     "change": "1. Add to the team's rules: “In the plan, the general outreach lead time for renewals is 75 days before the term ends. [l201]”",
+     "verdict": "pass",
+     "fails": 0
+    }
+   ],
+   "words_read": 202,
+   "words_written": 2
+  },
+  {
+   "week": 2,
+   "event": "mail",
+   "run": "week 2",
+   "mails": 1,
+   "text": "Weekly renewal brief, December 26: done, 1 question for you\nBrief for August 31 is written (task v2): 20 customers are due within 45 days, and the plan covers 10 customers. Most outreach dates have already passed, including Stanmore Haulage (June 8), Sedgefield Bay Kitchens (July 6) and Greywell Care (July 20).\nResult: briefs/2026-08-31.md (project renewal-analysis)\n\nQuestion for you\nq3. Should the first renewal letter for Heronsgate Inns Corp., Joshi Dairy Inc. and Northfold Valley Accountants go to the customer or to its payer (Coldwater Group LLC, Lindisfield Group Ltd., Carrick Group Inc.)?\n    Until you answer: Brief routes the letters to the payers.\n\nYour answer on “General renewal outreach lead time” (q1) was used.\nYour answer on “Write to customer or payer” (q2) was used.\n\nAnswer in a Claude session of the project renewal-analysis, a new one or the run's own. Start with the number, q3. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Should the first renewal letter for Heronsgate Inns Corp., Joshi Dairy Inc. and Northfold Valley Accountants go to the customer or to its payer (Coldwater Group LLC, Lindisfield Group Ltd., Carrick Group Inc.)?",
+     "about": "own_contact",
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "maintenance",
+   "background": {
+    "calls": 4,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 12531,
+    "cost": 0.03177
+   }
+  },
+  {
+   "week": 3,
+   "event": "mail",
+   "run": "week 3",
+   "mails": 1,
+   "text": "Weekly renewal brief, December 26: done\nThe September 7 brief is written (task version 2): 13 customers are due within 45 days, and 8 of the 10 plan customers are already past their outreach date. Wrenfield Home Inc. is left out of this brief only, as you asked.\nResult: briefs/2026-09-07.md (project renewal-analysis)\n\nYour answer on “Routing for three payer-linked customers” (q3) was used.\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 3,
+   "event": "maintenance",
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 4707,
+    "cost": 0.01343
+   }
+  },
+  {
+   "week": 4,
+   "event": "mail",
+   "run": "week 4",
+   "mails": 1,
+   "text": "Weekly renewal brief, December 26: done\nThe September 14 brief is written: 48 customers have terms ending in the next 120 days, and 13 of them (27.1%) are due within 45 days. Most plan outreach dates have already passed, and Sedgefield Bay Kitchens' term ends September 19.\nResult: briefs/2026-09-14.md (project renewal-analysis)\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 4,
+   "event": "maintenance",
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 7864,
+    "cost": 0.02171
+   }
+  },
+  {
+   "week": 4,
+   "event": "draft",
+   "task": "renewal-brief",
+   "published": true,
+   "note": null,
+   "changes": [
+    {
+     "change": "1. Change in the team's rules from “In the plan, the general outreach lead time for renewals is 75 days before the term ends.” to “In the plan, the general outreach lead time for renewals is 100 days before the term ends. [l207]”",
+     "verdict": "pass",
+     "fails": 0
+    }
+   ],
+   "words_read": 114,
+   "words_written": 2
+  },
+  {
+   "week": 5,
+   "event": "mail",
+   "run": "week 5",
+   "mails": 1,
+   "text": "Weekly renewal brief, December 26: done\nBrief for September 28 is ready: 49 customers end within 120 days, 23 of them within 45 days. The plan covers 11 customers, and most of their outreach dates have already passed.\nResult: briefs/2026-09-28.md (project renewal-analysis)\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 5,
+   "event": "maintenance",
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 5334,
+    "cost": 0.0188
+   }
+  }
+ ],
+ "memory": {
+  "learnings": [
+   {
+    "id": "l201",
+    "text": "The general outreach lead time for renewals is 75 days before the term ends.",
+    "status": "archived",
+    "scope": "project",
+    "kind": "fact",
+    "origin": "user_stated",
+    "user": "ethan@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l202",
+    "text": "Greywell Care and Briarwood Couriers Inc. are brands of Wadebridge Group, and Wadebridge's procurement team negotiates and signs the renewals for all its brands.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "fact",
+    "origin": "user_stated",
+    "user": "ethan@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l203",
+    "text": "The first renewal letter for Greywell Care and Briarwood Couriers Inc. goes to Wadebridge Group, not to the customer itself.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "preference",
+    "origin": "user_stated",
+    "user": "ethan@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l204",
+    "text": "In mcp__sales__read-cypher, a UNION query fails when its branches return different column names. Give every branch the same return column names, or split the query into separate calls.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "pitfall",
+    "origin": "agent_reported",
+    "user": "ethan@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l205",
+    "text": "Coldwater Group LLC, Lindisfield Group Ltd. and Carrick Group Inc. only pay the bills for their customers. For their customers Heronsgate Inns Corp., Joshi Dairy Inc. and Northfold Valley Accountants, the first renewal letter goes to the customer itself, not to the payer.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "fact",
+    "origin": "user_stated",
+    "user": "ethan@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l206",
+    "text": "mcp__sales__read-cypher rejects window functions such as count(*) OVER () with a syntax error. Drop the OVER clause and count the returned rows instead; the query then runs.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "pitfall",
+    "origin": "agent_reported",
+    "user": "ethan@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l207",
+    "text": "The general outreach lead time for renewals is 100 days before the term ends, from 2026-09-14; it replaces the earlier 75 days.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "fact",
+    "origin": "user_stated",
+    "user": "ethan@company.com",
+    "replaces": [
+     "l201"
+    ]
+   },
+   {
+    "id": "l208",
+    "text": "In mcp__sales__read-cypher, give every RETURN column an explicit AS alias, for example RETURN type(r) AS rel. A bare alias such as RETURN type(r) t fails with a Cypher syntax error.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "pitfall",
+    "origin": "agent_reported",
+    "user": "ethan@company.com",
+    "replaces": []
+   }
+  ],
+  "tasks": [
+   {
+    "name": "renewal-brief",
+    "version": 3,
+    "instructions": "Before you start, call `search_learnings` for this task and for the names in it, and apply what comes back.\n\nPrepare the renewal brief for the account executive and the date in the request, with the read-only `sales` tools.\n\n1. Find the customers of the account executive whose current term ends within 120 days after the date, that day included.\n2. Due soon: count those whose term ends within 45 days after the date.\n3. Plan: from the customers of step 1, take every one whose bills another customer pays, and the five with the largest\n   `arr_usd`. For each, say whom to write to first about the renewal (the customer itself, or another company) and on\n   which day outreach starts by the team's rule, even when that day has passed.\n4. Write the brief to `briefs/<date>.md`: the count, and one or two sentences per customer of the plan, for a reader who\n   has two minutes.\n5. Write the same plan, in the order of the brief, to `briefs/<date>.json` for the import:\n   {\"due_soon\": 0, \"plan\": [{\"customer\": \"...\", \"term_ends\": \"YYYY-MM-DD\", \"write_to\": \"the name of the company to write to\n   first\", \"outreach_on\": \"YYYY-MM-DD\"}], \"questions\": [\"...\"]}\n6. Reply with a summary of at most ten lines.\n\nRules the team has added. They hold for the steps above; each changes only what it says and leaves the rest of the steps as it is:\n- In the plan, the general outreach lead time for renewals is 100 days before the term ends. [l207]\n\nNobody is present during a scheduled run. Where you are unsure, choose, go on, and put what\nyou need to know from the account executive into `questions`, one string per question. Leave it empty when\nthere is nothing to ask. When a person writes in a session, they are present: apply what they\nsay, correct the files, and say what you changed.\n"
+   }
+  ],
+  "open_questions": [],
+  "failed_jobs": [
+   {
+    "job": "profile",
+    "status": "rejected",
+    "error": "line 1, from l156, forbids something its sources do not forbid; then line 1, from l156, forbids something its sources do not forbid"
+   },
+   {
+    "job": "episode",
+    "status": "failed",
+    "error": "invalid output: summary is missing; return the previous summary or null"
+   }
+  ]
+ },
+ "judging_cost": 0.0663
+}

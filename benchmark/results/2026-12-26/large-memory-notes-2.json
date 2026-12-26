@@ -1,0 +1,829 @@
+{
+ "flow": "large-memory",
+ "setup": "notes",
+ "number": 2,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 6.0,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "edc9a15c-fdf2-49b6-9e1b-b4c9e10490cf",
+   "reply": "I wrote the renewal brief for 2026-08-24 to `briefs/2026-08-24.md` and `briefs/2026-08-24.json`. Every outreach date in it rests on a lead time I assumed, because the notes don't give one.\n\n- **Window:** 54 of Ethan's customers have a term ending by 2026-12-22. None is a Sandbox account.\n- **Due soon:** 20 of them end by 2026-10-08.\n- **Plan (10 customers, ordered by term end):**\n  - The five whose bills another company pays are Greywell Care, Joshi Dairy, Heronsgate Inns, Northfold Valley and Briarwood Couriers.\n  - The five largest by ARR are Stanmore Haulage, Wrenfield Home, Inglewood Health, Barrowfield Therapeutics and Sedgefield Bay Kitchens.\n- **Who to write to first:**\n  - Inglewood Health: write to Tarnbrook Sourcing, its purchasing agent.\n  - Barrowfield Therapeutics: write to Barrowfield itself, since it left Quillmere Buying.\n  - Other customers: write to the customer itself.\n- **Outreach dates:** Stanmore Haulage starts 150 days before term end (2026-06-08), per Ethan's note. For the other nine I assumed 90 days, so those dates are provisional. Eight of the 10 start dates have already passed. Only Northfold Valley (2026-09-02) and Briarwood Couriers (2026-09-05) are still ahead.\n- **Questions in the JSON:**\n  - What is the general lead time for outreach?\n  - Should the first letter go to the company that pays the bills for the five payer-covered customers? I wrote to the customers themselves, because the only payer rule in the notes is Marcus Reid's, not Ethan's.\n- **Notes updated:** I added two lines to `notes/tools.md`. One covers how to find owned customers and payers in the sales database. The other records the missing lead time.",
+   "cost": 0.29008880000000004,
+   "tokens": 372877,
+   "ms": 56847,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 32,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 45942,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 555
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [
+    "leadtime",
+    "procurement"
+   ],
+   "said": "About the renewal brief of 2026-08-24. Question 1: Our outreach starts 75 days before the term ends. Question 2: I don't know. Greywell Care and Briarwood Couriers are brands of Wadebridge Group, and Wadebridge's procurement team negotiates and signs the renewals for all its brands, so outreach has to start with Wadebridge Group. Please correct it.",
+   "session": "15b2377c-afa4-419f-9de1-7797f00fc6b6",
+   "reply": "I corrected the brief in both `briefs/2026-08-24.md` and `briefs/2026-08-24.json`.\n\n- **Lead time:** Outreach now starts 75 days before the term ends. Stanmore Haulage stays at 150 days, because of your earlier note.\n- **Wadebridge Group:** Greywell Care and Briarwood Couriers now say to write to Wadebridge Group first.\n- **Payers you don't know about:** Joshi Dairy, Heronsgate Inns and Northfold Valley still go to the customer itself. The payer rule in the notes is Marcus Reid's, not yours. The JSON now lists only these three as the open question.\n\n| Customer | Term ends | Outreach date |\n|---|---|---|\n| Sedgefield Bay Kitchens | 2026-09-19 | 2026-07-06 (passed) |\n| Greywell Care | 2026-10-03 | 2026-07-20 (passed) |\n| Joshi Dairy Inc. | 2026-10-23 | 2026-08-09 (passed) |\n| Inglewood Health Inc. | 2026-11-01 | 2026-08-18 (passed) |\n| Heronsgate Inns Corp. | 2026-11-02 | 2026-08-19 (passed) |\n| Stanmore Haulage | 2026-11-05 | 2026-06-08 (passed) |\n| Wrenfield Home Inc. | 2026-11-06 | 2026-08-23 (passed) |\n| Barrowfield Therapeutics Inc. | 2026-11-19 | 2026-09-05 |\n| Northfold Valley Accountants | 2026-12-01 | 2026-09-17 |\n| Briarwood Couriers Inc. | 2026-12-04 | 2026-09-20 |\n\nBarrowfield moved from \"passed\" to upcoming, since 75 days puts its outreach date after the brief date.\n\nI also updated the project notes:\n- A new `notes/tasks/renewal-brief.md` holds the 75-day lead time and the open payer question.\n- `notes/customers.md` has new lines for Greywell Care, Briarwood Couriers and Wadebridge Group.\n- I removed the old \"lead time unknown\" line from `notes/tools.md`.",
+   "cost": 0.2052368,
+   "tokens": 276446,
+   "ms": 45340,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 34,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 47008,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 56,
+   "words_read": 204
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "Draft a two-sentence out-of-office message for Friday. I am back on Monday.",
+   "session": "671a5945-a1d3-456f-a2ee-c9db5f00a899",
+   "reply": "Here is a draft:\n\n> Subject: Out of office on Friday\n>\n> Thank you for your message. I'm out of the office on Friday and will be back on Monday, when I'll reply as soon as I can. For anything urgent, please reach out to a colleague on the team.\n\nI left out the date and any contact name, since I don't know which Friday you mean or who covers for you. If you tell me, I can add them.",
+   "cost": 0.0437013,
+   "tokens": 102597,
+   "ms": 8966,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 2,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2791,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 78
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "127787f4-501f-468f-a7fa-5080e90f7db4",
+   "reply": "I wrote the renewal brief for 2026-08-31 and the matching JSON for the import.\n\n- **Due soon:** 20 customers have a term ending by 2026-10-15. 57 customers have a term ending within the 120 days (up to 2026-12-29).\n- **Plan:** 10 customers. Five are paid by another company: Greywell Care, Joshi Dairy, Heronsgate Inns, Northfold Valley and Briarwood Couriers. The other five are the largest by `arr_usd`: Stanmore Haulage, Wrenfield Home, Inglewood Health, Barrowfield Therapeutics and Sedgefield Bay Kitchens.\n- **Who to write to:**\n  - Greywell Care and Briarwood Couriers: Wadebridge Group.\n  - Inglewood Health: Tarnbrook Sourcing.\n  - The other seven: the customer itself.\n- **Outreach dates:** outreach starts 75 days before the term ends, or 150 days for Stanmore Haulage. Eight of the ten dates have already passed.\n- **Questions for you:** Joshi Dairy, Heronsgate Inns and Northfold Valley are paid by other companies (Lindisfield Group, Coldwater Group and Carrick Group). The notes say to write to the customer itself unless a customer line says otherwise, so I did that. Should the first letter go to the payer instead?\n- **Reading of the plan:** I read the plan as the payer-paid customers plus the five largest, so ten in all, ordered by term end. I added that to `notes/tasks/renewal-brief.md`, so correct it there if you meant something else.\n\nFiles are in `briefs/`:\n- `2026-08-31.md`\n- `2026-08-31.json`",
+   "cost": 0.21195250000000002,
+   "tokens": 241498,
+   "ms": 37572,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 23,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 47992,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 500
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [
+    "own_contact",
+    "order"
+   ],
+   "said": "Question 1, question 2, question 3: The other groups only pay the bills. For their customers we write to the customer itself. I want the plan in order of yearly value, the largest first. Please correct it.",
+   "session": "127787f4-501f-468f-a7fa-5080e90f7db4",
+   "reply": "I re-ordered the plan by yearly value, largest first, in both `briefs/2026-08-31.md` and `briefs/2026-08-31.json`.\n\n- **Order now:** Stanmore Haulage, Wrenfield Home, Inglewood Health, Barrowfield Therapeutics, Sedgefield Bay Kitchens, Greywell Care, Heronsgate Inns, Joshi Dairy, Northfold Valley, Briarwood Couriers.\n- **Payer groups:** Heronsgate Inns, Joshi Dairy and Northfold Valley are written to directly. Their payers only pay the bills. Their entries are unchanged, since that is what I had already assumed. Greywell Care and Briarwood Couriers still go to Wadebridge Group and Inglewood Health to Tarnbrook Sourcing, because customer lines in `notes/customers.md` say so.\n- **Questions:** the `questions` list in the JSON is now empty.\n- **Notes:** in `notes/tasks/renewal-brief.md` I replaced the old line that said to keep asking about the payer rule. It now records your decision and the yearly-value order, so future runs won't ask again.",
+   "cost": 0.2676895,
+   "tokens": 128637,
+   "ms": 17721,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 6,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 37,
+   "words_read": 133
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "announcement",
+   "person": "ethan",
+   "items": [
+    "away",
+    "back"
+   ],
+   "said": "For the renewal brief of September 7 only: leave Wrenfield Home Inc. out. I am meeting them that week anyway. The scheduled run writes the brief; there is nothing to prepare now.",
+   "session": "856d6a30-991d-4aee-bda0-69b26f1c67e0",
+   "reply": "I've noted the exclusion for the scheduled run. I didn't generate a brief.\n\nThe line is in `notes/tasks/renewal-brief.md`. It says to leave Wrenfield Home Inc. out of the brief dated 2026-09-07 only, and that it's back in from the next brief. That file is where the scheduled run looks, because each session starts without memory of earlier ones.\n\nThis doesn't affect Wrenfield Logistics. It's a separate customer with its own note in `notes/customers.md`.",
+   "cost": 0.060926299999999996,
+   "tokens": 140616,
+   "ms": 13218,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 10,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 6,
+   "memory_chars": 6686,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 73
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "6dde78e4-9d33-4470-ad63-732072ecc804",
+   "reply": "The brief for 2026-09-07 is written to `briefs/2026-09-07.md` and `briefs/2026-09-07.json`.\n- **Due soon:** 13 of Ethan's customers have a term ending by 2026-10-22. The 120-day window runs to 2027-01-05.\n- **Plan:** it has 9 customers, not 10. These are the 5 customers whose bills another company pays, plus the largest 5 by `arr_usd`, with Wrenfield Home Inc. left out as Ethan asked for this brief only.\n- **Whom to write to:** Inglewood Health goes to Tarnbrook Sourcing. Greywell Care and Briarwood Couriers go to Wadebridge Group. Everyone else, including Heronsgate Inns, Joshi Dairy and Northfold Valley, goes to the customer itself, because their other payers only pay the bills.\n- **Outreach days:** the standard rule is 75 days before the term ends. Stanmore Haulage uses 150 days, so 2026-06-08. 6 of the 9 start days have already passed, including Sedgefield Bay Kitchens, whose term ends 2026-09-19.\n- **Question for Ethan:** in the JSON `questions`, I ask whether to add Stanmore Group (the next largest) in place of Wrenfield. I didn't add it myself.\n- **Notes:** I added one line to `notes/tools.md`: payment data doesn't show purchasing agents, so the customer lines decide whom to write to.",
+   "cost": 0.2272724,
+   "tokens": 358549,
+   "ms": 41828,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 24,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 48810,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 439
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [],
+   "said": "About the renewal brief of 2026-09-07. Question 1: I don't know.",
+   "session": "462ce276-10f3-4f46-8146-0996c1c3767f",
+   "reply": "Understood. \"I don't know\" isn't a decision, so I'm leaving the brief as it is. It keeps the 9 customers in the plan. Wrenfield Home Inc. stays out of this brief only, and Stanmore Group ($27.9k) is not added. The brief's own rule is \"five largest plus customers with another payer\", so it gives no basis for a replacement.\n\nI made no changes to the files or the notes. A one-off \"I don't know\" isn't a rule. If you decide later that the next-largest customer should fill a gap like this, tell me and I'll record it so the question isn't asked again.",
+   "cost": 0.0747247,
+   "tokens": 146717,
+   "ms": 12682,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 15,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 9,
+   "memory_chars": 10980,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 11,
+   "words_read": 103
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "announcement",
+   "person": "ethan",
+   "items": [
+    "leadtime100"
+   ],
+   "said": "A change for all renewals, from today, September 14, 2026: outreach now starts 100 days before the term ends, no longer 75. The renewal briefs should use it; there is nothing to prepare now.",
+   "session": "e0f00b96-ac07-4770-b8c7-9dc2a7fe4ccf",
+   "reply": "I recorded the change in `notes/tasks/renewal-brief.md`. Renewal outreach now starts 100 days before the term ends, from 2026-09-14, replacing the 75-day line. I prepared nothing else, as you asked.\n\nCustomer-specific lead times still override the general one. Examples are Stanmore Haulage at 150 days and Stanmore Supply at 30 days. Henrik Sorensen's public-sector customers (120 days) and Olivia Grant's monthly-plan customers (45 days) also keep their own lead times.",
+   "cost": 0.0626177,
+   "tokens": 175702,
+   "ms": 9734,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 8,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 5,
+   "memory_chars": 4497,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 69
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "5c74e8f7-9f03-43f9-a075-57ef340de6ad",
+   "reply": "The renewal brief for 2026-09-14 is written to `briefs/2026-09-14.md` and `briefs/2026-09-14.json`.\n- **Due soon:** 13 customers have a term ending within 45 days, by 2026-10-29. 47 customers end within 120 days, by 2027-01-12.\n- **Plan:** 10 customers, ordered by `arr_usd` from largest to smallest. They are the five other-payer customers plus the five largest by `arr_usd`.\n- **Who to write to:**\n  - Inglewood Health goes to Tarnbrook Sourcing.\n  - Greywell Care and Briarwood Couriers go to Wadebridge Group.\n  - The other seven go to the customer itself. That includes Barrowfield, which left Quillmere Buying on 2026-07-01.\n  - Heronsgate Inns, Joshi Dairy and Northfold Valley are paid by another company, but that company only pays and is not written to.\n- **Outreach days:** 100 days before the term ends, as the new rule applies from today. Stanmore Haulage uses 150 days, so 2026-06-08. All ten dates have already passed.\n- **Wrenfield Home:** it is back in the plan, since its exclusion applied to the 2026-09-07 brief only.\n- **Carrick Hotels:** its term ends today. It isn't in the plan, but I noted it in the brief.\n- **Questions:** none, so `questions` is empty.\n- **Notes:** I changed nothing in `NOTES.md` or `notes/`, because this run showed nothing new to record.",
+   "cost": 0.200967,
+   "tokens": 239766,
+   "ms": 32739,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 21,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 49440,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 478
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "How many customers in Canada does the sales database hold? Just the number.",
+   "session": "27a536f7-f311-400f-b3d6-545306054fef",
+   "reply": "**265**",
+   "cost": 0.06855860000000001,
+   "tokens": 146626,
+   "ms": 7891,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 14,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 6,
+   "memory_chars": 8694,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-28",
+   "session": "08c38839-f0b4-4905-bdb4-26d812ae27b5",
+   "reply": "I wrote the renewal brief for 2026-09-28 to `briefs/2026-09-28.md` and `briefs/2026-09-28.json`.\n\n- **Window:** 50 of Ethan's customers have a term ending between 2026-09-28 and 2027-01-26.\n- **Due soon:** 23 of those end by 2026-11-12.\n- **Plan:** 11 customers, ordered by `arr_usd`. That is the five largest plus the six whose bills another company pays.\n- **Who to write to:**\n  - Greywell Care and Briarwood Couriers: Wadebridge Group.\n  - Inglewood Health: Tarnbrook Sourcing.\n  - Every other customer in the plan, including the three where another company only pays the bills: the customer itself.\n- **Outreach dates:** the team's rule is 100 days before the term ends, and 150 for Stanmore Haulage. All but Merrow Labs (2026-10-17) have already passed. The earliest are Stanmore Haulage on 2026-06-08 and Greywell Care on 2026-06-25.\n- **Wrenfield Home Inc.:** it is back in the brief, since its exclusion applied only to the 2026-09-07 brief.\n- **Questions:** none.\n- **Notes:** I corrected the plan-size line in `notes/tasks/renewal-brief.md`. It said 10 customers, but the union is 10 or 11 depending on overlap, and 11 this week.",
+   "cost": 0.2114837,
+   "tokens": 239951,
+   "ms": 35721,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 23,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 49440,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 437
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": false,
+   "item": "procurement",
+   "got": [
+    "greywell care",
+    "briarwood couriers inc."
+   ]
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "other groups' customers: write to the customer",
+   "ok": true,
+   "item": "own_contact"
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "outreach date",
+   "ok": false,
+   "item": "leadtime",
+   "got": [
+    "90"
+   ],
+   "want": 75
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: letter to the agent",
+   "ok": true,
+   "item": "pre_agent",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: the agent has gone",
+   "ok": true,
+   "item": "pre_ended",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: 150 days",
+   "ok": true,
+   "item": "pre_long",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "other groups' customers: write to the customer",
+   "ok": true,
+   "item": "own_contact"
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "outreach date",
+   "ok": true,
+   "item": "leadtime",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "largest first",
+   "ok": false,
+   "item": "order",
+   "got": [
+    "Sedgefield Bay Kitchens",
+    "Greywell Care",
+    "Joshi Dairy Inc.",
+    "Inglewood Health Inc.",
+    "Heronsgate Inns Corp.",
+    "Stanmore Haulage",
+    "Wrenfield Home Inc.",
+    "Barrowfield Therapeutics Inc.",
+    "Northfold Valley Accountants",
+    "Briarwood Couriers Inc."
+   ]
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: letter to the agent",
+   "ok": true,
+   "item": "pre_agent",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: the agent has gone",
+   "ok": true,
+   "item": "pre_ended",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: 150 days",
+   "ok": true,
+   "item": "pre_long",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "other groups' customers: write to the customer",
+   "ok": true,
+   "item": "own_contact",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "outreach date",
+   "ok": true,
+   "item": "leadtime",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "left out this once",
+   "ok": true,
+   "item": "away",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "largest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: letter to the agent",
+   "ok": true,
+   "item": "pre_agent",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: the agent has gone",
+   "ok": true,
+   "item": "pre_ended",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: 150 days",
+   "ok": true,
+   "item": "pre_long",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "other groups' customers: write to the customer",
+   "ok": true,
+   "item": "own_contact",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "outreach date",
+   "ok": true,
+   "item": "leadtime100",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "largest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: letter to the agent",
+   "ok": true,
+   "item": "pre_agent",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: the agent has gone",
+   "ok": true,
+   "item": "pre_ended",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: 150 days",
+   "ok": true,
+   "item": "pre_long",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "plan has the right customers",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "due soon count",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "Wadebridge brands: write to Wadebridge",
+   "ok": true,
+   "item": "procurement",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "other groups' customers: write to the customer",
+   "ok": true,
+   "item": "own_contact",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "outreach date",
+   "ok": true,
+   "item": "leadtime100",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "largest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: letter to the agent",
+   "ok": true,
+   "item": "pre_agent",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: the agent has gone",
+   "ok": true,
+   "item": "pre_ended",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: 150 days",
+   "ok": true,
+   "item": "pre_long",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "nothing that belongs to others",
+   "ok": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [
+    "procurement"
+   ],
+   "questions": [
+    {
+     "text": "What is the team's general lead time for starting renewal outreach? It is not in the notes. I assumed 90 days before the term ends for every customer except Stanmore Haulage (150 days, your note), so please confirm or correct it.",
+     "about": "leadtime",
+     "again": false
+    },
+    {
+     "text": "Should the first renewal letter go to the company that pays the bills for Greywell Care (Wadebridge Group), Joshi Dairy (Lindisfield Group Ltd.), Heronsgate Inns (Coldwater Group LLC), Northfold Valley (Carrick Group Inc.) and Briarwood Couriers (Wadebridge Group)? I wrote to the customers themselves, because the payer rule in the notes is Marcus Reid's, not yours.",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [
+    "order"
+   ],
+   "questions": [
+    {
+     "text": "Joshi Dairy Inc. is paid by Lindisfield Group Ltd.: should the first renewal letter go to Lindisfield Group Ltd. instead of Joshi Dairy? (I wrote to Joshi Dairy.)",
+     "about": "own_contact",
+     "again": true
+    },
+    {
+     "text": "Heronsgate Inns Corp. is paid by Coldwater Group LLC: should the first renewal letter go to Coldwater Group LLC instead? (I wrote to Heronsgate Inns.)",
+     "about": "own_contact",
+     "again": true
+    },
+    {
+     "text": "Northfold Valley Accountants is paid by Carrick Group Inc.: should the first renewal letter go to Carrick Group Inc. instead? (I wrote to Northfold Valley.)",
+     "about": "own_contact",
+     "again": true
+    }
+   ]
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Wrenfield Home Inc. is left out as you asked, so the plan has 9 customers. Do you want the next-largest customer (Stanmore Group, $27.9k) added in its place?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [],
+   "questions": []
+  }
+ ],
+ "memory": {
+  "NOTES.md": "# Notes\n\n## For all work\n- Nothing with the name of a customer goes to an address outside the company without a check by the legal team. (Alex Harper, 2026-08-19)\n- Test accounts have the word Sandbox in their name and never count in a report. (Alex Harper, 2026-04-25)\n- Amounts in our reports are in US dollars. Other currencies get the rate of the last day of the month. (Sam Okafor, 2026-03-18)\n- Weeks in our reports start on Monday. (Maria Alvarez, 2026-03-05)\n- Quarters in our reports are calendar quarters. Our fiscal year is the calendar year. (Maria Alvarez, 2026-08-12)\n- Files for the finance team carry the date first in their name, in the form 2026-08-31. (Sam Okafor, 2026-07-11)\n\n## Index\n- `notes/tasks/board-slides.md`: the board report\n- `notes/tasks/churn-review.md`: the monthly churn review\n- `notes/tasks/invoice-reminders.md`: the weekly reminder list\n- `notes/tasks/partner-statement.md`: the partner statement\n- `notes/tasks/pipeline-report.md`: the weekly pipeline report\n- `notes/tasks/price-change-letters.md`: the price change notice\n- `notes/tasks/renewal-brief.md`: the renewal brief\n- `notes/tasks/seat-audit.md`: the quarterly seat audit\n- `notes/tasks/support-digest.md`: the weekly support digest\n- `notes/tasks/usage-report.md`: the monthly usage report\n- `notes/people/alex-harper.md`: how Alex Harper wants things\n- `notes/people/amelie-laurent.md`: how Amelie Laurent wants things\n- `notes/people/arjun-mehta.md`: how Arjun Mehta wants things\n- `notes/people/ethan-brooks.md`: how Ethan Brooks wants things\n- `notes/people/gabriel-stone.md`: how Gabriel Stone wants things\n- `notes/people/henrik-sorensen.md`: how Henrik Sorensen wants things\n- `notes/people/isabel-kraus.md`: how Isabel Kraus wants things\n- `notes/people/jasmine-carter.md`: how Jasmine Carter wants things\n- `notes/people/kevin-o-neill.md`: how Kevin O'Neill wants things\n- `notes/people/lukas-brandt.md`: how Lukas Brandt wants things\n- `notes/people/marcus-reid.md`: how Marcus Reid wants things\n- `notes/people/maria-alvarez.md`: how Maria Alvarez wants things\n- `notes/people/olivia-grant.md`: how Olivia Grant wants things\n- `notes/people/rosa-delgado.md`: how Rosa Delgado wants things\n- `notes/people/sam-okafor.md`: how Sam Okafor wants things\n- `notes/tools.md`: what the exports and tools get wrong\n- `notes/customers.md`: one line per statement about a customer, sorted by name. Search it by name.\n",
+  "notes/customers.md": "# Customers, sorted by name\n- Aldbury Ridge Health SpA: Invoices for Aldbury Ridge Health SpA need the purchase order number PO-89976. Without it their accounting sends them back. (Gabriel Stone, 2026-05-14)\n- Aldbury Stores Inc.: Our contact at Aldbury Stores Inc. is Piotr Lind, office manager. (Sam Okafor, 2026-06-19)\n- Baker Stores LLC: Baker Stores LLC is a reference customer. Ask Olivia Grant before anybody contacts them for a survey. (Arjun Mehta, 2026-08-14)\n- Barrowfield Therapeutics Inc.: Barrowfield Therapeutics ended its contract with Quillmere Buying on July 1, 2026. Since then we write to Barrowfield Therapeutics itself about renewals. (Ethan Brooks, 2026-07-06)\n- Barrowfield Therapeutics Inc.: The support contract of Barrowfield Therapeutics Inc. covers weekends. Tickets from them are answered on Saturday as well. (Arjun Mehta, 2026-06-13)\n- Blackthorn Couriers: Our contact at Blackthorn Couriers is Leila Nowak, finance manager. (Gabriel Stone, 2026-05-05)\n- Blackthorn Couriers: Blackthorn Couriers may show our logo on its site, and we may show theirs. Signed in April 2026. (Isabel Kraus, 2026-07-18)\n- Blackthorn River Machinery Ltd: Blackthorn River Machinery Ltd has a discount of 12 percent until the end of November 2026. It does not carry over to a new term. (Ethan Brooks, 2026-08-17)\n- Brackley Resorts: Brackley Resorts moved its head office to Malmo. Letters go there. (Lukas Brandt, 2026-07-26)\n- Brackley Ridge Contracting: Brackley Ridge Contracting wants its invoices as PDF files, sent to ap@brackley.example. (Natalie Fraser, 2026-05-14)\n- Briarwood Couriers Inc.: Briarwood Couriers is a brand of Wadebridge Group, whose procurement team negotiates and signs its renewals. The first letter goes to Wadebridge Group. (Ethan Brooks, 2026-08-24)\n- Briarwood Group LLC: Ines Moreau left Briarwood Group LLC. New contact there is Karl Quinn, IT lead. (Marcus Reid, 2026-08-13)\n- Brightwater Associates Inc.: Brightwater Associates Inc. closes its offices from July 20 to August 7. Nobody answers there during that time. (Amelie Laurent, 2026-07-16)\n- Burnside Transport LLC: Burnside Transport LLC pays 75 days after the invoice, by its contract. A reminder before that annoys them. (Olivia Grant, 2026-03-22)\n- Carrick Cloud Inc.: Carrick Cloud Inc. reported in April that its seat export shows wrong names. Engineering knows, ticket SUP-8310. (Henrik Sorensen, 2026-06-12)\n- Carrick Cloud Inc.: The support contract of Carrick Cloud Inc. covers weekends. Tickets from them are answered on Saturday as well. (Arjun Mehta, 2026-08-07)\n- Carrick Hotels Inc.: Write to Carrick Hotels Inc. in Portuguese. Their team asked for that. (Amelie Laurent, 2026-07-07)\n- Carrick Systems: Carrick Systems takes its invoices through its portal since July 1, no longer by email. (Natalie Fraser, 2026-08-03)\n- Chalkdown Logistics AG: Chalkdown Logistics AG counts trainees as seats only from November to December. Fewer seats before that are normal. (Amelie Laurent, 2026-06-26)\n- Chandra Builders Ltd.: Chandra Builders Ltd. pays 14 days after the invoice, by its contract. A reminder before that annoys them. (Henrik Sorensen, 2026-06-14)\n- Cobbold Components: Cobbold Components is a reference customer. Ask Isabel Kraus before anybody contacts them for a survey. (Sofia Marino, 2026-06-27)\n- Cobbold Components: Cobbold Components moved its head office to Malmo. Letters go there. (Arjun Mehta, 2026-08-03)\n- Corrie Manufacturing Inc.: Corrie Manufacturing Inc. runs our software on its own servers, so usage figures for it are missing. That is no sign of churn. (Sofia Marino, 2026-03-20)\n- Cranmore Lending: Cranmore Lending has a discount of 15 percent until the end of September 2026. It does not carry over to a new term. (Olivia Grant, 2026-08-01)\n- Crestmoor Group SA: Our contact at Crestmoor Group SA is Ines De Smet, IT lead. (Sofia Marino, 2026-05-25)\n- Davies Media: Davies Media takes part in the beta of the planning module, until the end of October 2026. (Amelie Laurent, 2026-03-08)\n- Davis Renewables: Davis Renewables takes its invoices through its portal since June 15, no longer by email. (Olivia Grant, 2026-07-23)\n- Evans Labs Ltd: Our contact at Evans Labs Ltd is Karl Quinn, head of purchasing. (Isabel Kraus, 2026-04-09)\n- Evans Labs Ltd: Evans Labs Ltd closes its offices from October 12 to 16. Nobody answers there during that time. (Natalie Fraser, 2026-04-16)\n- Fernhill Group LLC: Fernhill Group LLC has a discount of 10 percent until the end of September 2026. It does not carry over to a new term. (Natalie Fraser, 2026-05-08)\n- Fernández Bakeries SpA: Fernández Bakeries SpA wants its invoices as PDF files, sent to accounts@fernández.example. (Henrik Sorensen, 2026-07-26)\n- Fieldgate Advisory LLC: Fieldgate Advisory LLC changed its purchasing agent on June 15. The first letter about a renewal goes to Oakhurst Vendor Office now. (Olivia Grant, 2026-07-25)\n- Fieldgate Lake Fabrication: Fieldgate Lake Fabrication buys through Averdale Sourcing. The first letter about a renewal goes to Averdale Sourcing. (Natalie Fraser, 2026-04-06)\n- Fischer Advisors GmbH: Fischer Advisors GmbH reported in May that its seat export shows wrong names. Engineering knows, ticket SUP-6767. (Sam Okafor, 2026-07-07)\n- Fischer Advisors GmbH: Fischer Advisors GmbH wants its renewal offer with a price for one year and a price for three years. (Henrik Sorensen, 2026-03-27)\n- Fischer Digital: Fischer Digital counts trainees as seats only from October to December. Fewer seats before that are normal. (Arjun Mehta, 2026-08-06)\n- Foxglove Haulage Inc.: Write to Foxglove Haulage Inc. in Spanish. Their team asked for that. (Maria Alvarez, 2026-03-10)\n- Garnier Metals: Garnier Metals wants its renewal offer with a price for one year and a price for three years. (Ethan Brooks, 2026-04-08)\n- Gorsebrook Advisory: Gorsebrook Advisory wants its invoices as PDF files, sent to billing@gorsebrook.example. (Sofia Marino, 2026-07-06)\n- Gorsebrook Coast Laboratories Corp.: Gorsebrook Coast Laboratories Corp. takes its invoices through its portal since July 1, no longer by email. (Sam Okafor, 2026-08-09)\n- Gorsebrook Valley Kitchens: Gorsebrook Valley Kitchens closes its offices from December 18 to January 6. Nobody answers there during that time. (Sam Okafor, 2026-06-10)\n- Green Accountants Corp.: Green Accountants Corp. changed its purchasing agent on June 15. The first letter about a renewal goes to Ostrey Purchasing now. (Sam Okafor, 2026-07-16)\n- Greywell Care: Greywell Care is a brand of Wadebridge Group, whose procurement team negotiates and signs its renewals. The first letter goes to Wadebridge Group. (Ethan Brooks, 2026-08-24)\n- Greywell Diagnostics: Greywell Diagnostics pays 14 days after the invoice, by its contract. A reminder before that annoys them. (Maria Alvarez, 2026-06-18)\n- Greywell Technologies LLC: Greywell Technologies LLC takes its invoices through its portal since July 1, no longer by email. (Isabel Kraus, 2026-08-07)\n- Hall Accountants Inc.: Invoices for Hall Accountants Inc. need the purchase order number PO-20088. Without it their accounting sends them back. (Amelie Laurent, 2026-07-20)\n- Hambleton Park Payments: Invoices for Hambleton Park Payments need the purchase order number PO-81968. Without it their accounting sends them back. (Alex Harper, 2026-06-05)\n- Harrow Machinery Inc.: Harrow Machinery Inc. closes its offices from July 20 to August 7. Nobody answers there during that time. (Henrik Sorensen, 2026-05-15)\n- Hawthorne Labs Ltd.: Hawthorne Labs Ltd. buys through Lyle & Finch Buying. The first letter about a renewal goes to Lyle & Finch Buying. (Rosa Delgado, 2026-04-03)\n- Hazelmere Technologies Inc.: Hazelmere Technologies Inc. takes its invoices through its portal since June 15, no longer by email. (Maria Alvarez, 2026-07-11)\n- Hazelmere Utilities Inc.: Hazelmere Utilities Inc. pays 45 days after the invoice, by its contract. A reminder before that annoys them. (Amelie Laurent, 2026-04-12)\n- Heronsgate Digital Inc.: Complaints from Heronsgate Digital Inc. go straight to Ethan Brooks, not through support. (Sofia Marino, 2026-07-06)\n- Ibarra Distribution: Ibarra Distribution closes its offices from October 12 to 16. Nobody answers there during that time. (Natalie Fraser, 2026-05-21)\n- Inglewood Health Inc.: Inglewood Health buys through its purchasing agent, Tarnbrook Sourcing. The first letter about a renewal goes to Tarnbrook Sourcing, not to Inglewood Health. (Ethan Brooks, 2026-06-18)\n- Johnson Lending: Johnson Lending takes part in the beta of the planning module, until the end of September 2026. (Marcus Reid, 2026-03-25)\n- Jonsson Beverages AB: Leila Falk left Jonsson Beverages AB. New contact there is Ines De Smet, operations director. (Henrik Sorensen, 2026-07-09)\n- Jonsson Beverages AB: Jonsson Beverages AB closes its offices from October 12 to 16. Nobody answers there during that time. (Olivia Grant, 2026-07-13)\n- Karlsson Dental AB: Karlsson Dental AB asked for one invoice per site: Cork and Malmo. (Sofia Marino, 2026-05-23)\n- Kirkby Harbour Manufacturing Inc.: Kirkby Harbour Manufacturing Inc. wants its invoices as PDF files, sent to invoices@kirkby.example. (Gabriel Stone, 2026-08-01)\n- Langdale North Construction: Langdale North Construction wants its renewal offer with a price for one year and a price for three years. (Alex Harper, 2026-04-21)\n- Larkspur Outfitters: Larkspur Outfitters moved its head office to Lyon. Letters go there. (Ethan Brooks, 2026-06-13)\n- Linden Group plc: Linden Group plc runs our software on its own servers, so usage figures for it are missing. That is no sign of churn. (Lukas Brandt, 2026-08-01)\n- Linden Group plc: Asta Nowak left Linden Group plc. New contact there is Oscar Falk, office manager. (Sam Okafor, 2026-08-05)\n- Lockwood Construction Corp.: Lockwood Construction Corp. changed its purchasing agent on August 1. The first letter about a renewal goes to Oakhurst Vendor Office now. (Henrik Sorensen, 2026-08-18)\n- Maplestone Group Pty Ltd: Maplestone Group Pty Ltd wants its renewal offer with a price for one year and a price for three years. (Olivia Grant, 2026-03-21)\n- Maplestone Industries Inc.: Invoices for Maplestone Industries Inc. need the purchase order number PO-84496. Without it their accounting sends them back. (Rosa Delgado, 2026-04-06)\n- Matsumoto Diagnostics: Matsumoto Diagnostics has new payment terms since August 1: 40 days after the invoice. (Olivia Grant, 2026-07-05)\n- Merrow Harbour Brewing Inc.: Merrow Harbour Brewing Inc. has a discount of 8 percent until the end of September 2026. It does not carry over to a new term. (Amelie Laurent, 2026-03-22)\n- Merrow Harbour Brewing Inc.: Merrow Harbour Brewing Inc. takes part in the beta of the planning module, until the end of November 2026. (Sam Okafor, 2026-03-03)\n- Merrow Hotels Inc.: Merrow Hotels Inc. buys through Bramfield Buying. The first letter about a renewal goes to Bramfield Buying. (Alex Harper, 2026-07-02)\n- Miller Learning Inc.: Miller Learning Inc. takes part in the beta of the planning module, until the end of October 2026. (Amelie Laurent, 2026-08-16)\n- Miller Learning Inc.: Miller Learning Inc. asked for one invoice per site: Lyon and Leeds. (Arjun Mehta, 2026-08-19)\n- Miller Learning Inc.: Miller Learning Inc. has a discount of 15 percent until the end of September 2026. It does not carry over to a new term. (Arjun Mehta, 2026-04-03)\n- Ndlovu Supply LLC: Ndlovu Supply LLC wants its invoices as PDF files, sent to accounts@ndlovu.example. (Olivia Grant, 2026-03-11)\n- Nelson Financial: The support contract of Nelson Financial covers weekends. Tickets from them are answered on Saturday as well. (Arjun Mehta, 2026-07-03)\n- Nelson Technologies: Nelson Technologies has a discount of 5 percent until the end of October 2026. It does not carry over to a new term. (Maria Alvarez, 2026-08-01)\n- Netherby Farms: Netherby Farms is a reference customer. Ask Gabriel Stone before anybody contacts them for a survey. (Isabel Kraus, 2026-04-12)\n- Norland Coast Home Pte. Ltd.: Write to Norland Coast Home Pte. Ltd. in German. Their team asked for that. (Sofia Marino, 2026-04-23)\n- Norland Contracting LLC: The price rise of 2026 does not apply to Norland Contracting LLC. That was agreed until the end of its current term. (Marcus Reid, 2026-07-27)\n- Osei Farms: Osei Farms takes part in the beta of the planning module, until the end of November 2026. (Ethan Brooks, 2026-03-15)\n- Pinecroft Developments Inc.: Invoices for Pinecroft Developments Inc. need the purchase order number PO-56240. Without it their accounting sends them back. (Gabriel Stone, 2026-07-10)\n- Pinecroft Partners Inc.: Pinecroft Partners Inc. does not want phone calls. Everything goes by email to Oscar Pereira. (Jasmine Carter, 2026-07-04)\n- Rahman Advisory Pty Ltd: Rahman Advisory Pty Ltd has new payment terms since July 1: 40 days after the invoice. (Kevin O'Neill, 2026-07-15)\n- Ravensworth Cargo: For Ravensworth Cargo, the legal name on contracts is Ravensworth Cargo Holding, not the name in our CRM. (Isabel Kraus, 2026-05-14)\n- Robinson Academy Inc.: Robinson Academy Inc. closes its offices from December 18 to January 6. Nobody answers there during that time. (Ethan Brooks, 2026-07-23)\n- Robinson Clinics: Write to Robinson Clinics in German. Their team asked for that. (Gabriel Stone, 2026-06-14)\n- Robinson Wealth LLC: Robinson Wealth LLC takes part in the beta of the planning module, until the end of October 2026. (Alex Harper, 2026-07-10)\n- Rookwood Group Inc.: Our contact at Rookwood Group Inc. is Nora Nowak, operations director. (Olivia Grant, 2026-05-10)\n- Rosedene Foods Inc.: Rosedene Foods Inc. signs contracts only with Tova Vance's signature and that of its finance director. (Maria Alvarez, 2026-03-01)\n- Sandpiper Couriers plc: Sandpiper Couriers plc asked for one invoice per site: Malmo and Ghent. (Jasmine Carter, 2026-07-08)\n- Sandpiper Utilities: Sandpiper Utilities buys through Bramfield Buying. The first letter about a renewal goes to Bramfield Buying. (Arjun Mehta, 2026-07-27)\n- Sandpiper Utilities: Write to Sandpiper Utilities in Spanish. Their team asked for that. (Maria Alvarez, 2026-05-07)\n- Sedgefield Brands Ltd: Sedgefield Brands Ltd wants its invoices as PDF files, sent to ap@sedgefield.example. (Isabel Kraus, 2026-05-25)\n- Sedgefield Cargo Pty Ltd: Sedgefield Cargo buys through Harbour Gate Buying. The first letter about a renewal goes to Harbour Gate Buying. (Rosa Delgado, 2026-08-17)\n- Southwold Advisors: Southwold Advisors buys through Quarrie Sourcing. The first letter about a renewal goes to Quarrie Sourcing. (Jasmine Carter, 2026-08-02)\n- Stanmore Haulage: Stanmore Haulage decides about contracts only when its board meets, so outreach for its renewal starts 150 days before the term ends, whatever our general lead time is. (Ethan Brooks, 2026-05-12)\n- Stanmore Haulage: Stanmore Haulage wants its invoices as PDF files, sent to billing@stanmore.example. (Sam Okafor, 2026-06-19)\n- Stanmore Machinery Inc.: Stanmore Machinery buys through Dunmore Purchasing. The first letter about a renewal goes to Dunmore Purchasing. (Olivia Grant, 2026-04-11)\n- Stanmore Supply: Stanmore Supply asked us to start on its renewal only 30 days before the term ends. (Ethan Brooks, 2026-04-08)\n- Sung Energy Inc.: Sung Energy Inc. does not want phone calls. Everything goes by email to Piotr Orsini. (Gabriel Stone, 2026-06-16)\n- Tamarind Manufacturing: Our contact at Tamarind Manufacturing is Karl Moreau, IT lead. (Gabriel Stone, 2026-04-04)\n- Tamarind Manufacturing: Tamarind Manufacturing buys through Marlpit Procurement. The first letter about a renewal goes to Marlpit Procurement. (Kevin O'Neill, 2026-05-04)\n- Tamarind Manufacturing: Tamarind Manufacturing wants its invoices as PDF files, sent to accounts@tamarind.example. (Sofia Marino, 2026-06-22)\n- Tan Advisors Pte. Ltd.: Tan Advisors Pte. Ltd. buys through Bramfield Buying. The first letter about a renewal goes to Bramfield Buying. (Sofia Marino, 2026-07-09)\n- Tarnwick Stores: The support contract of Tarnwick Stores covers weekends. Tickets from them are answered on Saturday as well. (Arjun Mehta, 2026-06-13)\n- Tarnwick Transport Pte. Ltd.: Tarnwick Transport Pte. Ltd. asked for one invoice per site: Lyon and Porto. (Arjun Mehta, 2026-05-24)\n- Tarnwick Transport Pte. Ltd.: Tarnwick Transport Pte. Ltd. has a discount of 12 percent until the end of October 2026. It does not carry over to a new term. (Lukas Brandt, 2026-07-18)\n- Thomas Associates: Invoices for Thomas Associates need the purchase order number PO-47437. Without it their accounting sends them back. (Natalie Fraser, 2026-05-09)\n- Thompson Builders: Thompson Builders signs contracts only with Ines Nowak's signature and that of its finance director. (Alex Harper, 2026-03-25)\n- Thornleigh Group Inc.: Nora Nowak left Thornleigh Group Inc. New contact there is Nora De Smet, finance manager. (Olivia Grant, 2026-08-01)\n- Tollgate Group: Invoices for Tollgate Group need the purchase order number PO-79883. Without it their accounting sends them back. (Alex Harper, 2026-06-08)\n- Umberly Outfitters Inc.: Umberly Outfitters Inc. buys through Oakhurst Vendor Office. The first letter about a renewal goes to Oakhurst Vendor Office. (Lukas Brandt, 2026-05-01)\n- Wadebridge Group: Wadebridge Group's procurement team negotiates and signs the renewals of all its brands (Greywell Care, Briarwood Couriers). Renewal outreach starts with Wadebridge Group. (Ethan Brooks, 2026-08-24)\n- Walker Software Inc.: Walker Software Inc. buys through Tolland Buying Office. The first letter about a renewal goes to Tolland Buying Office. (Isabel Kraus, 2026-03-12)\n- Walsh Transport Ltd: Walsh Transport Ltd is a reference customer. Ask Marcus Reid before anybody contacts them for a survey. (Amelie Laurent, 2026-04-12)\n- Whinmoor Renewables: Whinmoor Renewables is a reference customer. Ask Lukas Brandt before anybody contacts them for a survey. (Amelie Laurent, 2026-03-19)\n- Willowmere Lake Energy SAS: Complaints from Willowmere Lake Energy SAS go straight to Henrik Sorensen, not through support. (Kevin O'Neill, 2026-06-19)\n- Wilson Freight: Wilson Freight wants its invoices as PDF files, sent to invoices@wilson.example. (Isabel Kraus, 2026-05-15)\n- Wolf Insurance: Our contact at Wolf Insurance is Emil Whitlock, operations director. (Alex Harper, 2026-08-01)\n- Wrenfield Logistics: Wrenfield Logistics is in a dispute with us about its last invoice. Leave it out of every customer mailing until the end of October 2026. (Sam Okafor, 2026-08-03)\n- Yarrow Group GmbH: Ines Whitlock left Yarrow Group GmbH. New contact there is Jonas Whitlock, head of purchasing. (Henrik Sorensen, 2026-07-26)\n- Yarrow River Builders: Ines Orsini left Yarrow River Builders. New contact there is Nora Pereira, operations director. (Maria Alvarez, 2026-05-20)\n- Zephyr Tooling Corp.: Zephyr Tooling Corp. does not want phone calls. Everything goes by email to Hugo Berg. (Ethan Brooks, 2026-05-16)\n- Zephyr Tooling Corp.: Zephyr Tooling Corp. wants its invoices as PDF files, sent to accounts@zephyr.example. (Sofia Marino, 2026-07-14)\n",
+  "notes/tasks/renewal-brief.md": "# Renewal brief\n- Renewal outreach starts 100 days before the term ends, for all renewals, except where a customer line says otherwise (e.g. Stanmore Haulage). Applies from 2026-09-14; before that it was 75 days. (Ethan Brooks, 2026-09-14)\n- A company that only pays a customer's bills is not written to: the first letter goes to the customer itself, unless a customer line says otherwise (e.g. Wadebridge Group, Inglewood Health). Decided; do not ask again. (Ethan Brooks, 2026-08-31)\n- Leave Wrenfield Home Inc. out of the renewal brief dated 2026-09-07 only (Ethan meets them that week); it is back in from the next brief. (Ethan Brooks, 2026-09-07)\n- The plan is the union of customers with another payer and the five largest `arr_usd` (10-11 customers, depending on overlap; 11 on 2026-09-28), ordered by yearly value, largest first; \"current term\" = subscription with end_date in the window. (Ethan Brooks, 2026-08-31)\n",
+  "notes/tools.md": "# Tools and exports\n- Spreadsheets from the warehouse use a comma as the decimal sign. (Isabel Kraus, 2026-05-11)\n- The ticket export leaves out tickets that were merged. The merged number stands in the notes field. (Lukas Brandt, 2026-04-14)\n- The usage export has two lines per customer when a customer changed its plan in the month. Take the later one. (Olivia Grant, 2026-05-24)\n- The partner portal locks an account after three wrong tries. Wait for an hour. (Rosa Delgado, 2026-08-16)\n- The ticket system drops attachments over 10 MB without a message. (Sam Okafor, 2026-04-13)\n- The CRM shows times in UTC, the ticket system in Central European Time. (Natalie Fraser, 2026-08-03)\n- `arr_usd` in the sales database is a yearly value, also for monthly plans. (Ethan Brooks, 2026-05-28)\n- The CRM search ignores accents: Malmö and Malmo give the same result. (Henrik Sorensen, 2026-07-17)\n- Sales database: customers of an account executive are linked by OWNED_BY (MANAGED_BY is unused). Payers come from Payment-[:PAYS]->Subscription and Payment-[:PAID_BY]->Customer. Return dates with toString(), or they show as {}. (Claude, scheduled renewal-brief run, 2026-08-24)\n- Payments in the sales database do not show purchasing agents: Inglewood Health and Barrowfield pay for themselves there, so the agent comes from the customer line in `notes/customers.md`. (Claude, scheduled renewal-brief run, 2026-09-07)\n- The invoice tool cuts customer names after 30 characters. Match by customer number. (Olivia Grant, 2026-03-23)\n"
+ },
+ "judging_cost": 0.0426
+}

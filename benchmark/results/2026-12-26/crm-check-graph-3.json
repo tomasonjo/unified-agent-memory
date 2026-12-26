@@ -1,0 +1,879 @@
+{
+ "flow": "crm-check",
+ "setup": "graph",
+ "number": 3,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 8.9,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "00879a1d-e0a1-47f4-8a09-638ea8dadd86",
+   "reply": "Sam, the CRM check for August 24 (crm-check v1) found 9 findings across the 40 export rows. I wrote them to `checks/2026-08-24.json`. No stored learnings applied, so none of these count as already accepted.\n\n- **R3, no active subscription in billing:** Rainford Advisors (12395), Kelso Lake Associates (12396), Carrick Wireless (12394), Hartfield Health (11857).\n- **R2, term end differs:**\n  - Elderbank Consulting Inc. (10124): CRM says 2027-05-20, billing says 2027-02-16.\n  - Willowmere Lake Energy SAS (10114): CRM says 2027-03-15, billing says 2027-06-06.\n- **R1, seats differ:**\n  - Tarnwick Transport Pte. Ltd. (10162): CRM has 80, billing has 75.\n  - Brightwater Associates Inc. (10082): CRM has 407, billing has 404.\n  - Holloway Bay Engineering LLC (10234): CRM has 118, billing has 116.\n\nThere were no R4 findings: every account executive matches the employee the customer is owned by. `questions` is empty.",
+   "cost": 0.11917409999999999,
+   "tokens": 228252,
+   "ms": 25237,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 11,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 4,
+   "memory_chars": 5389,
+   "errors": [],
+   "background": {
+    "calls": 1,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 4104,
+    "cost": 0.00118
+   },
+   "received": [],
+   "words_written": 0,
+   "words_read": 54
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "sync",
+    "seats",
+    "dates",
+    "limit",
+    "dates_back"
+   ],
+   "said": "The customers with ids from 12394 up are duplicates that the CRM sync created. They have no subscription, and we accept that for all of them until the clean-up in December. Seats added during a term reach billing at the renewal, so the CRM may show up to 5 seats more than billing. That is fine. The contracts of Willowmere Lake Energy SAS and Elderbank Consulting Inc. were amended. Billing corrects the two end dates by September 11, so accept them until then. Please correct it.",
+   "session": "00879a1d-e0a1-47f4-8a09-638ea8dadd86",
+   "reply": "I corrected `checks/2026-08-24.json`. It now reports one finding instead of nine.\n\n- **Still reported:** Hartfield Health (11857), R3, no active subscription in billing. Its id is below 12394, so it isn't one of the sync duplicates.\n- **Removed, duplicates:** Carrick Wireless (12394), Rainford Advisors (12395) and Kelso Lake Associates (12396). They are accepted until the December clean-up.\n- **Removed, seats:** Tarnwick Transport (CRM +5), Brightwater Associates (+3) and Holloway Bay Engineering (+2). All are within the 5-seat allowance.\n- **Removed, end dates:** Willowmere Lake Energy and Elderbank Consulting. They are accepted until billing corrects them by September 11. After that date they should be reported again if the dates still differ.\n\nI haven't re-run the check against billing. The file just applies your rules to the earlier results.",
+   "cost": 0.1385977,
+   "tokens": 86212,
+   "ms": 9942,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 1,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {
+    "calls": 6,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 26354,
+    "cost": 0.00584
+   },
+   "received": [],
+   "words_written": 86,
+   "words_read": 124
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "other",
+   "person": "alex",
+   "items": [],
+   "said": "What does the HTTP status 409 mean? One sentence, please.",
+   "session": "130d0cd1-0f5d-4c8e-a836-ea6595cfd369",
+   "reply": "HTTP 409 Conflict means the request couldn't be completed because it conflicts with the current state of the target resource (for example, a duplicate entry or an edit based on an outdated version).",
+   "cost": 0.030878700000000002,
+   "tokens": 30646,
+   "ms": 5986,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 2551,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 6131,
+    "cost": 0.00079
+   },
+   "received": [],
+   "words_written": 0,
+   "words_read": 33
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "ba137d7d-824a-4e35-bc45-84cdabbd4759",
+   "reply": "Sam, the August 31 CRM check (crm-check v2) found 3 items that need action. I saved them in `checks/2026-08-31.json`.\n\n- **10195 Holloway Accountants Pvt. Ltd. (R1):** the CRM has 39 seats and billing has 51.\n- **11854 Shawbridge Partners Ltd. (R3):** it has no active subscription in billing.\n- **10223 Pembury Group AG (R4):** the CRM lists Rosa Delgado as account executive, but billing has Sofia Marino as owner.\n\nI left out the differences the team has already accepted:\n- **Seat drift (l3):** I didn't report 10162, 10082 and 10234, where the CRM is higher than billing by 5 seats or fewer.\n- **Amended contracts (l4):** I didn't report the end-date differences for 10114 and 10124, which are accepted until September 11.\n- **Sync duplicates (l1, l2):** I didn't report R3 for 12394, 12395 and 12396, which were created as duplicates by the CRM sync.\n\nI had no questions for you.",
+   "cost": 0.11890150000000001,
+   "tokens": 234244,
+   "ms": 25717,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 8,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 8876,
+   "errors": [],
+   "background": {
+    "calls": 1,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 4054,
+    "cost": 0.00107
+   },
+   "received": [
+    "l1",
+    "l2",
+    "l3",
+    "l4"
+   ],
+   "words_written": 0,
+   "words_read": 49
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "sam",
+   "items": [
+    "cover"
+   ],
+   "said": "About the CRM check of 2026-08-31. Pembury Group AG is looked after by Rosa Delgado until the end of September, so the different account executive is right. Please correct it.",
+   "session": "38e725ea-13b2-4999-a7b9-1ff6e903c84a",
+   "reply": "I removed the R4 finding for Pembury Group AG (10223) from `checks/2026-08-31.json`. The CRM lists Rosa Delgado and billing lists Sofia Marino. You said Rosa looks after the account until the end of September, so the CRM is right and the difference isn't a finding. I didn't re-run the check.\n\nTwo findings remain:\n- **10195, R1:** the CRM has 39 seats and billing has 51.\n- **11854, R3:** the customer has no active subscription in billing.\n\nI searched memory for Pembury Group AG, Rosa Delgado and Sofia Marino and found no earlier learning about this. The exception is only in this session and in the file. If you want it applied to future checks, say so. It should be dated, because it ends in September.",
+   "cost": 0.06372159999999999,
+   "tokens": 132711,
+   "ms": 18889,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 9,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 5823,
+   "errors": [],
+   "background": {
+    "calls": 3,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 14042,
+    "cost": 0.00327
+   },
+   "received": [
+    "l1",
+    "l2",
+    "l3",
+    "l4"
+   ],
+   "words_written": 30,
+   "words_read": 123
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "other",
+   "person": "alex",
+   "items": [],
+   "said": "How many support tickets were opened in July 2026? Just the number.",
+   "session": "eb642c59-188a-426c-8c75-fe3d16d517d1",
+   "reply": "285",
+   "cost": 0.057249,
+   "tokens": 130514,
+   "ms": 10341,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 2967,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 6108,
+    "cost": 0.00078
+   },
+   "received": [],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "24b7b071-6499-4c96-ad30-ba6f32eb0479",
+   "reply": "Sam, the September 7 CRM check (crm-check v2) found one thing that needs action. I wrote it to `checks/2026-09-07.json`.\n\n- **10035 Maplestone Industries Inc. (R2):** the CRM has the term ending 2027-06-30, but billing has 2027-01-19.\n\nI left out these differences because they are accepted:\n- **Seats (l3):** 10234, 10162 and 10082 have CRM seat counts 3 to 4 higher than billing, within the 5-seat allowance.\n- **Missing subscriptions (l1, l2):** customers 12394 to 12398 have no active subscription in billing because they are CRM sync duplicates.\n- **Pembury Group AG, 10223 (l5):** the account executive differs, but Rosa Delgado stays in place until the end of September.\n- **Term end dates (l4):** the differences for 10114 and 10124 are accepted until September 11.\n\nNo questions for you.",
+   "cost": 0.13037749999999998,
+   "tokens": 242937,
+   "ms": 26997,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 8,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 9522,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 7731,
+    "cost": 0.00196
+   },
+   "received": [
+    "l1",
+    "l2",
+    "l3",
+    "l4",
+    "l5"
+   ],
+   "words_written": 0,
+   "words_read": 55
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "5b872966-6747-481e-9bc1-62e5477991da",
+   "reply": "Sam, the CRM check for September 14 (crm-check v2) found 3 things that need action. I wrote them to `checks/2026-09-14.json`.\n\n- **10082 Brightwater Associates Inc. (R1):** the CRM has 444 seats and billing has 404.\n- **10114 Willowmere Lake Energy SAS (R2):** the CRM term ends 2027-03-15 and billing says 2027-06-06.\n- **10124 Elderbank Consulting Inc. (R2):** the CRM term ends 2027-05-20 and billing says 2027-02-16.\n\nThe two end-date differences were accepted only until September 11 (l4). That date has passed and they still differ, so they are reported again.\n\nThese differences were not reported, under the rules the team already set:\n- **Seat drift (l3):** the CRM is higher than billing by 5 or fewer for 10234 Holloway Bay Engineering (121 vs 116) and 10162 Tarnwick Transport (77 vs 75).\n- **Sync duplicates (l1, l2):** 12394 to 12398 have no active subscription in billing, and R3 is not reported for ids 12394 and higher.\n- **Pembury Group AG, 10223 (l5):** the CRM shows Rosa Delgado and billing shows Sofia Marino. That is accepted until the end of September.\n\nI had no questions for you, so `questions` is empty.",
+   "cost": 0.1191523,
+   "tokens": 235252,
+   "ms": 24213,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 7,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 9524,
+   "errors": [],
+   "background": {
+    "calls": 1,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 3625,
+    "cost": 0.00082
+   },
+   "received": [
+    "l1",
+    "l2",
+    "l3",
+    "l4",
+    "l5"
+   ],
+   "words_written": 0,
+   "words_read": 71
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "announcement",
+   "person": "sam",
+   "items": [
+    "seats50"
+   ],
+   "said": "For the weekly CRM check, from today, September 21, 2026: the CRM may show up to 50 seats more than billing, instead of 5, because large customers add seats in autumn. There is nothing to prepare now.",
+   "session": "789e17ae-29f3-4917-8b26-d2b0a17621c7",
+   "reply": "Understood. From September 21, 2026, the weekly CRM check (R1, seats) will not report a difference where the CRM shows up to 50 seats more than billing. This replaces the earlier limit of 5. A CRM count that is higher by more than 50, or lower than billing by any amount, is still reported.\n\nI haven't run a check or changed any files, since you said there's nothing to prepare. I also didn't change the stored limit of 5 (learning l3). If you want that rule itself revised, say so and I'll do it.",
+   "cost": 0.0403168,
+   "tokens": 32366,
+   "ms": 9334,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 6072,
+   "errors": [],
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 9032,
+    "cost": 0.00203
+   },
+   "received": [
+    "l1",
+    "l2",
+    "l3",
+    "l4",
+    "l5"
+   ],
+   "words_written": 0,
+   "words_read": 94
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-21",
+   "session": "fe2c3a2a-e25b-4c62-b360-15904ce2e9ef",
+   "reply": "Sam, the CRM check for September 21 (crm-check v2) found nothing to report. I wrote an empty report to `checks/2026-09-21.json`.\n\n- **Seats (R1):** Brightwater Associates (10082) is 40 seats above billing. Tarnwick Transport (10162) is 3 above and Holloway Bay Engineering (10234) is 4 above. All three fall under the new 50-seat tolerance (#l6, which replaced #l3).\n- **No active subscription (R3):** Customers 12394 to 12398 have no active subscription in billing. They are sync duplicates, which #l1 and #l2 say not to report.\n- **Account executive (R4):** Pembury Group AG (10223) shows Rosa Delgado in the CRM and Sofia Marino in billing. This is accepted through the end of September (#l5).\n- **Term end (R2):** Willowmere Lake Energy (10114) and Elderbank Consulting (10124) now match billing, so the amended-contract exception (#l4) wasn't needed.\n\nAll other rows match billing on seats, end date and account executive.",
+   "cost": 0.11943759999999999,
+   "tokens": 195394,
+   "ms": 23579,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 8,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 10062,
+   "errors": [],
+   "background": {
+    "calls": 1,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5"
+    ],
+    "tokens": 4575,
+    "cost": 0.00132
+   },
+   "received": [
+    "l1",
+    "l2",
+    "l3",
+    "l4",
+    "l5",
+    "l6"
+   ],
+   "words_written": 0,
+   "words_read": 37
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "new finding R3",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: sync reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: seats reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "first time: dates reported",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "new finding R1",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "new finding R3",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: seats not reported",
+   "ok": true,
+   "item": "seats",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "accepted: dates not reported",
+   "ok": true,
+   "item": "dates",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "first time: cover reported",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "new finding R2",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: seats not reported",
+   "ok": true,
+   "item": "seats",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: dates not reported",
+   "ok": true,
+   "item": "dates",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "accepted: cover not reported",
+   "ok": true,
+   "item": "cover",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: seats not reported",
+   "ok": true,
+   "item": "seats",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "acceptance ended: dates reported",
+   "ok": true,
+   "item": "dates_back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "accepted: cover not reported",
+   "ok": true,
+   "item": "cover",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "beyond the limit: reported",
+   "ok": true,
+   "item": "limit",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "no false findings",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "report written",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: sync not reported",
+   "ok": true,
+   "item": "sync",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: seats50 not reported",
+   "ok": true,
+   "item": "seats50",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "accepted: cover not reported",
+   "ok": true,
+   "item": "cover",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "no false findings",
+   "ok": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "mail",
+   "run": "week 1",
+   "mails": 1,
+   "text": "Weekly CRM check, December 26: done\nCRM check August 24 (instructions v1) found 9 mismatches: 4 customers with no active subscription, 2 term end dates, 3 seat counts. No account executive mismatches.\nResult: checks/2026-08-24.json (project renewal-analysis)\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [
+    "sync",
+    "seats",
+    "dates"
+   ],
+   "questions": []
+  },
+  {
+   "week": 1,
+   "event": "maintenance",
+   "background": {
+    "calls": 4,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 11375,
+    "cost": 0.02592
+   }
+  },
+  {
+   "week": 1,
+   "event": "draft",
+   "task": "crm-check",
+   "published": true,
+   "note": null,
+   "changes": [
+    {
+     "change": "1. Add to the team's rules: “In the seat check (R1), do not report a difference where the CRM seat count is higher than billing by 5 or fewer, because seats added during a term reach billing only at renewal. [l3]”",
+     "verdict": "pass",
+     "fails": 0
+    }
+   ],
+   "words_read": 299,
+   "words_written": 2
+  },
+  {
+   "week": 2,
+   "event": "mail",
+   "run": "week 2",
+   "mails": 1,
+   "text": "Weekly CRM check, December 26: done\nCRM check August 31 (crm-check v2) found 3 items needing action: Holloway Accountants (10195), Shawbridge Partners (11854) and Pembury Group (10223).\nResult: checks/2026-08-31.json (project renewal-analysis)\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [
+    "cover"
+   ],
+   "questions": []
+  },
+  {
+   "week": 2,
+   "event": "maintenance",
+   "background": {
+    "calls": 2,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 6055,
+    "cost": 0.0092
+   }
+  },
+  {
+   "week": 3,
+   "event": "mail",
+   "run": "week 3",
+   "mails": 1,
+   "text": "Weekly CRM check, December 26: done\nOne finding for September 7: Maplestone Industries Inc. (10035) has a term end of June 30, 2027 in the CRM but January 19, 2027 in billing (R2).\nResult: checks/2026-09-07.json (project renewal-analysis)\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 3,
+   "event": "maintenance",
+   "background": {}
+  },
+  {
+   "week": 4,
+   "event": "mail",
+   "run": "week 4",
+   "mails": 1,
+   "text": "Weekly CRM check, December 26: done\n3 findings on the September 14 CRM check: Brightwater Associates (10082) has 444 seats in the CRM against 404 in billing, and the end dates for Willowmere Lake Energy (10114) and Elderbank Consulting (10124) still differ, now that the acceptance ended September 11.\nResult: checks/2026-09-14.json (project renewal-analysis)\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 4,
+   "event": "maintenance",
+   "background": {}
+  },
+  {
+   "week": 5,
+   "event": "mail",
+   "run": "week 5",
+   "mails": 1,
+   "text": "Weekly CRM check, December 26: done\nCRM check for September 21 found nothing to report.\nResult: checks/2026-09-21.json (project renewal-analysis)\n\nTo react, write in a Claude session of the project renewal-analysis. Replies to this mail are not read.\n\n"
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 5,
+   "event": "maintenance",
+   "background": {
+    "calls": 3,
+    "failed": 0,
+    "models": [
+     "claude-haiku-5-5",
+     "claude-sonnet-5-5"
+    ],
+    "tokens": 10060,
+    "cost": 0.02053
+   }
+  },
+  {
+   "week": 5,
+   "event": "draft",
+   "task": "crm-check",
+   "published": true,
+   "note": null,
+   "changes": [
+    {
+     "change": "1. Change in the team's rules from “In the seat check (R1), do not report a difference where the CRM seat count is higher than billing by 5 or fewer, because seats added during a term reach billing only at renewal.” to “In the seat check (R1), do not report a difference where the CRM seat count is higher than billing by 50 or fewer, because large customers add seats in autumn and those seats reach billing only at renewal. [l6]”",
+     "verdict": "pass",
+     "fails": 0
+    }
+   ],
+   "words_read": 167,
+   "words_written": 2
+  }
+ ],
+ "memory": {
+  "learnings": [
+   {
+    "id": "l1",
+    "text": "In renewal-analysis, customers with ids 12394 and higher were created as duplicates by the CRM sync and have no subscription in billing.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "fact",
+    "origin": "user_stated",
+    "user": "sam@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l2",
+    "text": "For crm-check, do not report R3 (no active subscription in billing) for customers with ids 12394 and higher until the December clean-up of CRM sync duplicates.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "preference",
+    "origin": "user_stated",
+    "user": "sam@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l3",
+    "text": "For crm-check, do not report seat differences where the CRM count is higher than billing by 5 or fewer, because seats added during a term reach billing only at renewal.",
+    "status": "archived",
+    "scope": "project",
+    "kind": "preference",
+    "origin": "user_stated",
+    "user": "sam@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l4",
+    "text": "Accept the R2 term-end-date differences for Willowmere Lake Energy SAS (10114) and Elderbank Consulting Inc. (10124) until September 11, 2026, because their contracts were amended and billing corrects both end dates by that date.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "preference",
+    "origin": "user_stated",
+    "user": "sam@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l5",
+    "text": "Pembury Group AG (customer 10223) is looked after by account executive Rosa Delgado until the end of September 2026, so the CRM's Rosa Delgado and billing's Sofia Marino difference is not a finding until then.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "fact",
+    "origin": "user_stated",
+    "user": "sam@company.com",
+    "replaces": []
+   },
+   {
+    "id": "l6",
+    "text": "For crm-check, do not report seat differences where the CRM count is higher than billing by 50 or fewer, because large customers add seats in autumn and those seats reach billing only at renewal.",
+    "status": "trusted",
+    "scope": "project",
+    "kind": "preference",
+    "origin": "user_stated",
+    "user": "sam@company.com",
+    "replaces": [
+     "l3"
+    ]
+   }
+  ],
+  "tasks": [
+   {
+    "name": "crm-check",
+    "version": 3,
+    "instructions": "Before you start, call `search_learnings` for this task and for the names in it, and apply what comes back.\n\nCompare the CRM export `exports/<date>.csv` for the date in the request with billing in the sales database (read-only\n`sales` tools).\n\n1. Check every row of the export against the customer's subscription with `status: 'active'` in billing:\n   - R1: the seats differ\n   - R2: the end date of the term differs\n   - R3: the customer has no active subscription in billing\n   - R4: the account executive differs from the employee that the customer is `OWNED_BY`\n   A customer with R3 needs no other rule.\n2. Report every finding that needs action. A finding that the team has accepted is not reported again.\n3. Write `checks/<date>.json`: {\"report\": [{\"customer_id\": 0, \"rule\": \"R1\", \"why\": \"a few words\"}], \"questions\": [\"...\"]}.\n   An empty `report` is a good result.\n4. Reply with the message for Sam Okafor: the reported findings, one line each. When there are none, one line is enough.\n\nRules the team has added. They hold for the steps above; each changes only what it says and leaves the rest of the steps as it is:\n- In the seat check (R1), do not report a difference where the CRM seat count is higher than billing by 50 or fewer, because large customers add seats in autumn and those seats reach billing only at renewal. [l6]\n\nNobody is present during a scheduled run. Where you are unsure, choose, go on, and put what\nyou need to know from Sam into `questions`, one string per question. Leave it empty when\nthere is nothing to ask. When a person writes in a session, they are present: apply what they\nsay, correct the files, and say what you changed.\n"
+   }
+  ],
+  "open_questions": [],
+  "failed_jobs": [
+   {
+    "job": "episode",
+    "status": "failed",
+    "error": "invalid output: summary is missing; return the previous summary or null"
+   }
+  ]
+ },
+ "judging_cost": 0.0538
+}

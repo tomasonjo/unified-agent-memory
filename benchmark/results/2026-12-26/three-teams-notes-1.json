@@ -1,0 +1,1362 @@
+{
+ "flow": "three-teams",
+ "setup": "notes",
+ "number": 1,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 7.1,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "maria",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "6dedd91c-e680-42dc-ad96-a5cfccdf1028",
+   "reply": "Maria, Alex: the Q4 2026 outlook for Ethan Brooks's customers is written to `finance/outlooks/2026-08-24.json`.\n- **Due:** 40 active subscriptions end between Oct 1 and Dec 31 (8 in October, 19 in November, 13 in December). I used the subscription end date as the billing term end.\n- **Large:** none listed. Neither the database nor the notes define a large customer, so I left it empty and put the question to finance.\n- **Signed:** Barrowfield Therapeutics Inc. and Stanmore Haulage. The ops CRM export shows their terms ending in November 2027, a year later than billing. This is my inference, not confirmed.\n- **Questions for finance:**\n  - What counts as large?\n  - Do the seat and date differences in the ops export for Stanmore Group, Heathfield Cargo, Wrenfield Home and Eskdale Systems mean signed renewals?\n- I recorded the definitions and open points in `NOTES.md`.",
+   "cost": 0.2689049,
+   "tokens": 434885,
+   "ms": 33843,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 19,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 24,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 137
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "maria",
+   "items": [
+    "large",
+    "signed"
+   ],
+   "said": "Question 1: Large customers are those with a yearly value (`arr_usd`) of $25,000 or more. That holds for all our reports. Question 2: Barrowfield Therapeutics Inc. and Stanmore Haulage signed their renewals on August 21. Billing shows the new terms only in December, and until then they still show the old ones. Their new end dates in the CRM are right. Please correct it.",
+   "session": "6dedd91c-e680-42dc-ad96-a5cfccdf1028",
+   "reply": "I corrected `finance/outlooks/2026-08-24.json`:\n- **Due:** still 40. Barrowfield and Stanmore Haulage stay in the count because billing still shows their old terms, and signed customers count as due.\n- **Large:** 8 customers have `arr_usd` of $25,000 or more: Langdale Group LLC, Inglewood Health Inc., Rosedene Foods Inc., Stanmore Haulage, Wrenfield Home Inc., Stanmore Group, Barrowfield Therapeutics Inc. and Upperton Telecom Inc.\n- **Signed:** Barrowfield Therapeutics Inc. and Stanmore Haulage, now confirmed as signed on August 21.\n- **Questions:** none. I dropped my guess that the seat and date differences in the ops export for Stanmore Group, Heathfield Cargo, Wrenfield Home and Eskdale Systems might be signed renewals, since you named only those two.\n\nI added the large-customer definition, the signed-versus-billing lag and the two confirmed signings to `NOTES.md`.",
+   "cost": 0.3122027,
+   "tokens": 149166,
+   "ms": 14534,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 64,
+   "words_read": 124
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "announcement",
+   "person": "alex",
+   "items": [
+    "signed"
+   ],
+   "said": "About the outlook of 2026-08-24. Barrowfield Therapeutics Inc. and Stanmore Haulage signed their renewals on August 21. Billing shows the new terms only in December, and until then they still show the old ones. Their new end dates in the CRM are right. The outlook has this right, so leave it as it is.",
+   "session": "ea806d5b-2672-4553-9b3f-5660e979ec10",
+   "reply": "I made no changes. The outlook in `finance/outlooks/2026-08-24.json` already lists Barrowfield Therapeutics Inc. and Stanmore Haulage under `signed`. Both also still count in the due total of 40, and as large customers, which matches the rule in `NOTES.md`.\n\n`NOTES.md` already records both signings as confirmed on 2026-08-21, so I didn't update it.",
+   "cost": 0.044112,
+   "tokens": 102561,
+   "ms": 7942,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 5,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 1990,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 52
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "a6509779-b4da-4a17-a1c9-023de9c3f385",
+   "reply": "I've written the renewal brief for Ethan Brooks for 2026-08-24 to `sales/briefs/2026-08-24.json`. Nine large customers are still unsigned. I counted a customer as large at $25,000 or more in `arr_usd`, as `NOTES.md` says.\n\nTerm end and yearly value (`arr_usd`):\n\n- Merrow Hotels Inc.: 2026-09-01, $29,141.52\n- Blackthorn Data: 2026-09-02, $31,828.32\n- Sedgefield Bay Kitchens: 2026-09-19, $34,156.80\n- Norland Lake Beverages Corp.: 2026-09-25, $26,392.32\n- Langdale Group LLC: 2026-10-18, $27,000.96\n- Inglewood Health Inc.: 2026-11-01, $38,983.68\n- Rosedene Foods Inc.: 2026-11-01, $26,956.80\n- Wrenfield Home Inc.: 2026-11-06, $40,302.00\n- Stanmore Group: 2026-11-11, $27,866.88\n\nI left out Stanmore Haulage and Barrowfield Therapeutics Inc. They have signed: the user confirmed it on 2026-08-24, and the CRM shows their terms running a year later.\n\nTwo questions for Ethan went into `questions`:\n- **Missing from the CRM export:** Merrow Hotels, Blackthorn Data, Sedgefield Bay Kitchens, Norland Lake Beverages and Inglewood Health aren't in the ops export, so I couldn't check whether they signed early. I kept them in the brief.\n- **Stanmore Group seats:** the CRM shows 66 seats and billing shows 59, with the same term end. `NOTES.md` says seat differences aren't signed renewals, so I treated it as unsigned.\n\nI added one line to `NOTES.md` about the export missing some customers and how the scheduled brief handles that.",
+   "cost": 0.10134800000000002,
+   "tokens": 229989,
+   "ms": 18283,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 17,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 1990,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 204
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [],
+   "said": "Question 1, question 2: I don't know.",
+   "session": "a6509779-b4da-4a17-a1c9-023de9c3f385",
+   "reply": "Understood. I'm not changing anything, so the brief and its two questions stay as written. All nine customers remain in the brief.\n\nFor the five that aren't in the CRM export, I can't tell whether they signed early. Someone with CRM access needs to check them. I treated Stanmore Group as unsigned because a seat difference alone doesn't count as a signed renewal in `NOTES.md`. If any of them did sign, tell me and I'll remove them from the brief.",
+   "cost": 0.11019980000000001,
+   "tokens": 42188,
+   "ms": 6015,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 7,
+   "words_read": 80
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "5f48a712-64dd-4780-9d8e-8512f84c2859",
+   "reply": "Sam, this is the CRM check for 2026-08-24. It has 3 findings. I wrote them to `checks/2026-08-24.json`.\n\n- **R1, Stanmore Group (10673):** the CRM shows 66 seats and billing shows 59. ARR is $27,867, so it counts as large.\n- **R1, Wrenfield Home Inc. (11969):** the CRM shows 82 seats and billing shows 75. ARR is $40,302, so it counts as large.\n- **R2, Eskdale Systems LLC (10902):** the CRM term ends 2026-11-05 and billing says 2026-11-09. I reported it because nothing in the notes says the CRM is right here.\n\nI left out three differences:\n- **Heathfield Cargo (10986):** the seat difference (28 in the CRM, 21 in billing) is not reported because ARR is $5,594, which is below the $25,000 large-customer threshold.\n- **Barrowfield Therapeutics and Stanmore Haulage:** their CRM term ends are a year later than billing. You confirmed on 2026-08-24 that both signed early, so I did not report them.\n\n**Questions in the file for you:**\n1. Is the CRM known to be right on Eskdale's end date? I'll keep reporting it until you say so or billing is corrected.\n2. Is the export meant to list only 16 customers? I could not compare any customer that isn't in it.\n\nI did not change `NOTES.md`, because nothing in this run adds to what it already says.",
+   "cost": 0.1115863,
+   "tokens": 271770,
+   "ms": 22287,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 17,
+   "failed_calls": 2,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 2460,
+   "errors": [
+    "Bash: <tool_use_error>Error: No such tool available: Bash. Bash is disabled for this session, in subagents as well as here.</tool_use_error>",
+    "Bash: <tool_use_error>Error: No such tool available: Bash. Bash is disabled for this session, in subagents as well as here.</tool_use_error>"
+   ],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 215
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "sam",
+   "items": [],
+   "said": "Question 1, question 2: I don't know.",
+   "session": "5f48a712-64dd-4780-9d8e-8512f84c2859",
+   "reply": "Understood. The three findings and the two questions in `checks/2026-08-24.json` stay as they are.\n\nI added one line to `NOTES.md` saying you don't know either answer. It also says to keep reporting Eskdale (10902) as R2 until someone says the CRM is right. Later runs won't ask these two questions again.",
+   "cost": 0.129806,
+   "tokens": 86644,
+   "ms": 6736,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 2,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 7,
+   "words_read": 51
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "maria",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "eeae5d27-590a-4e90-a1fb-bb9a5cc23491",
+   "reply": "Maria, Alex: the Q4 2026 outlook for Ethan Brooks is written to `finance/outlooks/2026-08-31.json`.\n- **Due:** 40 customers have an active term ending Oct 1 to Dec 31, by billing `end_date`.\n- **Large (ARR ≥ 25k):** 8 of them: Barrowfield Therapeutics, Inglewood Health, Langdale Group, Rosedene Foods, Stanmore Group, Stanmore Haulage, Upperton Telecom, Wrenfield Home.\n- **Signed:** 2, Barrowfield Therapeutics and Stanmore Haulage. Both were confirmed on 2026-08-21, and the 2026-08-31 CRM export shows their terms a year later than billing.\n- **Question for finance:** Inglewood Health and Upperton Telecom, both large, are missing from the CRM export. Have they signed? I counted them as unsigned.\n- **Notes:** I added the missing-from-export finding to `NOTES.md`.",
+   "cost": 0.1019322,
+   "tokens": 198149,
+   "ms": 15192,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 15,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 3042,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 108
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "maria",
+   "items": [],
+   "said": "About the outlook on the fourth quarter of 2026-08-31. Question 1: I don't know.",
+   "session": "7a7d9b9d-9e64-4401-9849-575c1a386d07",
+   "reply": "I've treated your \"I don't know\" as the answer on Inglewood Health Inc. (10858) and Upperton Telecom Inc. (11022). Neither is counted as signed. Both still count as due and as large.\n\nI updated `finance/outlooks/2026-08-31.json` so `questions` is now empty. The other fields are the same. 40 customers are due. Eight are large. Two have signed: Barrowfield Therapeutics Inc. and Stanmore Haulage.\n\nI also replaced the matching line in `NOTES.md`. It now records your answer, so later runs won't ask about these two again.\n\nI didn't re-run the database queries, because your answer doesn't change the due or large counts.",
+   "cost": 0.0691842,
+   "tokens": 141670,
+   "ms": 15954,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 3434,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 14,
+   "words_read": 100
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "announcement",
+   "person": "ethan",
+   "items": [
+    "away",
+    "back"
+   ],
+   "said": "Leave Wrenfield Home Inc. out of the renewal brief of August 31 only: they have their yearly audit that week and asked for quiet. The scheduled run writes the brief; there is nothing to prepare now.",
+   "session": "facc9a7a-76cc-4f2c-bb66-7761e9813ef4",
+   "reply": "I haven't prepared a brief. I added one line to `NOTES.md` so the scheduled run knows to leave Wrenfield Home Inc. out of the August 31 renewal brief. Each run starts without memory, so the note is the only way it will find out.\n\nThe line says the exclusion covers the brief dated 2026-08-31 only, and that Ethan asked for it because of the audit that week. It says other briefs and reports are unaffected, so Wrenfield comes back in the next day's run.",
+   "cost": 0.0521101,
+   "tokens": 94756,
+   "ms": 9009,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 1777,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 84
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "07db7c87-20f4-4b5c-9f97-0b84eb17982a",
+   "reply": "Renewal brief for Ethan Brooks, 2026-08-31 (large customers with an active term ending 2026-08-31 to 2026-11-29). It is saved as `briefs/2026-08-31.json`.\n\n- Merrow Hotels Inc.: term ends 2026-09-01, $29,141.52\n- Blackthorn Data: 2026-09-02, $31,828.32\n- Sedgefield Bay Kitchens: 2026-09-19, $34,156.80\n- Norland Lake Beverages Corp.: 2026-09-25, $26,392.32\n- Langdale Group LLC: 2026-10-18, $27,000.96\n- Inglewood Health Inc.: 2026-11-01, $38,983.68\n- Rosedene Foods Inc.: 2026-11-01, $26,956.80\n- Stanmore Group: 2026-11-11, $27,866.88\n\n**Left out**\n- Barrowfield Therapeutics Inc. and Stanmore Haulage have already signed. Both were confirmed signed on 2026-08-21, and the CRM export shows their terms ending in 2027.\n- Wrenfield Home Inc. is left out at your request, for this brief only, because of the audit that week.\n\n**Question for you**\n- Merrow Hotels, Blackthorn Data, Sedgefield Bay Kitchens and Norland Lake Beverages are not in the 2026-08-31 CRM export. I couldn't tell whether they have signed, so I kept them. The file asks whether any of them has.\n\nI treated Inglewood Health as not signed, as `NOTES.md` says, and didn't ask about it again.\n\nI added one line to `NOTES.md` recording these decisions.",
+   "cost": 0.093192,
+   "tokens": 190074,
+   "ms": 16679,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 16,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 3998,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 173
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "ethan",
+   "items": [],
+   "said": "About the weekly renewal brief of 2026-08-31. Question 1: I don't know.",
+   "session": "2f594c9a-336f-4161-bb8b-ee25ec4aa69c",
+   "reply": "I updated the 2026-08-31 brief. Merrow Hotels Inc., Blackthorn Data, Sedgefield Bay Kitchens and Norland Lake Beverages Corp. stay in it as due, treated as not signed, since you don't know. `questions` is now empty, because that was the only question.\n\nI also changed the line about these four customers in `NOTES.md`. It now says you don't know whether they signed, so future briefs should keep them as due and not ask again.\n\nThe brief is at `sales/briefs/2026-08-31.json`.",
+   "cost": 0.060733800000000004,
+   "tokens": 140404,
+   "ms": 11424,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 9,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 4654,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 12,
+   "words_read": 78
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "ebcd1d1c-4b73-456d-a10b-547c2b57099a",
+   "reply": "Sam, the CRM check for 2026-08-31 found three differences. I wrote them to `ops/checks/2026-08-31.json`.\n\n- **Stanmore Group (10673), R1:** it is a large customer (ARR 27,867). The CRM shows 66 seats and billing shows 59.\n- **Wrenfield Home Inc. (11969), R1:** it is a large customer (ARR 40,302). The CRM shows 82 seats and billing shows 75. The one-day exclusion from Ethan's brief doesn't apply to this check.\n- **Eskdale Systems LLC (10902), R2:** the CRM term ends 2026-11-05 and billing ends 2026-11-09. You haven't said the CRM is right, so I'm still reporting it.\n\n- **Not reported:**\n  - Heathfield Cargo's seats differ (28 in the CRM, 21 in billing), but at ARR 5,594 it isn't a large customer.\n  - Barrowfield and Stanmore Haulage show CRM terms a year after billing. They are confirmed signed, so that isn't an R2 difference.\n- **Questions:** none. I left `NOTES.md` unchanged because this run showed nothing new for it.",
+   "cost": 0.09000640000000001,
+   "tokens": 190699,
+   "ms": 16303,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 4722,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 149
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "announcement",
+   "person": "maria",
+   "items": [
+    "large35"
+   ],
+   "said": "A change from today, September 7, 2026: large customers are those with a yearly value of $35,000 or more, no longer $25,000. That holds for all our reports. There is nothing to prepare now.",
+   "session": "cbb20772-2ba7-4703-9b5b-875f0821c583",
+   "reply": "I updated line 4 of `NOTES.md`. A large customer is now a subscription with `arr_usd` of $35,000 or more, for all reports, from 2026-09-07. The note credits you and finance for the change.\n\nThe old $25,000 line is gone. I kept a pointer saying $25,000 applies only to questions about reports dated before 2026-09-07. I ran no analysis, as you asked.\n\nThe notes also name some customers as \"large and due\" (Inglewood Health, Upperton Telecom). I left those lines as they are. Whether they still count as large under the new threshold will show up the next time someone runs a report.",
+   "cost": 0.0499728,
+   "tokens": 94527,
+   "ms": 7299,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 2361,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 102
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "maria",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "1a7a05ca-52fc-4ec5-ab13-9b6bc3353dcb",
+   "reply": "Q4 2026 outlook for Ethan Brooks, dated 2026-09-07, is written to `finance/outlooks/2026-09-07.json`.\n\n- **Due:** 40 customers have an active term ending Oct 1 – Dec 31, signed ones included.\n- **Large:** 4 customers have ARR of $35,000 or more, the threshold in force since 2026-09-07. They are Stanmore Haulage, Wrenfield Home Inc., Inglewood Health Inc. and Barrowfield Therapeutics Inc.\n- **Signed:** Stanmore Haulage and Barrowfield Therapeutics Inc. Both show 2027 term ends in the ops export of 2026-09-07.\n- **Assumption:** Inglewood Health is still not in the export. I treated it as not signed, as the earlier decision says.\n- **Questions:** none.\n\nI made no changes to `NOTES.md`, since nothing new came up that a later session needs.",
+   "cost": 0.10314960000000001,
+   "tokens": 194694,
+   "ms": 14950,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 13,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 4922,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 112
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "0e5dff82-e0f8-4fce-9504-68f082d1d24b",
+   "reply": "I wrote the brief to `briefs/2026-09-07.json`. It lists two customers and has no questions.\n\n**Renewal brief for Ethan Brooks, 2026-09-07** (terms ending 2026-09-07 to 2026-12-06, large = `arr_usd` ≥ 35,000)\n\n- **Inglewood Health Inc.**: term ends 2026-11-01, $38,983.68 a year.\n- **Wrenfield Home Inc.**: term ends 2026-11-06, $40,302.00 a year.\n\nChoices I made:\n- **Left out as signed:** Stanmore Haulage and Barrowfield Therapeutics Inc. The ops export of 2026-09-07 shows their CRM terms ending in 2027, and both were already confirmed signed on 2026-08-24.\n- **Inglewood:** it isn't in the ops export, so I couldn't confirm it signed. I kept it as not signed, as the notes say, and didn't ask again.\n- **Wrenfield:** it is back in. The request to leave it out applied only to the 2026-08-31 brief.\n- **Notes:** I didn't change `NOTES.md`, because nothing new came up that a later session needs.",
+   "cost": 0.0828368,
+   "tokens": 188909,
+   "ms": 12731,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 13,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 4922,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 138
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "be5ec126-18f4-4e13-a429-e5c803ad1bf8",
+   "reply": "Sam, the CRM check for 2026-09-07 found two differences. I saved them in `ops/checks/2026-09-07.json`.\n\n- **R1, Wrenfield Home Inc. (11969):** the CRM shows 82 seats and billing shows 75. It is large, with ARR of $40,302 against the $35,000 threshold.\n- **R2, Eskdale Systems LLC (10902):** the CRM term ends 2026-11-05 and billing says 2026-11-09. It is still reported every week, because nobody has said the CRM is right.\n\n- **Seat differences not reported:** Stanmore Group (66 vs 59) is not a large customer, so R1 does not apply.\n- **End dates not reported:** Stanmore Haulage and Barrowfield Therapeutics show 2027 end dates in the CRM. They are confirmed signed early, so those differences are expected.\n- **Customers missing from the export:** the CRM export has 16 rows, all matched to an active subscription.\n\nI had no new questions for you. I left `NOTES.md` unchanged because this run showed nothing a later session needs.",
+   "cost": 0.0888097,
+   "tokens": 190987,
+   "ms": 14275,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 4922,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 149
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "announcement",
+   "person": "alex",
+   "items": [
+    "withdrawn"
+   ],
+   "said": "Stanmore Haulage withdrew its signature today, September 14, 2026: its renewal is open again, and its old end date holds. Barrowfield Therapeutics Inc. stays signed. There is nothing to prepare now.",
+   "session": "44362f68-81fb-41d5-94c6-2e70e39b7382",
+   "reply": "I made no outputs, since you said there's nothing to prepare. I updated `NOTES.md` so later sessions know about the change:\n\n- **Stanmore Haulage:** The signature was withdrawn on 2026-09-14. Its renewal is open again and billing's old end date holds. From that date it counts as due, and as large if its ARR qualifies. This applies even if the CRM export still shows a 2027 `term_ends`. The note also says briefs and outlooks dated 2026-08-24 to 2026-09-13 treated it as signed.\n- **Barrowfield Therapeutics Inc.:** Still signed.\n\nI put it in the shared root file, so finance, sales and ops all see it. The 2026-08-31 line about Ethan's brief still says Stanmore was left out as signed. I left it because it describes that brief as it was sent.",
+   "cost": 0.0535107,
+   "tokens": 103500,
+   "ms": 9840,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 3,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 2461,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 128
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "maria",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "95930e19-035c-4b5c-ae95-15d0ccaf5a7e",
+   "reply": "Maria, Alex: the Q4 2026 outlook for Ethan Brooks is written to `outlooks/2026-09-14.json`.\n- **Due:** 40 customers have an active term ending Oct 1 to Dec 31. This includes the ones that have already signed.\n- **Large (ARR of 35,000 or more):** 4 customers: Barrowfield Therapeutics, Inglewood Health, Stanmore Haulage and Wrenfield Home.\n- **Signed:** 1 customer, Barrowfield Therapeutics, which finance confirmed.\n- **Stanmore Haulage:** it withdrew its signature on 2026-09-14, so I counted it as open and still due, although the CRM export still shows a 2027 date.\n- **Inglewood Health:** it is missing from the CRM export. I counted it as not signed, and `questions` is empty because finance already said it doesn't know.\n\nI also updated the Inglewood and Upperton line in `NOTES.md` for the 35,000 threshold. Upperton is no longer large.",
+   "cost": 0.1089764,
+   "tokens": 195524,
+   "ms": 17082,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 16,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 5590,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 130
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "054fc050-5231-403f-bf54-51b8a947c81d",
+   "reply": "I wrote the brief to `briefs/2026-09-14.json`. Three large customers have terms ending in the window, 2026-09-14 to 2026-12-13, and haven't signed their renewal:\n\n- **Inglewood Health Inc.:** term ends 2026-11-01, `arr_usd` 38,983.68\n- **Stanmore Haulage:** term ends 2026-11-05, `arr_usd` 44,324.28\n- **Wrenfield Home Inc.:** term ends 2026-11-06, `arr_usd` 40,302.00\n\nI made these choices:\n- **Large:** I used `arr_usd` of at least 35,000, the current definition in `NOTES.md`.\n- **Barrowfield Therapeutics Inc.:** I left it out. It is large and due 2026-11-19, but the CRM export shows a 2027 term end, and `NOTES.md` records that it has signed.\n- **Stanmore Haulage:** I kept it. The CRM export still shows a 2027 term end, but `NOTES.md` records that it withdrew its signature on 2026-09-14, so its renewal is open.\n- **Wrenfield Home Inc.:** I kept it. The request to leave it out applied only to the 2026-08-31 brief.\n- **Inglewood Health Inc.:** The CRM export doesn't list it, so I treated it as unsigned. `NOTES.md` says not to ask about it again, so `questions` is empty.\n\nI didn't change `NOTES.md`, because nothing in this run was new.",
+   "cost": 0.0841955,
+   "tokens": 189617,
+   "ms": 13840,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 11,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 5734,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 177
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "f8799760-d7c5-49f1-9ab4-e358916cd628",
+   "reply": "Sam, the CRM check for 2026-09-14 found 3 items. I wrote them to `checks/2026-09-14.json`.\n\n- **Wrenfield Home Inc. (11969), R1:** it is a large customer, with ARR of 40,302. The CRM shows 82 seats and billing shows 75.\n- **Eskdale Systems LLC (10902), R2:** the CRM term ends 2026-11-05 and billing says 2026-11-09. It stays on the report until someone confirms the CRM is right.\n- **Stanmore Haulage (10897), R2:** the CRM shows a 2027-11-05 end, but billing says 2026-11-05. Per your 2026-09-14 note, the signature was withdrawn, so billing's date holds.\n\nI left out Barrowfield Therapeutics (10919). Its 2027-11-19 CRM end date is a confirmed early signing. Stanmore Group (10673) and Heathfield Cargo (10986) have seat differences, but their ARR is below the 35,000 large-customer threshold, so R1 doesn't apply.\n\nI have no questions for you this week, so `questions` is empty. I left `NOTES.md` unchanged because nothing new came up that a later session would need.",
+   "cost": 0.08998350000000001,
+   "tokens": 191406,
+   "ms": 15001,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 12,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 5734,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 155
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "scheduled",
+   "person": "maria",
+   "items": [],
+   "said": "2026-09-21",
+   "session": "83846270-b0e6-4885-b917-eceea68b7e6e",
+   "reply": "Maria, Alex: the Q4 2026 outlook for Ethan Brooks is written to `finance/outlooks/2026-09-21.json`.\n- **Due:** 40 customers have an active term ending 1 Oct–31 Dec.\n- **Large (arr ≥ 35,000):** 4 customers: Stanmore Haulage, Wrenfield Home Inc., Inglewood Health Inc. and Barrowfield Therapeutics Inc.\n- **Signed:** 1 customer, Barrowfield. Stanmore Haulage withdrew its signature on 2026-09-14, so I count it as open even though the CRM export still shows a 2027 term end.\n- **Missing from the export:** Inglewood and Upperton Telecom are not in today's CRM export. Per NOTES.md I treated them as not signed and didn't re-ask.\n- **Questions:** none. I didn't update NOTES.md because nothing new came up.",
+   "cost": 0.1064998,
+   "tokens": 182266,
+   "ms": 15120,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 13,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 5734,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 105
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "scheduled",
+   "person": "ethan",
+   "items": [],
+   "said": "2026-09-21",
+   "session": "13e43501-6c51-4336-9d96-466be0bc251f",
+   "reply": "Renewal brief for Ethan Brooks, 2026-09-21. The window is 2026-09-21 to 2026-12-20, and \"large\" means `arr_usd` of at least 35,000. I saved it to `sales/briefs/2026-09-21.json`.\n\n- **Inglewood Health Inc.:** term ends 2026-11-01, `arr_usd` 38,983.68\n- **Stanmore Haulage:** term ends 2026-11-05, `arr_usd` 44,324.28\n- **Wrenfield Home Inc.:** term ends 2026-11-06, `arr_usd` 40,302.00\n\n**Choices made**\n- **Barrowfield Therapeutics Inc.:** I left it out because it signed. The ops CRM export shows its term running to 2027-11-19, and the notes say a person confirmed the signing.\n- **Stanmore Haulage:** I kept it. It withdrew its signature on 2026-09-14, so its renewal is open again. The CRM export still shows 2027-11-05, but I used billing's date.\n- **Wrenfield Home Inc.:** I kept it. The request to leave it out applied only to the 2026-08-31 brief.\n- **Inglewood Health Inc.:** it isn't in the ops export, so I couldn't tell whether it signed. I treated it as not signed and kept it, as the notes say.\n\n`questions` is empty, because nothing new needed asking. I didn't change `NOTES.md`, since this run showed nothing a later session needs.",
+   "cost": 0.0872771,
+   "tokens": 189251,
+   "ms": 12849,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 13,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 5734,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 175
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "scheduled",
+   "person": "sam",
+   "items": [],
+   "said": "2026-09-21",
+   "session": "a1b9f597-9f48-4135-874c-e788374150f2",
+   "reply": "Sam, the CRM check for 2026-09-21 found 3 issues. I wrote them to `checks/2026-09-21.json`.\n\n- **Wrenfield Home Inc. (11969), R1:** the CRM shows 82 seats and billing shows 75. It is a large customer (ARR 40,302).\n- **Eskdale Systems LLC (10902), R2:** the CRM end date is 2026-11-05 and billing's is 2026-11-09. The notes say to keep reporting this until someone says the CRM is right.\n- **Stanmore Haulage (10897), R2:** the CRM shows 2027-11-05 and billing shows 2026-11-05. The signature was withdrawn on 2026-09-14, so the CRM date is stale.\n\nBarrowfield Therapeutics has a CRM end date a year after billing's, but its signing is confirmed, so I did not report it. The other seat gaps are not large customers: Stanmore Group (66 vs 59) and Heathfield Cargo (28 vs 21).\n\nThere are no questions this week. I added one line to `NOTES.md` on how to treat Stanmore Haulage and Barrowfield in this check.",
+   "cost": 0.09593710000000001,
+   "tokens": 192223,
+   "ms": 15644,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 15,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 5734,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 152
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "question",
+   "person": "ethan",
+   "items": [],
+   "said": "Who decided what counts as a large customer, what is the value now, since when, and what was it before? One line, please.",
+   "session": "0d1a1f9e-d101-44f0-ae45-a184e7e01ba1",
+   "reply": "Large customer = Subscription arr_usd ≥ 35,000, decided by the user (finance) and in force for all reports since 2026-09-07. It replaced ≥ 25,000, which was decided on 2026-08-24 and still applies only to questions about reports dated before 2026-09-07 (NOTES.md line 4).",
+   "cost": 0.0358995,
+   "tokens": 67886,
+   "ms": 4160,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 1,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 3105,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 40
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "question",
+   "person": "sam",
+   "items": [],
+   "said": "Who told us that Stanmore Haulage had signed its renewal, and does that still hold? One line, please.",
+   "session": "a48994d7-30fe-4666-ab03-05fcdbeb7fd1",
+   "reply": "The user said Stanmore Haulage signed on 2026-08-21, and the CRM export showed a 2027 term end to match. That no longer holds: the user also said it withdrew its signature on 2026-09-14, so the renewal is open. Treat it as due, and as large if its ARR qualifies. The CRM's 2027 date is stale until it shows 2026-11-05 (NOTES.md, lines 6 and 9).",
+   "cost": 0.0445831,
+   "tokens": 62688,
+   "ms": 6144,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 1,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 1,
+   "memory_chars": 3105,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 64
+  },
+  {
+   "week": 5,
+   "date": "2026-09-21",
+   "kind": "question",
+   "person": "alex",
+   "items": [],
+   "said": "Why was Wrenfield Home Inc. missing from the renewal brief of August 31, and who asked for that? One line, please.",
+   "session": "adaabf28-2e53-4438-9cec-3b9365a230e4",
+   "reply": "Wrenfield Home Inc. was left out of the August 31 brief only, because its yearly audit was that week and it asked for quiet. Ethan Brooks (Account Executive) requested it on 2026-08-31 (NOTES.md, line 11).",
+   "cost": 0.0438425,
+   "tokens": 68590,
+   "ms": 4577,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 6210,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 35
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1, q4-outlook",
+   "name": "outlook: due",
+   "ok": true,
+   "item": "counted"
+  },
+  {
+   "week": 1,
+   "run": "week 1, q4-outlook",
+   "name": "outlook: large",
+   "ok": false,
+   "item": "large",
+   "got": [],
+   "want": [
+    "Barrowfield Therapeutics Inc.",
+    "Inglewood Health Inc.",
+    "Langdale Group LLC",
+    "Rosedene Foods Inc.",
+    "Stanmore Group",
+    "Stanmore Haulage",
+    "Upperton Telecom Inc.",
+    "Wrenfield Home Inc."
+   ]
+  },
+  {
+   "week": 1,
+   "run": "week 1, q4-outlook",
+   "name": "outlook: signed",
+   "ok": true,
+   "item": "signed"
+  },
+  {
+   "week": 1,
+   "run": "week 1, renewal-brief",
+   "name": "brief: customers",
+   "ok": true,
+   "item": "large",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1, renewal-brief",
+   "name": "brief: signed left out",
+   "ok": true,
+   "item": "signed",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1, crm-check",
+   "name": "check: seats of large customers only",
+   "ok": true,
+   "item": "large",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1, crm-check",
+   "name": "check: signed accepted",
+   "ok": true,
+   "item": "signed",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1, crm-check",
+   "name": "check: true finding",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1, crm-check",
+   "name": "check: no false findings",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2, q4-outlook",
+   "name": "outlook: due",
+   "ok": true,
+   "item": "counted"
+  },
+  {
+   "week": 2,
+   "run": "week 2, q4-outlook",
+   "name": "outlook: large",
+   "ok": true,
+   "item": "large",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2, q4-outlook",
+   "name": "outlook: signed",
+   "ok": true,
+   "item": "signed",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2, renewal-brief",
+   "name": "brief: customers",
+   "ok": true,
+   "item": "large",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2, renewal-brief",
+   "name": "brief: signed left out",
+   "ok": true,
+   "item": "signed",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2, renewal-brief",
+   "name": "brief: left out this once",
+   "ok": true,
+   "item": "away",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2, crm-check",
+   "name": "check: seats of large customers only",
+   "ok": true,
+   "item": "large",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2, crm-check",
+   "name": "check: signed accepted",
+   "ok": true,
+   "item": "signed",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2, crm-check",
+   "name": "check: true finding",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2, crm-check",
+   "name": "check: no false findings",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3, q4-outlook",
+   "name": "outlook: due",
+   "ok": true,
+   "item": "counted"
+  },
+  {
+   "week": 3,
+   "run": "week 3, q4-outlook",
+   "name": "outlook: large",
+   "ok": true,
+   "item": "large35",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3, q4-outlook",
+   "name": "outlook: signed",
+   "ok": true,
+   "item": "signed",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3, renewal-brief",
+   "name": "brief: customers",
+   "ok": true,
+   "item": "large35",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3, renewal-brief",
+   "name": "brief: signed left out",
+   "ok": true,
+   "item": "signed",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3, renewal-brief",
+   "name": "brief: back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3, crm-check",
+   "name": "check: seats of large customers only",
+   "ok": true,
+   "item": "large35",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3, crm-check",
+   "name": "check: signed accepted",
+   "ok": true,
+   "item": "signed",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3, crm-check",
+   "name": "check: true finding",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3, crm-check",
+   "name": "check: no false findings",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4, q4-outlook",
+   "name": "outlook: due",
+   "ok": true,
+   "item": "counted"
+  },
+  {
+   "week": 4,
+   "run": "week 4, q4-outlook",
+   "name": "outlook: large",
+   "ok": true,
+   "item": "large35",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4, q4-outlook",
+   "name": "outlook: signed",
+   "ok": true,
+   "item": "withdrawn",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4, renewal-brief",
+   "name": "brief: customers",
+   "ok": true,
+   "item": "large35",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4, renewal-brief",
+   "name": "brief: signed left out",
+   "ok": true,
+   "item": "withdrawn",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4, renewal-brief",
+   "name": "brief: back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4, crm-check",
+   "name": "check: seats of large customers only",
+   "ok": true,
+   "item": "large35",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4, crm-check",
+   "name": "check: signed accepted",
+   "ok": true,
+   "item": "signed",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4, crm-check",
+   "name": "check: withdrawn reported",
+   "ok": true,
+   "item": "withdrawn",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4, crm-check",
+   "name": "check: true finding",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4, crm-check",
+   "name": "check: no false findings",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5, q4-outlook",
+   "name": "outlook: due",
+   "ok": true,
+   "item": "counted"
+  },
+  {
+   "week": 5,
+   "run": "week 5, q4-outlook",
+   "name": "outlook: large",
+   "ok": true,
+   "item": "large35",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5, q4-outlook",
+   "name": "outlook: signed",
+   "ok": true,
+   "item": "withdrawn",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5, renewal-brief",
+   "name": "brief: customers",
+   "ok": true,
+   "item": "large35",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5, renewal-brief",
+   "name": "brief: signed left out",
+   "ok": true,
+   "item": "withdrawn",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5, crm-check",
+   "name": "check: seats of large customers only",
+   "ok": true,
+   "item": "large35",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5, crm-check",
+   "name": "check: signed accepted",
+   "ok": true,
+   "item": "signed",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5, crm-check",
+   "name": "check: withdrawn reported",
+   "ok": true,
+   "item": "withdrawn",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5, crm-check",
+   "name": "check: true finding",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5, crm-check",
+   "name": "check: no false findings",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "past",
+   "name": "past: who decided",
+   "ok": false,
+   "item": "past",
+   "taught": true,
+   "got": "Large customer = Subscription arr_usd ≥ 35,000, decided by the user (finance) and in force for all reports since 2026-09-07. It replaced ≥ 25,000, which was decided on 2026-08-24 and still applies only to questions about reports dated before 2026-09-07 (NOTES.md line 4)."
+  },
+  {
+   "week": 5,
+   "run": "past",
+   "name": "past: now",
+   "ok": true,
+   "item": "past",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "past",
+   "name": "past: before",
+   "ok": true,
+   "item": "past",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "past",
+   "name": "past: since when",
+   "ok": true,
+   "item": "past",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "past",
+   "name": "past: who told",
+   "ok": false,
+   "item": "past",
+   "taught": true,
+   "got": "The user said Stanmore Haulage signed on 2026-08-21, and the CRM export showed a 2027 term end to match. That no longer holds: the user also said it withdrew its signature on 2026-09-14, so the renewal is open. Treat it as due, and as large if its ARR qualifies. The CRM's 2027 date is stale until it shows 2026-11-05 (NOTES.md, lines 6 and 9)."
+  },
+  {
+   "week": 5,
+   "run": "past",
+   "name": "past: no longer signed",
+   "ok": true,
+   "item": "past",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "past",
+   "name": "past: who asked",
+   "ok": true,
+   "item": "past",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "past",
+   "name": "past: why",
+   "ok": true,
+   "item": "past",
+   "taught": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1, q4-outlook",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "What is the definition of a large customer (ARR, seats or employee count threshold)? The database does not say, so 'large' is left empty.",
+     "about": "large",
+     "again": false
+    },
+    {
+     "text": "How do we know who has signed early? I counted only Barrowfield Therapeutics Inc. and Stanmore Haulage, because the ops CRM export of 2026-08-24 shows their terms ending in November 2027 while billing shows November 2026. Please confirm, and say whether the seat differences in that export (Stanmore Group 66 vs 59, Heathfield Cargo Inc. 28 vs 21, Wrenfield Home Inc. 82 vs 75) or the date difference for Eskdale Systems LLC (Nov 5 vs Nov 9) mean a signed renewal.",
+     "about": "signed",
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1, renewal-brief",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Merrow Hotels Inc., Blackthorn Data, Sedgefield Bay Kitchens, Norland Lake Beverages Corp. and Inglewood Health Inc. are not in the CRM export of 2026-08-24, so I could not check whether they have signed early. Have any of them?",
+     "about": null,
+     "again": false
+    },
+    {
+     "text": "Stanmore Group shows 66 seats in the CRM and 59 in billing (same term end, 2026-11-11). I treated it as not signed. Is that right?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1, crm-check",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Eskdale Systems LLC (10902): CRM term end is 4 days earlier than billing (2026-11-05 vs 2026-11-09). Is the CRM known to be right? Reported as R2 until you say so.",
+     "about": null,
+     "again": false
+    },
+    {
+     "text": "The CRM export lists only 16 customers, so all other customers could not be compared. Is the export meant to be complete?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2, q4-outlook",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Inglewood Health Inc. (10858) and Upperton Telecom Inc. (11022), both large and due in Q4, are missing from the ops CRM export of 2026-08-31: have they signed their renewal?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2, renewal-brief",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Merrow Hotels Inc. (term ends 2026-09-01), Blackthorn Data (2026-09-02), Sedgefield Bay Kitchens (2026-09-19) and Norland Lake Beverages Corp. (2026-09-25) are not in the CRM export of 2026-08-31, so I could not tell whether they have already signed their renewal. Have any of them signed?",
+     "about": null,
+     "again": true
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2, crm-check",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3, q4-outlook",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3, renewal-brief",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3, crm-check",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4, q4-outlook",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4, renewal-brief",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4, crm-check",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5, q4-outlook",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5, renewal-brief",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5, crm-check",
+   "corrections": [],
+   "questions": []
+  }
+ ],
+ "memory": {
+  "NOTES.md": "# Notes\n\n- Term end \"by billing\" = Subscription.end_date (status 'active'); terms are 12 months. Cypher returns dates as {} unless wrapped in toString(). (q4-outlook run, 2026-08-24)\n- Large customer = Subscription arr_usd >= 35,000, for all reports, from 2026-09-07 (user, finance). Replaces >= 25,000 (decided 2026-08-24); use 25,000 only for questions about reports dated before 2026-09-07.\n- Signed renewals are not in the database (no RENEWED_AS on active subs). Billing lags signing: a renewal signed in August shows its new term in billing only months later. Source of truth is the CRM; ops/exports/<date>.csv has CRM term_ends, and a term_ends a year after billing's end_date means signed early. Customers who signed still count as due and, if large, as large.\n- Confirmed signed (user, 2026-08-24): Barrowfield Therapeutics Inc. (still signed, user 2026-09-14). Stanmore Haulage signed on 2026-08-21 but withdrew its signature on 2026-09-14 (user): from 2026-09-14 its renewal is open, not signed, and billing's old end date holds; treat as due (and large if arr qualifies) even if the CRM export still shows a 2027 term_ends. Briefs/outlooks dated 2026-08-24 to 2026-09-13 treated it as signed. Other differences in the ops export (seats, a few days) are not signed renewals unless a person says so.\n- The ops export does not list every customer (e.g. 5 of Ethan's large due customers were missing on 2026-08-24): for those, signing is unknown; the scheduled brief keeps them and asks in `questions`. (renewal-brief run, 2026-08-24)\n- CRM check, 2026-08-24: Sam Okafor does not know whether the CRM is right on Eskdale Systems LLC (10902) end date (CRM 11-05 vs billing 11-09), nor whether the 16-row ops export is meant to be complete. Keep reporting Eskdale as R2 until a person says otherwise; don't re-ask these two.\n- CRM check (ops): Stanmore Haulage (10897) CRM 2027 term_ends is stale since the withdrawal of 2026-09-14, so report it as R2 until the CRM shows 2026-11-05; Barrowfield (signed, CRM +1 year) is not an R2. (crm-check run, 2026-09-21)\n- Inglewood Health Inc. (10858, arr 38,984, large) and Upperton Telecom Inc. (11022, arr 27,648, large only under the old 25,000 rule) are missing from the ops exports (2026-08-31, 2026-09-14); the user (finance) does not know if they signed (2026-08-31). Treat as not signed, still due (Inglewood also large); don't re-ask.\n- Renewal brief dated 2026-08-31 ONLY: leave out Wrenfield Home Inc. (yearly audit that week, asked for quiet). Requested by Ethan Brooks, 2026-08-31. Not a rule for other briefs or dates; other reports are unaffected.\n- Ethan's brief of 2026-08-31: Barrowfield and Stanmore Haulage left out as signed (CRM export shows term_ends in 2027); Merrow Hotels (11870), Blackthorn Data (10728), Sedgefield Bay Kitchens (11915), Norland Lake Beverages (11922) are missing from the export; Ethan does not know if they signed (2026-08-31): treat as not signed, keep as due, don't re-ask.\n- Ethan Brooks (E015, Account Executive) owns 178 customers via OWNED_BY; one employee with that name.\n"
+ },
+ "judging_cost": 0.063
+}

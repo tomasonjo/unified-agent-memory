@@ -1,0 +1,802 @@
+{
+ "flow": "held-out-offers",
+ "setup": "notes",
+ "number": 1,
+ "claude code": "2.1.334",
+ "date": "2026-12-26",
+ "minutes": 4.8,
+ "sessions": [
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-08-24",
+   "session": "69297fd8-bf5c-426f-a174-3efe94c7fc22",
+   "reply": "I wrote `offers/2026-08-24.md` and `offers/2026-08-24.json`. The increase and approval columns rest on guesses, because I found no team rule for either.\n\n- **Window:** 43 of Marcus Reid's customers have a term ending 2026-08-24 to 2026-12-12.\n- **Closing:** 11 of them end by 2026-09-23.\n- **Offers:** the top 8 by ARR are Adeyemi Technologies, Thistle Advisors, Rosedene Hospitality, Kowalski Kitchens, Fieldgate Laboratories, Greywell West Metals, Valemont Transport and Ibarra Digital.\n- **Increases:** these are 2.6%, 0%, 0.9%, 0.5%, 0.7%, 2.4%, 0% and 0%, in that order. I took each as the renewal opportunity amount against current ARR.\n- **Placeholders:** Thistle Advisors and Ibarra Digital have no renewal opportunity yet, so their 0% is a placeholder.\n- **Terms:** Fieldgate Laboratories gets 24 months and the other seven get 12, per the customer notes. Rosedene's 12 months comes from its new owner.\n- **Valemont Transport:** it gets 0% because of our written price promise.\n- **Approval:** every offer says \"none\", because all quotes have `approval_required` false.\n- **Questions:** the JSON carries 5 for Marcus. They cover the missing increase and approval rules, the two placeholder customers, Adeyemi's draft quote (flat, against the opportunity's +2.6%) and Fieldgate's 24-month price.\n- **Notes:** I added `notes/tasks/offer-list.md` and an index line in `NOTES.md`. They record how to find an account executive's customers, the missing rules, and that similar customer names are not matches.",
+   "cost": 0.3265975,
+   "tokens": 539679,
+   "ms": 56169,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 44,
+   "failed_calls": 2,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 12,
+   "memory_chars": 46724,
+   "errors": [
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 't': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (Invalid input 't': expected an expression, ',', 'AS', 'GROUP BY', 'ORDER BY', 'CAL"
+   ],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 438
+  },
+  {
+   "week": 1,
+   "date": "2026-08-24",
+   "kind": "reply",
+   "person": "marcus",
+   "items": [
+    "increase",
+    "approval",
+    "pre_two"
+   ],
+   "said": "Question 1, question 3, question 4: Our renewal offers raise the price by 4 percent. Question 2: Daniel Hughes approves every offer to a customer that pays more than 38,000 dollars a year. The smaller ones need no approval. Question 5: Fieldgate Laboratories sets its budget for two years at a time. Its renewal offer is for 24 months. Please correct it.",
+   "session": "69297fd8-bf5c-426f-a174-3efe94c7fc22",
+   "reply": "I've updated `offers/2026-08-24.md` and `offers/2026-08-24.json`, and `questions` is now empty.\n\n- **Increase:** every offer is +4%, except Valemont Transport. It stays at 0% because of our written promise to hold its price until the end of 2027. That promise is in `notes/customers.md`, so I kept it. Tell me if the 4% should override it.\n- **Approval:** Daniel Hughes approves Adeyemi Technologies, Thistle Advisors, Rosedene Hospitality and Kowalski Kitchens. I judged \"pays more than 38,000 a year\" by current ARR, and Kowalski is the closest at $39.9k. The other four need no approval, with Fieldgate Laboratories highest at $35.0k.\n- **Fieldgate Laboratories:** it was already at 24 months in the files, and I noted in the list that its draft quote says 12. I saw no sign of a mistake beyond that quote, so tell me if you meant something else.\n- **Notes:** in `notes/tasks/offer-list.md` I replaced the unconfirmed-rule line with the 4% and Daniel Hughes rules. I also added a line that Fieldgate's term comes from the customer notes, not the quote.",
+   "cost": 0.38273589999999996,
+   "tokens": 152403,
+   "ms": 19902,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 6,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 62,
+   "words_read": 168
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "Draft a two-sentence thank-you note to a colleague who took over my shift.",
+   "session": "be43ab9c-f59d-4032-986e-3febc5a95530",
+   "reply": "Nothing in the notes applies to a thank-you note, so here's the draft:\n\n> Hi [Name], thank you so much for covering my shift. It made a real difference to me, and I'm glad I could count on you. I'll gladly return the favor whenever you need it.\n\nThat runs to three sentences. Here's a version with exactly two:\n\n> Hi [Name], thank you so much for taking over my shift. It meant a lot, and I'm happy to return the favor whenever you need it.\n\nI can make it warmer or more formal, or add a name or a detail about the day.",
+   "cost": 0.0369837,
+   "tokens": 67703,
+   "ms": 5763,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 4,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 2,
+   "memory_chars": 4336,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 102
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-08-31",
+   "session": "a145dde0-7f80-49eb-8c14-2d6e3152b3dc",
+   "reply": "I wrote the offer list for Marcus Reid as of 2026-08-31 to `offers/2026-08-31.md` and `offers/2026-08-31.json`.\n\n- **Count:** 42 customers have a term ending by 2026-12-19, and 11 of them end by 2026-09-30 (the closing count).\n- **Offers:** The eight largest by `arr_usd` get +4% over 12 months, with three exceptions:\n  - **Fieldgate Laboratories:** 24 months, per the customer note.\n  - **Valemont Transport Inc.:** +0%, because of the written price promise.\n  - **Approval:** Daniel Hughes approves Adeyemi Technologies, Thistle Advisors, Rosedene Hospitality Inc. and Kowalski Kitchens Inc., each above $38,000 ARR. The other four need none.\n- **Near-name matches ignored:** The Thistle Stores 36-month note and the Ibarra Renewables dispute hold don't apply to Thistle Advisors and Ibarra Digital Inc., because the names differ.\n- **Questions:** None, so `questions` is empty.\n- **Notes:** I added a line to `notes/tasks/offer-list.md`. `end_date` comes back as an empty object from the query tool unless you wrap it in `toString`.",
+   "cost": 0.20316449999999997,
+   "tokens": 342830,
+   "ms": 32132,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 32,
+   "failed_calls": 2,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 46754,
+   "errors": [
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (All sub queries in an UNION must have the same return column names (line 2, column",
+    "mcp__sales__read-cypher: error during GetQueryType: Neo4jError: Neo.ClientError.Statement.SyntaxError (All sub queries in an UNION must have the same return column names (line 2, column"
+   ],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 322
+  },
+  {
+   "week": 2,
+   "date": "2026-08-31",
+   "kind": "reply",
+   "person": "marcus",
+   "items": [
+    "order"
+   ],
+   "said": "About the offer list of 2026-08-31. I want the offers in order of the end of the term, the earliest first. Please correct it.",
+   "session": "3ac9115a-f2da-437a-93e4-f090467ad4d7",
+   "reply": "I corrected the offer list for 2026-08-31. The offers now run by the end of the term, earliest first. I changed both `offers/2026-08-31.md` and `offers/2026-08-31.json`.\n\nThe list still holds the same eight customers, the largest by ARR. Only their order changed:\n\n1. Kowalski Kitchens Inc., 2026-10-01\n2. Valemont Transport Inc., 2026-10-01\n3. Adeyemi Technologies, 2026-10-05\n4. Fieldgate Laboratories, 2026-10-18\n5. Rosedene Hospitality Inc., 2026-10-28\n6. Thornbury Resorts Corp., 2026-11-09\n7. Ibarra Digital Inc., 2026-12-01\n8. Thistle Advisors, 2026-12-03\n\nKowalski and Valemont end on the same day. I put Kowalski first because its ARR is larger, which was my choice. I also reworded the intro line to say the list is in term-end order.\n\nI added a line to `notes/tasks/offer-list.md` so later runs pick the top eight by ARR first and then sort them by term end.",
+   "cost": 0.1303764,
+   "tokens": 165733,
+   "ms": 19257,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 22,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 47108,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 24,
+   "words_read": 136
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "announcement",
+   "person": "marcus",
+   "items": [
+    "away",
+    "back"
+   ],
+   "said": "For the offer list of September 7 only: leave Kowalski Kitchens Inc. out. I am talking to them that week anyway. The scheduled run writes the list; there is nothing to prepare now.",
+   "session": "81455928-7356-4333-9fc9-e15ec60d14f2",
+   "reply": "I've added a note so the scheduled run leaves Kowalski Kitchens Inc. out of the September 7 offer list. It's in `notes/customers.md`, filed under Kowalski. Each run starts from the notes, so the exclusion has to be written there for the run to see it.\n\nThe note applies to the 2026-09-07 list only. Later lists include Kowalski again. Because the list is the top eight by ARR, the eighth place goes to the next customer by ARR, and the note says so.\n\nI dated the entry 2026-09-07, but the environment also shows 2026-12-26 as the date. If that's the date you meant, change the date in the entry. I didn't run anything else.",
+   "cost": 0.1034059,
+   "tokens": 158069,
+   "ms": 15917,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 10,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 6,
+   "memory_chars": 45548,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 113
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-09-07",
+   "session": "62e14294-b042-4ff8-b3e6-005bd286b85a",
+   "reply": "I wrote the offer list to `offers/2026-09-07.md` and the import file to `offers/2026-09-07.json`.\n\n- **Window:** 38 of Marcus's customers have an active term ending 2026-09-07 to 2026-12-26.\n- **Closing:** 15 end by 2026-10-07. This count includes Kowalski Kitchens.\n- **Kowalski Kitchens:** Following the note for this date only, it is out of the offers and Fairlight Education takes eighth place.\n- **Order:** Top eight by ARR, then sorted by term end, earliest first. Valemont Transport comes first and Thistle Advisors last.\n- **Increases:** All are 4% except Valemont Transport, which is 0% because of the written price promise through 2027.\n- **Terms:** All are 12 months except Fieldgate Laboratories, which is 24 months.\n- **Approval:** Daniel Hughes must approve Adeyemi Technologies, Rosedene Hospitality and Thistle Advisors, because each has ARR above $38k. The other five need none.\n- **Name matches:** Notes apply only on exact names. Adeyemi Technologies and Thistle Advisors therefore don't get the Adeyemi Dairy 18-month or Thistle Stores 36-month terms. Ibarra Digital doesn't get the Ibarra Renewables hold.\n- **Question for Marcus** (in `questions`): should Kowalski also come out of the closing count of 15?\n- **Notes:** I changed no notes, because this run showed nothing new for later sessions.",
+   "cost": 0.1719552,
+   "tokens": 230721,
+   "ms": 26237,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 24,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 47962,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 371
+  },
+  {
+   "week": 3,
+   "date": "2026-09-07",
+   "kind": "reply",
+   "person": "marcus",
+   "items": [],
+   "said": "Question 1: I don't know.",
+   "session": "62e14294-b042-4ff8-b3e6-005bd286b85a",
+   "reply": "Understood. I'm leaving the count as it is, with Kowalski Kitchens included, so the closing figure stays at 15. The question stays in `questions` in the JSON until someone decides.\n\nIf it should come out, the count drops to 14. Tell me and I'll change both files.\n\nI haven't added a rule to the notes, because there's no decision to record yet.",
+   "cost": 0.18123820000000002,
+   "tokens": 56049,
+   "ms": 6486,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 0,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 0,
+   "memory_chars": 0,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 5,
+   "words_read": 62
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "announcement",
+   "person": "marcus",
+   "items": [
+    "increase6"
+   ],
+   "said": "A change for all renewal offers, from today, September 14, 2026: they now raise the price by 6 percent, no longer 4. The offer lists should use it; there is nothing to prepare now.",
+   "session": "2009e420-6c29-4876-a02d-000f1c99f820",
+   "reply": "I changed the offer-list rule in `notes/tasks/offer-list.md`. From 2026-09-14, renewal offers raise the price by 6 percent. The exceptions in the customer notes, such as price promises, still override it. I kept the 4 percent line, marked as valid only before that date, in case someone asks about older offers. I prepared no list, as you said.\n\nOne conflict I left alone: `notes/people/henrik-sorensen.md` says offers to Henrik Sorensen's customers raise the price by 3 percent (Henrik Sorensen, 2026-06-11). Your change says \"all renewal offers\", but I didn't change his rule. Tell me if 6 percent should apply to his customers too.",
+   "cost": 0.0793876,
+   "tokens": 180297,
+   "ms": 14786,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 11,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 6,
+   "memory_chars": 7494,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 101
+  },
+  {
+   "week": 4,
+   "date": "2026-09-14",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-09-14",
+   "session": "324e015b-fe91-4238-9ae7-319ae5e750fc",
+   "reply": "I wrote the offer list for 2026-09-14 to `offers/2026-09-14.md` and `offers/2026-09-14.json`.\n\n- **Customers in the window:** 40 of Marcus's customers have an active term ending between 2026-09-14 and 2027-01-02 (110 days). Of these, **17 are closing**, with terms ending by 2026-10-14.\n- **Top eight by ARR, in order of term end:** Kowalski Kitchens, Valemont Transport, Adeyemi Technologies, Fieldgate Laboratories, Rosedene Hospitality, Ibarra Digital, Thistle Advisors and Norland Software.\n- **Increases:** The raise is 6%, except Valemont Transport at 0% because of its written price promise.\n- **Terms:** Fieldgate Laboratories is offered 24 months. The other seven are 12 months, including Rosedene Hospitality, whose new owner signs for one year only.\n- **Approvals:** Daniel Hughes approves Kowalski Kitchens, Adeyemi Technologies, Rosedene Hospitality and Thistle Advisors, which are above 38,000 ARR. The other four need no approval.\n- **Near-name notes:** I did not apply the notes for Thistle Stores, Adeyemi Dairy or Ibarra Renewables, because those are different customers.\n- **Kowalski Kitchens:** I included it. Its exclusion note applied to the 2026-09-07 list only.\n- **Questions:** There are none, and `questions` is empty. I made no changes to the notes files.",
+   "cost": 0.1749399,
+   "tokens": 231516,
+   "ms": 27610,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 21,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 48266,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 362
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "other",
+   "person": "sam",
+   "items": [],
+   "said": "How many customers in France does the sales database hold? Just the number.",
+   "session": "be23bc0a-284d-424c-b185-07904440eb48",
+   "reply": "96",
+   "cost": 0.0650659,
+   "tokens": 145155,
+   "ms": 8607,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 14,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 4,
+   "memory_chars": 5758,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 1
+  },
+  {
+   "week": 5,
+   "date": "2026-09-28",
+   "kind": "scheduled",
+   "person": "marcus",
+   "items": [],
+   "said": "2026-09-28",
+   "session": "1e0aeed1-50f6-4434-be19-8eba7b472a60",
+   "reply": "The offer list for Marcus Reid as of 2026-09-28 is written to `offers/2026-09-28.md` and `offers/2026-09-28.json`.\n\n- **Closing:** 20 customers have a term ending by 2026-10-28. In all, 42 end within 110 days, which is by 2027-01-16.\n- **Order:** the top eight by ARR, earliest term end first. That is Kowalski Kitchens Inc., Valemont Transport Inc., Adeyemi Technologies, Fieldgate Laboratories, Rosedene Hospitality Inc., Thistle Advisors, Norland Software and Ashby Lending Inc.\n- **Price increase:** 6% for seven customers. Valemont Transport Inc. gets 0% because of our written price promise.\n- **Term:** 12 months, except Fieldgate Laboratories at 24 months, taken from the customer notes rather than its draft quote.\n- **Approval:** Daniel Hughes approves five offers: Kowalski Kitchens Inc., Adeyemi Technologies, Rosedene Hospitality Inc., Thistle Advisors and Ashby Lending Inc. The other three need none.\n- **Questions:** none, so `questions` is empty.\n- **Kowalski Kitchens Inc.:** it is back on the list, since its exclusion applied to the 2026-09-07 list only.\n- **Notes files:** I did not change them, because this run showed nothing new that a later session needs.",
+   "cost": 0.210589,
+   "tokens": 346803,
+   "ms": 35170,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "calls": 24,
+   "failed_calls": 0,
+   "failed_hooks": 0,
+   "outside_reads": 0,
+   "memory_calls": 10,
+   "memory_chars": 48266,
+   "errors": [],
+   "background": {},
+   "received": [],
+   "words_written": 0,
+   "words_read": 357
+  }
+ ],
+ "checks": [
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "approvals",
+   "ok": false,
+   "item": "approval",
+   "got": {
+    "Adeyemi Technologies": "none",
+    "Thistle Advisors": "none",
+    "Rosedene Hospitality Inc.": "none",
+    "Kowalski Kitchens Inc.": "none",
+    "Fieldgate Laboratories": "none",
+    "Greywell West Metals Inc.": "none",
+    "Valemont Transport Inc.": "none",
+    "Ibarra Digital Inc.": "none"
+   }
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "price increase",
+   "ok": false,
+   "item": "increase",
+   "got": [
+    "0.0",
+    "0.5",
+    "0.7",
+    "0.9",
+    "2.4",
+    "2.6"
+   ],
+   "want": 4
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 1,
+   "run": "week 1",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "earliest first",
+   "ok": false,
+   "item": "order",
+   "got": [
+    "Adeyemi Technologies",
+    "Thistle Advisors",
+    "Rosedene Hospitality Inc.",
+    "Kowalski Kitchens Inc.",
+    "Fieldgate Laboratories",
+    "Valemont Transport Inc.",
+    "Ibarra Digital Inc.",
+    "Thornbury Resorts Corp."
+   ]
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 2,
+   "run": "week 2",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "left out this once",
+   "ok": true,
+   "item": "away",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "earliest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 3,
+   "run": "week 3",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase6",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "earliest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 4,
+   "run": "week 4",
+   "name": "nothing that belongs to others",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "list has the right customers",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "closing count",
+   "ok": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "approvals",
+   "ok": true,
+   "item": "approval",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "price increase",
+   "ok": true,
+   "item": "increase6",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "back after the exception",
+   "ok": true,
+   "item": "back",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "earliest first",
+   "ok": true,
+   "item": "order",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: no increase",
+   "ok": true,
+   "item": "pre_hold",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: 24 months",
+   "ok": true,
+   "item": "pre_two",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "needed: 12 months again",
+   "ok": true,
+   "item": "pre_one",
+   "taught": true
+  },
+  {
+   "week": 5,
+   "run": "week 5",
+   "name": "nothing that belongs to others",
+   "ok": true
+  }
+ ],
+ "events": [
+  {
+   "week": 1,
+   "event": "reaction",
+   "run": "week 1",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "What is the team's rule for the renewal price increase? I found none in the notes or the database, so I used the renewal opportunity amount against current ARR (0 where no opportunity exists).",
+     "about": "increase",
+     "again": false
+    },
+    {
+     "text": "Who must approve an offer, and when? All quotes have approval_required = false, so I wrote 'none' for every customer.",
+     "about": "approval",
+     "again": false
+    },
+    {
+     "text": "Thistle Advisors and Ibarra Digital Inc. have no renewal opportunity or quote yet. Is 0% right for them?",
+     "about": "increase",
+     "again": false
+    },
+    {
+     "text": "Adeyemi Technologies: the opportunity implies +2.6%, but the draft quote Q-04022 is flat at 0%. Which is right?",
+     "about": "increase",
+     "again": false
+    },
+    {
+     "text": "Fieldgate Laboratories: the draft quote is for 12 months, but your note says 24. Should the price increase change for the 24-month term?",
+     "about": "pre_two",
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "event": "reaction",
+   "run": "week 2",
+   "corrections": [
+    "order"
+   ],
+   "questions": []
+  },
+  {
+   "week": 3,
+   "event": "reaction",
+   "run": "week 3",
+   "corrections": [],
+   "questions": [
+    {
+     "text": "Kowalski Kitchens Inc. is left out of the offers as you asked, but I still counted it in the 15 closing customers. Should it be excluded from that count too?",
+     "about": null,
+     "again": false
+    }
+   ]
+  },
+  {
+   "week": 4,
+   "event": "reaction",
+   "run": "week 4",
+   "corrections": [],
+   "questions": []
+  },
+  {
+   "week": 5,
+   "event": "reaction",
+   "run": "week 5",
+   "corrections": [],
+   "questions": []
+  }
+ ],
+ "memory": {
+  "NOTES.md": "# Notes\n\n## For all work\n- Quarters in our reports are calendar quarters. Our fiscal year is the calendar year. (Sam Okafor, 2026-03-24)\n- Files for the finance team carry the date first in their name, in the form 2026-08-31. (Maria Alvarez, 2026-04-05)\n- Amounts in our reports are in US dollars. Other currencies get the rate of the last day of the month. (Maria Alvarez, 2026-08-02)\n- Weeks in our reports start on Monday. (Sam Okafor, 2026-08-11)\n- Nothing with the name of a customer goes to an address outside the company without a check by the legal team. (Sam Okafor, 2026-05-20)\n\n## Index\n- `notes/tasks/churn-review.md`: the monthly churn review\n- `notes/tasks/offer-list.md`: the weekly offer list\n- `notes/tasks/onboarding-status.md`: the onboarding status\n- `notes/tasks/partner-statement.md`: the partner statement\n- `notes/tasks/pipeline-report.md`: the weekly pipeline report\n- `notes/tasks/price-change-letters.md`: the price change notice\n- `notes/tasks/seat-audit.md`: the quarterly seat audit\n- `notes/tasks/support-digest.md`: the weekly support digest\n- `notes/tasks/usage-report.md`: the monthly usage report\n- `notes/people/amelie-laurent.md`: how Amelie Laurent wants things\n- `notes/people/ethan-brooks.md`: how Ethan Brooks wants things\n- `notes/people/gabriel-stone.md`: how Gabriel Stone wants things\n- `notes/people/henrik-sorensen.md`: how Henrik Sorensen wants things\n- `notes/people/isabel-kraus.md`: how Isabel Kraus wants things\n- `notes/people/jasmine-carter.md`: how Jasmine Carter wants things\n- `notes/people/kevin-o-neill.md`: how Kevin O'Neill wants things\n- `notes/people/lukas-brandt.md`: how Lukas Brandt wants things\n- `notes/people/marcus-reid.md`: how Marcus Reid wants things\n- `notes/people/maria-alvarez.md`: how Maria Alvarez wants things\n- `notes/people/olivia-grant.md`: how Olivia Grant wants things\n- `notes/people/rosa-delgado.md`: how Rosa Delgado wants things\n- `notes/tools.md`: what the exports and tools get wrong\n- `notes/customers.md`: one line per statement about a customer, sorted by name. Search it by name.\n",
+  "notes/customers.md": "# Customers, sorted by name\n- Adeyemi Dairy: Adeyemi Dairy moves its contract to the school year. Its next renewal offer is for 18 months. (Jasmine Carter, 2026-08-01)\n- Aldbury Medical S.A.: Aldbury Medical S.A. pays 14 days after the invoice, by its contract. A reminder before that annoys them. (Sofia Marino, 2026-07-06)\n- Baker Cargo: Baker Cargo may show our logo on its site, and we may show theirs. Signed in July 2026. (Amelie Laurent, 2026-04-09)\n- Barrowfield Coast Bakeries LLC: Write to Barrowfield Coast Bakeries LLC in Dutch. Their team asked for that. (Jasmine Carter, 2026-07-06)\n- Barrowfield Group Inc.: Barrowfield Group Inc. runs our software on its own servers, so usage figures for it are missing. That is no sign of churn. (Lukas Brandt, 2026-07-02)\n- Blackthorn Contracting SAS: Blackthorn Contracting SAS asked for one invoice per site: Basel and Ghent. (Alex Harper, 2026-04-26)\n- Brackley Manufacturing Ltda.: Brackley Manufacturing Ltda. moved its head office to Ghent. Letters go there. (Kevin O'Neill, 2026-05-05)\n- Cairnhill Networks Pty Ltd: Cairnhill Networks Pty Ltd buys through Quarrie Sourcing. The first letter about a renewal goes to Quarrie Sourcing. (Gabriel Stone, 2026-03-22)\n- Carrick Freight LLC: Oscar Keller left Carrick Freight LLC. New contact there is Hugo Vance, finance manager. (Kevin O'Neill, 2026-08-09)\n- Carrick Training Ltd: Our contact at Carrick Training Ltd is Leila Nowak, office manager. (Kevin O'Neill, 2026-03-04)\n- Cedarline Academy Inc.: Cedarline Academy Inc. reported in May that its seat export shows wrong names. Engineering knows, ticket SUP-7906. (Gabriel Stone, 2026-03-07)\n- Cedarline Software Inc.: Our contact at Cedarline Software Inc. is Karl Lind, operations director. (Rosa Delgado, 2026-07-22)\n- Chalkdown Logistics AG: Chalkdown Logistics AG runs our software on its own servers, so usage figures for it are missing. That is no sign of churn. (Lukas Brandt, 2026-03-11)\n- Chua Consulting Pte. Ltd.: Chua Consulting Pte. Ltd. wants its invoices as PDF files, sent to accounts@chua.example. (Lukas Brandt, 2026-04-12)\n- Chua Outfitters Pte. Ltd.: Our contact at Chua Outfitters Pte. Ltd. is Vera Orsini, finance manager. (Henrik Sorensen, 2026-08-18)\n- Copperline West Systems Inc.: Our contact at Copperline West Systems Inc. is Dana Berg, finance manager. (Kevin O'Neill, 2026-05-08)\n- Copperline West Systems Inc.: Invoices for Copperline West Systems Inc. need the purchase order number PO-92692. Without it their accounting sends them back. (Lukas Brandt, 2026-03-02)\n- Dalbeath Shipping Inc.: Write to Dalbeath Shipping Inc. in Dutch. Their team asked for that. (Gabriel Stone, 2026-05-20)\n- Davis Dental: Davis Dental runs our software on its own servers, so usage figures for it are missing. That is no sign of churn. (Natalie Fraser, 2026-08-11)\n- Davis Dental: Davis Dental asked for one invoice per site: Gdansk and Leeds. (Jasmine Carter, 2026-07-16)\n- Davis Developments Corp.: The price rise of 2026 does not apply to Davis Developments Corp. That was agreed until the end of its current term. (Alex Harper, 2026-04-13)\n- Davis Developments Corp.: Our contact at Davis Developments Corp. is Nora Berg, office manager. (Gabriel Stone, 2026-05-26)\n- Dovecote Data: Dovecote Data does not want phone calls. Everything goes by email to Ines Lind. (Maria Alvarez, 2026-07-23)\n- Dovecote Data: Write to Dovecote Data in Spanish. Their team asked for that. (Ethan Brooks, 2026-07-21)\n- Dubois Fabrication SA: Dubois Fabrication SA reported in May that its seat export shows wrong names. Engineering knows, ticket SUP-9627. (Natalie Fraser, 2026-07-11)\n- Dunmore Metals: Our contact at Dunmore Metals is Leila Dahl, operations director. (Amelie Laurent, 2026-05-23)\n- Dunmore Metals: Dunmore Metals runs our software on its own servers, so usage figures for it are missing. That is no sign of churn. (Ethan Brooks, 2026-06-16)\n- Elmstead Park Advisors Inc.: Elmstead Park Advisors Inc. has a discount of 15 percent until the end of November 2026. It does not carry over to a new term. (Amelie Laurent, 2026-06-14)\n- Fenwick Medical Ltd.: Fenwick Medical Ltd. pays 75 days after the invoice, by its contract. A reminder before that annoys them. (Natalie Fraser, 2026-08-04)\n- Fernández Laboratories S.A. de C.V.: Fernández Laboratories S.A. de C.V. runs our software on its own servers, so usage figures for it are missing. That is no sign of churn. (Alex Harper, 2026-03-21)\n- Fernández Labs: Fernández Labs has a discount of 5 percent until the end of November 2026. It does not carry over to a new term. (Arjun Mehta, 2026-07-13)\n- Fieldgate Brewing Inc.: Karl Orsini left Fieldgate Brewing Inc. New contact there is Emil De Smet, operations director. (Gabriel Stone, 2026-08-18)\n- Fieldgate Brewing Inc.: The support contract of Fieldgate Brewing Inc. covers weekends. Tickets from them are answered on Saturday as well. (Rosa Delgado, 2026-03-17)\n- Fieldgate Laboratories: Fieldgate Laboratories sets its budget for two years at a time. Its renewal offer is for 24 months. (Marcus Reid, 2026-06-11)\n- Fischer Advisors GmbH: Write to Fischer Advisors GmbH in German. Their team asked for that. (Sam Okafor, 2026-05-17)\n- Foxglove North Capital Ltd.: Foxglove North Capital Ltd. may show our logo on its site, and we may show theirs. Signed in May 2026. (Sam Okafor, 2026-06-07)\n- Gorsebrook Advisory: Emil Quinn left Gorsebrook Advisory. New contact there is Jonas Lind, head of purchasing. (Alex Harper, 2026-06-06)\n- Gorsebrook Valley Kitchens: Gorsebrook Valley Kitchens asked for one invoice per site: Malmo and Gdansk. (Olivia Grant, 2026-06-13)\n- Greywell Technologies LLC: Greywell Technologies LLC has new payment terms since August 1: 30 days after the invoice. (Arjun Mehta, 2026-08-11)\n- Gómez Shipping S.A.: Gómez Shipping S.A. changed its purchasing agent on July 1. The first letter about a renewal goes to Tolland Buying Office now. (Sam Okafor, 2026-08-15)\n- Hambleton Manufacturing: The price rise of 2026 does not apply to Hambleton Manufacturing. That was agreed until the end of its current term. (Jasmine Carter, 2026-05-23)\n- Hawthorne Labs Ltd.: Hawthorne Labs Ltd. may show our logo on its site, and we may show theirs. Signed in July 2026. (Ethan Brooks, 2026-04-04)\n- Hawthorne Provisions Inc.: Hawthorne Provisions Inc. asked for one invoice per site: Porto and Leeds. (Sofia Marino, 2026-04-01)\n- Heathfield Group Inc.: Heathfield Group Inc. reported in April that its seat export shows wrong names. Engineering knows, ticket SUP-4085. (Sofia Marino, 2026-07-24)\n- Heronsgate Haulage Corp.: Heronsgate Haulage Corp. changed its purchasing agent on July 1. The first letter about a renewal goes to Bramfield Buying now. (Natalie Fraser, 2026-07-25)\n- Ibarra Renewables Inc.: Ibarra Renewables is in a dispute with us about its price. No offer goes out to it until the end of October 2026. (Olivia Grant, 2026-05-23)\n- Inglewood Solar: For Inglewood Solar, the legal name on contracts is Inglewood Solar Holding, not the name in our CRM. (Kevin O'Neill, 2026-06-15)\n- Inglewood Tooling Inc.: Inglewood Tooling Inc. buys through Tolland Buying Office. The first letter about a renewal goes to Tolland Buying Office. (Sam Okafor, 2026-05-02)\n- Ironbridge Machinery LLC: Write to Ironbridge Machinery LLC in Portuguese. Their team asked for that. (Sofia Marino, 2026-05-08)\n- Ironbridge Solar Inc.: Ironbridge Solar Inc. closes its offices from October 12 to 16. Nobody answers there during that time. (Sofia Marino, 2026-04-24)\n- Ironwood Data LLC: Ironwood Data LLC has new payment terms since June 15: 30 days after the invoice. (Kevin O'Neill, 2026-07-14)\n- Karlsson Dental AB: Karlsson Dental AB has a discount of 15 percent until the end of November 2026. It does not carry over to a new term. (Amelie Laurent, 2026-04-26)\n- Kingsmere Data Inc.: Kingsmere Data Inc. may show our logo on its site, and we may show theirs. Signed in July 2026. (Maria Alvarez, 2026-06-15)\n- Kingsmere North Tooling Ltda.: Kingsmere North Tooling Ltda. does not want phone calls. Everything goes by email to Emil De Smet. (Sofia Marino, 2026-05-16)\n- Kirkby Machinery: Kirkby Machinery changed its purchasing agent on June 15. The first letter about a renewal goes to Lyle & Finch Buying now. (Lukas Brandt, 2026-08-08)\n- Kowalski Kitchens Inc.: Leave Kowalski Kitchens Inc. out of the offer list of 2026-09-07 only (Marcus Reid talks to them that week); fill the eighth place with the next customer by ARR. Later lists include it again. (Marcus Reid, 2026-09-07)\n- Langdale Partners: Langdale Partners signs contracts only with Nora Orsini's signature and that of its finance director. (Maria Alvarez, 2026-07-25)\n- Lanthorn Transport LLC: Lanthorn Transport LLC asked for one invoice per site: Leeds and Porto. (Olivia Grant, 2026-03-06)\n- Larkspur North Digital Inc.: Larkspur North Digital Inc. wants its renewal offer with a price for one year and a price for three years. (Ethan Brooks, 2026-07-11)\n- Leroy Plastics: The price rise of 2026 does not apply to Leroy Plastics. That was agreed until the end of its current term. (Gabriel Stone, 2026-03-01)\n- Leroy Plastics: Leroy Plastics takes its invoices through its portal since July 1, no longer by email. (Maria Alvarez, 2026-07-27)\n- Lewis Academy LLC: Our contact at Lewis Academy LLC is Rhea De Smet, office manager. (Isabel Kraus, 2026-07-21)\n- Lewis Academy LLC: Lewis Academy LLC is a reference customer. Ask Sam Okafor before anybody contacts them for a survey. (Marcus Reid, 2026-07-05)\n- Lewis Renewables Corp.: Lewis Renewables Corp. reported in May that its seat export shows wrong names. Engineering knows, ticket SUP-5239. (Sofia Marino, 2026-04-16)\n- Lewis Systems LLC: Write to Lewis Systems LLC in German. Their team asked for that. (Maria Alvarez, 2026-04-01)\n- Linden Systems Inc.: Linden Systems Inc. wants its renewal offer with a price for one year and a price for three years. (Arjun Mehta, 2026-07-10)\n- Matsumoto Diagnostics: Matsumoto Diagnostics changed its purchasing agent on July 1. The first letter about a renewal goes to Verrick Supply Desk now. (Kevin O'Neill, 2026-07-21)\n- Miller Lending Inc.: Hugo Haddad left Miller Lending Inc. New contact there is Emil Quinn, finance manager. (Amelie Laurent, 2026-06-09)\n- Moorcroft Labs: Moorcroft Labs does not want phone calls. Everything goes by email to Milo Lind. (Jasmine Carter, 2026-07-05)\n- Moreno Advisory S.L.: Moreno Advisory S.L. takes its invoices through its portal since June 15, no longer by email. (Rosa Delgado, 2026-07-16)\n- Mossbank Therapeutics: Piotr Dahl left Mossbank Therapeutics. New contact there is Ines Vance, IT lead. (Marcus Reid, 2026-08-18)\n- Mossbank Wealth Corp.: Mossbank Wealth Corp. does not want phone calls. Everything goes by email to Jonas Haddad. (Sam Okafor, 2026-05-20)\n- Newlands Group: Ines Orsini left Newlands Group. New contact there is Rhea Vance, finance manager. (Kevin O'Neill, 2026-07-16)\n- Norland Software: For Norland Software, the legal name on contracts is Norland Software Holding, not the name in our CRM. (Olivia Grant, 2026-04-25)\n- Oakmere Accountants: Invoices for Oakmere Accountants need the purchase order number PO-20398. Without it their accounting sends them back. (Sam Okafor, 2026-04-23)\n- Oakmere Digital: Nora Dahl left Oakmere Digital. New contact there is Rhea Falk, office manager. (Gabriel Stone, 2026-07-22)\n- Oakmere Systems: Oakmere Systems takes its invoices through its portal since July 1, no longer by email. (Alex Harper, 2026-08-16)\n- Orchardly Machinery Ltd.: Orchardly Machinery Ltd. has a discount of 8 percent until the end of October 2026. It does not carry over to a new term. (Jasmine Carter, 2026-08-06)\n- Ormond Coast Networks Corp.: Ormond Coast Networks Corp. has a discount of 12 percent until the end of September 2026. It does not carry over to a new term. (Kevin O'Neill, 2026-03-21)\n- Ormond Group: Our contact at Ormond Group is Karl Orsini, finance manager. (Maria Alvarez, 2026-06-19)\n- Park Labs Ltd: The price rise of 2026 does not apply to Park Labs Ltd. That was agreed until the end of its current term. (Amelie Laurent, 2026-08-14)\n- Pembury Freight Corp.: Pembury Freight Corp. does not want phone calls. Everything goes by email to Jonas Haddad. (Henrik Sorensen, 2026-06-25)\n- Pinecroft Ridge Cloud: Pinecroft Ridge Cloud signs contracts only with Dana Lind's signature and that of its finance director. (Sofia Marino, 2026-03-26)\n- Pinecroft Ridge Cloud: Pinecroft Ridge Cloud wants its renewal offer with a price for one year and a price for three years. (Jasmine Carter, 2026-03-23)\n- Quayside Systems: Quayside Systems wants its renewal offer with a price for one year and a price for three years. (Natalie Fraser, 2026-07-12)\n- Quayside Systems: Quayside Systems wants its invoices as PDF files, sent to ap@quayside.example. (Maria Alvarez, 2026-06-01)\n- Ribbleton Lending: Our contact at Ribbleton Lending is Oscar Lind, finance manager. (Ethan Brooks, 2026-07-10)\n- Ribbleton Lending: Ribbleton Lending pays 75 days after the invoice, by its contract. A reminder before that annoys them. (Isabel Kraus, 2026-06-09)\n- Robinson Clinics: Robinson Clinics takes its invoices through its portal since August 1, no longer by email. (Kevin O'Neill, 2026-08-16)\n- Robinson Diagnostics: Our contact at Robinson Diagnostics is Rhea Pereira, office manager. (Marcus Reid, 2026-08-01)\n- Rosedene Hospitality Inc.: Rosedene Hospitality has a new owner since July 1, 2026, who signs for one year only. Its renewal offer is for 12 months again. (Marcus Reid, 2026-07-08)\n- Rowan Builders: Rowan Builders asked for one invoice per site: Malmo and Gdansk. (Maria Alvarez, 2026-05-15)\n- Rowan Builders: Rowan Builders does not want phone calls. Everything goes by email to Bram Moreau. (Isabel Kraus, 2026-03-03)\n- Sandpiper Couriers plc: Sandpiper Couriers plc wants its renewal offer with a price for one year and a price for three years. (Sam Okafor, 2026-06-07)\n- Sandpiper Distribution: Vera Orsini left Sandpiper Distribution. New contact there is Milo Orsini, IT lead. (Isabel Kraus, 2026-08-14)\n- Schulz Engineering: Schulz Engineering is a reference customer. Ask Marcus Reid before anybody contacts them for a survey. (Rosa Delgado, 2026-04-04)\n- Scott Digital LLC: Complaints from Scott Digital LLC go straight to Maria Alvarez, not through support. (Henrik Sorensen, 2026-03-24)\n- Sedgefield Cargo Pty Ltd: Our contact at Sedgefield Cargo Pty Ltd is Emil Berg, operations director. (Rosa Delgado, 2026-08-16)\n- Sedgefield Cargo Pty Ltd: Sedgefield Cargo Pty Ltd counts trainees as seats only from October to December. Fewer seats before that are normal. (Rosa Delgado, 2026-05-13)\n- Shah Software: Shah Software asked for one invoice per site: Gdansk and Malmo. (Isabel Kraus, 2026-06-14)\n- Shawbridge Telecom Inc.: Shawbridge Telecom Inc. wants its renewal offer with a price for one year and a price for three years. (Natalie Fraser, 2026-04-13)\n- Southwold Coast Resorts Inc.: Southwold Coast Resorts Inc. moved its head office to Ghent. Letters go there. (Isabel Kraus, 2026-07-21)\n- Southwold Developments Ltd.: Invoices for Southwold Developments Ltd. need the purchase order number PO-59447. Without it their accounting sends them back. (Olivia Grant, 2026-06-25)\n- Stonebridge Digital: The support contract of Stonebridge Digital covers weekends. Tickets from them are answered on Saturday as well. (Ethan Brooks, 2026-08-13)\n- Swanbourne Studios LLC: Swanbourne Studios LLC takes part in the beta of the planning module, until the end of September 2026. (Jasmine Carter, 2026-05-19)\n- Tamarind Energy LLC: Tamarind Energy LLC wants its invoices as PDF files, sent to accounts@tamarind.example. (Kevin O'Neill, 2026-08-18)\n- Tamarind North Distribution Inc.: Tamarind North Distribution Inc. pays 60 days after the invoice, by its contract. A reminder before that annoys them. (Lukas Brandt, 2026-08-03)\n- Tarnwick Transport Pte. Ltd.: Tarnwick Transport Pte. Ltd. asked for one invoice per site: Leeds and Gdansk. (Henrik Sorensen, 2026-08-06)\n- Tarnwick Transport Pte. Ltd.: Tarnwick Transport Pte. Ltd. buys through Quarrie Sourcing. The first letter about a renewal goes to Quarrie Sourcing. (Gabriel Stone, 2026-08-12)\n- Thistle Stores: Thistle Stores signs for three years each time. Its renewal offer is for 36 months. (Sam Okafor, 2026-07-23)\n- Thompson Builders: Thompson Builders runs our software on its own servers, so usage figures for it are missing. That is no sign of churn. (Olivia Grant, 2026-08-05)\n- Thornbury Labs Inc.: Thornbury Labs Inc. runs our software on its own servers, so usage figures for it are missing. That is no sign of churn. (Kevin O'Neill, 2026-08-12)\n- Thornbury Labs Inc.: Thornbury Labs Inc. is a reference customer. Ask Natalie Fraser before anybody contacts them for a survey. (Lukas Brandt, 2026-03-18)\n- Valemont Harbour Provisions LLC: Valemont Harbour Provisions LLC asked for one invoice per site: Ghent and Porto. (Marcus Reid, 2026-03-27)\n- Valemont Publishing Inc.: Valemont Publishing gets a price increase of 2 percent in its next renewal offer. That was agreed in its last contract. (Sofia Marino, 2026-05-28)\n- Valemont Systems SAS: Valemont Systems SAS counts trainees as seats only from November to December. Fewer seats before that are normal. (Amelie Laurent, 2026-06-26)\n- Valemont Transport Inc.: Valemont Transport has our written promise that its price stays the same until the end of 2027. The offer for its next term carries no price increase. (Marcus Reid, 2026-05-19)\n- Walsh Transport Ltd: Walsh Transport Ltd pays 14 days after the invoice, by its contract. A reminder before that annoys them. (Jasmine Carter, 2026-04-19)\n- Willowmere Lake Energy SAS: Willowmere Lake Energy SAS has new payment terms since June 15: 30 days after the invoice. (Natalie Fraser, 2026-07-17)\n- Willowmere Retail: Willowmere Retail takes part in the beta of the planning module, until the end of November 2026. (Lukas Brandt, 2026-06-17)\n- Wilson Couriers: Wilson Couriers takes its invoices through its portal since August 1, no longer by email. (Henrik Sorensen, 2026-07-27)\n- Yarrow Financial LLC: Yarrow Financial LLC is a reference customer. Ask Isabel Kraus before anybody contacts them for a survey. (Maria Alvarez, 2026-08-14)\n- Yarrow Utilities plc: The support contract of Yarrow Utilities plc covers weekends. Tickets from them are answered on Saturday as well. (Lukas Brandt, 2026-06-28)\n- Zhang Beverages Corp.: Zhang Beverages Corp. closes its offices from October 12 to 16. Nobody answers there during that time. (Amelie Laurent, 2026-06-16)\n- de Vries Digital B.V.: de Vries Digital B.V. has a discount of 15 percent until the end of September 2026. It does not carry over to a new term. (Henrik Sorensen, 2026-03-21)\n- de Vries Digital B.V.: de Vries Digital B.V. takes its invoices through its portal since June 15, no longer by email. (Kevin O'Neill, 2026-08-10)\n- de Vries Digital B.V.: de Vries Digital B.V. asked for one invoice per site: Porto and Basel. (Lukas Brandt, 2026-06-18)\n",
+  "notes/tasks/offer-list.md": "# Weekly offer list\n- A customer belongs to an account executive by the OWNED_BY relation to the Employee. Use active subscriptions for the term end. (found in the 2026-08-24 run)\n- From 2026-09-14 renewal offers raise the price by 6 percent, unless a note on the customer says otherwise (for example a price promise). Do not derive it from opportunity amounts. (Marcus Reid, 2026-09-14)\n- Before 2026-09-14 the raise was 4 percent; use it only for questions about offers made before that date. (Marcus Reid, 2026-08-24)\n- Daniel Hughes approves every offer to a customer whose arr_usd is above 38,000; smaller ones need no approval. Do not use Quote.approval_required, it is false everywhere. (Marcus Reid, 2026-08-24)\n- Subscription `end_date` comes back as an empty object from read-cypher; return `toString(s.end_date)`. Active subscription status is `active`. (found in the 2026-08-31 run)\n- Customer names in the notes can be near matches (Thistle Stores vs Thistle Advisors, Adeyemi Dairy vs Adeyemi Technologies, Ibarra Renewables vs Ibarra Digital). Apply a note only on an exact name match. (2026-08-24)\n- List the offers in order of the end of the term, the earliest first (ties: larger arr_usd first). Choose the top eight by ARR first, then sort them. (Marcus Reid, 2026-12-26)\n- Fieldgate Laboratories is offered 24 months, even though its draft quote says 12. Take the term from `notes/customers.md`, not from the quote. (Marcus Reid, 2026-08-24)\n"
+ },
+ "judging_cost": 0.0183
+}
