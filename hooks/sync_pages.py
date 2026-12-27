@@ -157,9 +157,20 @@ class Sync:
         with _pass_model():
             answers = list(self.pool.map(lambda c: pages.contradict(ask_model(
                 pages.CONFLICT_INSTRUCTIONS, pages.conflict_input(c[1], c[2]), CHECK_TOKENS)), claimed))
-        for (verdict, _, _), holds in zip(claimed, answers):
-            if not holds:
-                verdict.relation, verdict.target = "new", None
+            for (verdict, _, _), holds in zip(claimed, answers):
+                if not holds:
+                    verdict.relation, verdict.target = "new", None
+            # A page that changes a rule is sometimes read as two statements,
+            # the rule and its reverse.
+            first: dict[str, object] = {}
+            for verdict, proposal in zip(verdicts, proposals):
+                if verdict.relation != "conflicts":
+                    continue
+                earlier = first.setdefault(verdict.target, proposal)
+                if earlier is not proposal and pages.repeats(ask_model(
+                        pages.CONFLICT_INSTRUCTIONS,
+                        pages.conflict_input(proposal, {"statement": earlier.statement}), CHECK_TOKENS)):
+                    verdict.relation = "repeats"
         return verdicts
 
     def write(self, found: Reading) -> None:
@@ -171,6 +182,9 @@ class Sync:
             proposal.embedding = vectors[index] if vectors else None
             near.append(pages.closest(self.run, proposal, self.project))
         verdicts = self.check(page, found.proposals, near)
+        kept = [i for i, verdict in enumerate(verdicts) if verdict.relation != "repeats"]
+        found.proposals, verdicts, near = ([rows[i] for i in kept]
+                                           for rows in (found.proposals, verdicts, near))
         decisions = [pages.decide(proposal, verdict, stored, page, found.starts[proposal.position])
                      for proposal, verdict, stored in zip(found.proposals, verdicts, near)]
         left_out = found.dropped + [f"statement {d.proposal.position} was left out (unsafe)"

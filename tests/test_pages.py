@@ -9,6 +9,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 
+import distill
 import episodes
 import feedback
 import learnings
@@ -74,6 +75,8 @@ class Reader:
             return json.dumps({"learnings": [
                 {"section": ref, "kind": "fact", "statement": said, "task": None, "valid_from": None,
                  "reasoning": "It says so.", **self.extra.get(said, {})} for ref, said in found]})
+        if kind == "conflict" and text.endswith(RULE):
+            return json.dumps({"same_matter": True, "same_answer": True})
         if kind == "conflict":
             return json.dumps({"same_matter": self.contradict, "same_answer": False})
         said = re.search(r"^Statement \(\w+\): (.*)$", text, re.M)[1]
@@ -247,7 +250,27 @@ def test_an_edit_replaces_what_the_page_taught_before(graph, wiki, reader, sync)
     found = tasks.sources(run, PROJECT, ["l1"])
     line = tasks.source_notices("1. Count bought customers. [l1]", found)[0]
     assert "which the wiki page “The rate page”, version 15, replaced with" in line
-    assert line.endswith("Apply that in its place.")
+    assert line.endswith("Apply that from 2026-10-01 on. For the time before, the line holds as it is.")
+    assert "For the time before 2026-10-01, #l1: Bought customers count only with their seats." in notice
+    # Once the page's rule has settled, a draft is due. No session of the task said it.
+    task = run(tasks.FOR_PROJECT, project=PROJECT)[0]
+    assert not distill.plan(run, PROJECT, task).due
+    graph.session.run("MATCH (l:Learning {id: $id}) SET l.status = 'trusted'", id=new["id"]).consume()
+    plan = distill.plan(run, PROJECT, task)
+    assert [s.ref for s in plan.broken] == ["l1"] and new["display_id"] in [l["display_id"] for l in plan.offered]
+
+
+@graph_test
+def test_a_rule_that_its_page_still_states_is_not_archived(graph, wiki, reader, sync):
+    old = datetime(2026, 6, 23, tzinfo=timezone.utc)
+    said(graph, "l1", "A gap in contract events comes from the load.", status="stale", stale_at=old)
+    said(graph, "l2", "The export runs on Mondays.", status="stale", stale_at=old)
+    reader.relate[LOAD] = {"relation": "restates", "target": "l1"}
+    sync(wiki())
+    graph.session.run("MATCH (l:Learning {display_id: 'l1'}) SET l.status = 'stale', l.stale_at = $old",
+                      old=old).consume()
+    graph.session.execute_write(maintenance.write_age, PROJECT, datetime.now(timezone.utc))
+    assert (of(graph, "l1")["status"], of(graph, "l2")["status"]) == ("stale", "archived")
 
 
 @graph_test
@@ -329,26 +352,26 @@ def test_the_owner_of_an_old_page_is_asked_once(graph, wiki, reader, sync):
     assert [q["status"] for q in asked(graph)] == ["settled"]
 
 
-def dispute(graph, user, statement):
-    """A person contradicts a delivered learning in a session."""
-    ref = by_text(graph, RULE)["display_id"]
-    capture("d1", "SessionStart")
-    capture("d1", "UserPromptSubmit", prompt="Finance dropped that rule.", prompt_id="p1")
-    capture("d1", "PreToolUse", prompt_id="p1", tool_use_id="t1", tool_input={},
+def dispute(graph, user, statement, about=RULE, verdict="correct", n=1):
+    """A person speaks about a delivered learning in a session."""
+    ref, sid = by_text(graph, about)["display_id"], f"d{n}"
+    capture(sid, "SessionStart")
+    capture(sid, "UserPromptSubmit", prompt="Finance dropped that rule.", prompt_id="p1")
+    capture(sid, "PreToolUse", prompt_id="p1", tool_use_id="t1", tool_input={},
             tool_name="mcp__plugin_unified-agent-memory_memory__revise_learning")
-    graph.session.run("MATCH (e:SessionEvent {session_id: 'd1'}) SET e.user_id = $u", u=user).consume()
-    graph.session.run("MATCH (s:Session {session_id: 'd1'}) SET s.user_id = $u", u=user).consume()
-    event = graph.value("MATCH (e:SessionEvent {session_id: 'd1', event_name: 'SessionStart'}) "
-                        "RETURN e.event_id")
-    key = by_text(graph, RULE)["id"]
+    graph.session.run("MATCH (e:SessionEvent {session_id: $s}) SET e.user_id = $u", u=user, s=sid).consume()
+    graph.session.run("MATCH (s:Session {session_id: $s}) SET s.user_id = $u", u=user, s=sid).consume()
+    event = graph.value("MATCH (e:SessionEvent {session_id: $s, event_name: 'SessionStart'}) "
+                        "RETURN e.event_id", s=sid)
+    key = by_text(graph, about)["id"]
     graph.session.execute_write(lambda tx: serving.record_delivery(tx, event, None, "recap", [key]))
     run = episodes.reader(graph.session)
     outcome = asyncio.run(feedback.revise(
-        run, graph.session.execute_write, user=user, project=PROJECT, ref=ref, verdict="correct",
+        run, graph.session.execute_write, user=user, project=PROJECT, ref=ref, verdict=verdict,
         statement=statement, tool_use_id="t1"))
-    graph.session.run("CREATE (:ExtractionRun {id: 'r1'})").consume()
+    graph.session.run("CREATE (:ExtractionRun {id: $r})", r=f"r{n}").consume()
     graph.session.execute_write(lambda tx: feedback.apply(
-        tx, tx.run(feedback.ACCEPTED, session_id="d1").data(), "r1", lambda n: range(50, 50 + n), {}))
+        tx, tx.run(feedback.ACCEPTED, session_id=sid).data(), f"r{n}", lambda k: range(n * 50, n * 50 + k), {}))
     return outcome.text
 
 
@@ -403,3 +426,53 @@ def test_a_merge_takes_the_page_along(graph, wiki, reader, sync):
     assert of(graph, "l1")["page"] == merged["page"] and of(graph, "l1")["origin"] == "user_stated"
     graph.session.execute_write(maintenance.undo_merge, merged["id"], MARIA)
     assert not of(graph, "l1").get("page") and by_text(graph, RULE)["status"] == "candidate"
+
+
+@graph_test
+def test_a_notice_names_the_version_that_holds_now(graph, wiki, reader, sync):
+    said(graph, "l1", "Every bought customer counts.", MARIA)
+    said(graph, "l2", "Bought customers count only with their seats.", ALEX, "2026-08-26")
+    graph.session.run("MATCH (a:Learning {display_id: 'l2'}), (b:Learning {display_id: 'l1'}) "
+                      "SET b.status = 'archived' CREATE (a)-[:SUPERSEDES {reason: 'outdated', "
+                      "recorded_at: datetime(), by: a.user_id}]->(b)").consume()
+    reader.relate[RULE] = {"relation": "conflicts", "target": "l2"}
+    graph.session.run("MATCH (l:Learning {display_id: 'l2'}) SET l.observed_at = datetime('2026-06-01')").consume()
+    sync(wiki())
+    new = by_text(graph, RULE)["display_id"]
+    run = episodes.reader(graph.session)
+    for person, old in ((MARIA, "l1"), (ALEX, "l2")):
+        notice, = serving.change_notices(run, PROJECT, person)
+        assert (notice["new_display"], notice["old_display"]) == (new, old)
+        # What held before is the version right before this one, for both.
+        assert "#l2: Bought customers count only with their seats." in serving.render_notices([notice])
+    found = tasks.sources(run, PROJECT, ["l1", "l2"])
+    assert found["l1"].until is None and found["l2"].until == "2026-06-30"
+
+
+@graph_test
+@pytest.mark.parametrize("how", ["confirms the page", "corrects the dispute"])
+def test_the_owners_decision_ends_a_dispute(graph, wiki, reader, sync, how):
+    sync(wiki())
+    against = "Finance counts every bought customer as kept."
+    dispute(graph, MARIA, against)
+    ref = by_text(graph, RULE)["display_id"]
+    if how == "confirms the page":
+        dispute(graph, OMAR, None, verdict="confirm", n=2)
+    else:
+        dispute(graph, OMAR, "Finance counts only the seats in the contract.", about=against, n=2)
+    assert of(graph, "l50")["status"] in ("archived", "retracted")
+    assert of(graph, ref)["status"] == "candidate"
+    run = episodes.reader(graph.session)
+    assert not tasks.source_notices(f"1. Count. [{ref}]", tasks.sources(run, PROJECT, [ref]))
+    told, = serving.change_notices(run, PROJECT, MARIA)
+    assert told["old_display"] == "l50" and told["by"] == OMAR
+
+
+@graph_test
+def test_a_rule_and_its_reverse_are_one(graph, wiki, reader, sync):
+    said(graph, "l1", "Every bought customer counts.")
+    reverse = "In reverse, a bought customer without seats is lost."
+    for text in (RULE, reverse):
+        reader.relate[text] = {"relation": "conflicts", "target": "l1"}
+    report = sync(wiki(page(Bought=RULE, Again=reverse)))
+    assert report.count("replaces #l1") == 1 and reverse not in report

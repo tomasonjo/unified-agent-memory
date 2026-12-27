@@ -206,7 +206,8 @@ SOURCE_ROWS = """
 MATCH (l:Learning)
 WHERE (l.id IN $ids OR l.display_id IN $refs)
   AND l.scope = 'project' AND l.project_id = $project
-RETURN l {.id, .display_id, .statement, .status, .origin, .stale_reason, .user_id, .page} AS l,
+RETURN l {.id, .display_id, .statement, .status, .origin, .stale_reason, .user_id, .page,
+           .valid_until} AS l,
        [(l)-[:MERGED_INTO]->(m:Learning) | m.id] AS merged,
        [(n:Learning)-[:SUPERSEDES]->(l) | n.id] AS newer,
        [(l)-[c:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served AND o.scope = 'project'
@@ -236,6 +237,9 @@ class Source:
     other: dict | None = None
     # Who stated the cited learning, or None for an agent's report.
     by: str | None = None
+    # A replaced learning's last day, when it was right until then. A task
+    # that looks at an earlier period still needs it.
+    until: str | None = None
 
     @property
     def person(self) -> bool:
@@ -297,7 +301,12 @@ def sources(run, project: str, refs: list[str]) -> dict[str, Source]:
             what = ("stale" if status == "stale" else "replaced" if after
                     else "retracted" if status == "retracted" else "archived")
             row = after or row
-        out[name] = Source(name, what == "holds", what, row["l"], other, by)
+        # Only the version right before the current one says what held then.
+        until = (serving._day(cited.get("valid_until"))
+                 if what == "replaced" and cited["status"] == "archived" and any(
+                     survivor(rows[i]) is row for i in by_ref[name]["newer"] if i in rows)
+                 else None)
+        out[name] = Source(name, what == "holds", what, row["l"], other, by, until)
     return out
 
 
@@ -333,12 +342,15 @@ def source_notices(instructions: str, found: dict[str, Source]) -> list[str]:
             now = source.now
             said = f"“{episodes.clip(now.get('statement'), STATEMENT_CHARS)}”"
             head = f"{where} rests on #{name}, which"
+            instead = ("Apply that in its place." if not source.until else
+                       f"Apply that from {source.until} on. For the time before, the line "
+                       "holds as it is.")
             if source.what == "replaced" and now.get("page"):
                 out.append(f"{head} the wiki page {now['page']}, replaced with "
-                           f"#{now['display_id']}: {said} Apply that in its place.")
+                           f"#{now['display_id']}: {said} {instead}")
             elif source.what == "replaced" and source.person:
                 out.append(f"{head} a person replaced with #{now['display_id']}: {said} "
-                           "Apply that in its place.")
+                           f"{instead}")
             elif source.what == "replaced":
                 out.append(f"{head} an agent's report replaced, #{now['display_id']}: {said} "
                            "Nobody has confirmed it. Keep the line and raise the question.")

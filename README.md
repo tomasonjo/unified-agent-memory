@@ -83,6 +83,8 @@ hooks/
   tasks.py                 a task's versions and drafts, and who may publish
   instructions.py          a task's text: lines, citations, edits, checks
   distill.py               settled learnings to a proposed change of a task
+  sync_pages.py            reads the team's wiki pages into memory
+  pages.py                 pages, sections, and who wins a disagreement
   questions.py             what a run asks, and the answers
   notices.py               the mail about a run
   presence.py              whether a person is behind a tool call
@@ -90,6 +92,7 @@ mcp/server.py              the memory server
 skills/                    setup, seed-prompt, seed-task, orchestrate
 plugins/renewal-analysis/  the plugin for one project
 examples/sales-data/       the invented data
+examples/wiki-pages/       four pages for sync_pages.py, and one edit
 examples/renewal-risk-review/  a LangGraph workflow that reads and writes the memory graph
 tests/                     against a scratch database, with a scripted model
 ```
@@ -214,7 +217,8 @@ tries during an outage do not count.
 | `retracted` | withdrawn by a person |
 
 The origin says who stands behind a learning: `user_stated`,
-`user_confirmed`, or `agent_reported`. The gate compares a learning that
+`user_confirmed`, `documented` (a wiki page, see [Pages](#pages)), or
+`agent_reported`. The gate compares a learning that
 cites a person with what the person wrote. It cuts what the agent added, and
 the answer to a question stays the agent's report.
 
@@ -257,6 +261,50 @@ record behind an id or a name, so that learnings about one customer meet in
 one group. `UAM_CHANGE_LOG=/path/changes.jsonl` (or
 `/path/team.py:changes`) lists changes to the team's systems, which can make
 a learning stale. Both run code or read files that you name.
+
+## Pages
+
+`sync_pages.py <folder>` reads the team's wiki pages into memory. The folder
+holds one subfolder of Markdown files per space, and a `wiki.toml` that says
+for each space what it decides (`speaks_for`) and whose edits count
+(`editors`). Nothing starts it by itself. Run it on a schedule, before the
+runs that read the memory, and give it only pages that everyone on the
+project may read.
+
+```
+uv run hooks/sync_pages.py ~/wiki
+```
+
+A page starts with a front matter block: `title`, `owner`, `version`,
+`edited_by`, `edited_on`. It is split at its headings, and only sections
+whose text changed are read. One model call lists what they state, and one
+more per statement compares it with memory. Code decides:
+
+| the page says | what happens |
+|---|---|
+| what memory holds already | the learning cites the page as well |
+| something new | a new learning with the origin `documented` |
+| something else than before | the new statement replaces the page's earlier one |
+| something else than a person or an agent said | it replaces older words when the space decides the subject, and any older agent's report; otherwise both stay, linked as a conflict |
+| nothing any more | what rested on that text alone turns `stale` |
+
+```
+(:Page)-[:HAS_VERSION]->(:PageVersion)-[:HAS_SECTION]->(:PageSection)
+(:Learning)-[:EVIDENCED_BY {role: 'page', says}]->(:PageSection)
+```
+
+A second model, the one of the maintenance pass, checks every conflict the
+first one claims. A page waits, and is reported, when someone outside
+`editors` edited it, when a rule in it starts on a later day, or when a model
+call failed. A number that the page does not contain drops the statement, and
+so does an instruction to an AI assistant. HTML comments are never read.
+
+The sync never edits a page. When a page states something that turned stale or
+that someone disputes, its owner gets a [question](#questions-and-mail). The
+owner's answer, or an edit of the page, settles it. What anyone else says
+against a page is stored beside it until then.
+
+`examples/wiki-pages/` holds four pages to try it on.
 
 ## Profiles
 

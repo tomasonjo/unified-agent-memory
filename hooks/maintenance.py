@@ -1209,6 +1209,8 @@ ARCHIVE_STALE = """
 MATCH (l:Learning)
 WHERE l.scope = 'project' AND l.project_id = $project
   AND l.status = 'stale' AND l.stale_at < datetime($cutoff)
+  // A page of the wiki still says it, and its owner was asked.
+  AND NOT EXISTS { MATCH (l)-[:EVIDENCED_BY]->(:PageSection {current: true}) }
 SET l.status = 'archived', l.archived_at = datetime($now),
     l.archived_by = 'maintenance',
     l.valid_until = coalesce(l.valid_until, l.stale_date, date(l.stale_at))

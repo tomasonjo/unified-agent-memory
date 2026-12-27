@@ -49,7 +49,7 @@ ROLE = "page"
 CONFIG = "wiki.toml"
 MAX_LEARNINGS = 12  # from one version of a page
 PAGE_CHARS = 24_000
-QUOTE_CHARS = 180
+QUOTE_CHARS = 300
 QUESTION_CHARS = 600
 
 SCHEMA = (
@@ -229,11 +229,20 @@ def conflict_input(proposal: learnings.Proposal, target: dict) -> str:
     return f"First: {proposal.statement}\nSecond: {' '.join(str(target['statement']).split())}"
 
 
-def contradict(data) -> bool:
+def compared(data) -> tuple[bool, bool]:
     if not isinstance(data, dict) or not all(
             isinstance(data.get(key), bool) for key in ("same_matter", "same_answer")):
         raise learnings.Unreadable("same_matter and same_answer must be true or false")
-    return data["same_matter"] and not data["same_answer"]
+    return data["same_matter"], data["same_answer"]
+
+
+def contradict(data) -> bool:
+    matter, answer = compared(data)
+    return matter and not answer
+
+
+def repeats(data) -> bool:
+    return all(compared(data))
 
 
 def read_input(page: Page, changed: set[str]) -> str:

@@ -1230,30 +1230,33 @@ def recap_learnings(run, project: str, user: str | None) -> list[dict]:
 # a change the maintenance pass made the learning it took out of service.
 NOTICES = """
 CALL () {
-  MATCH (newer:Learning)-[r:SUPERSEDES]->(older:Learning)
+  // A learning replaced twice is reported once, with what holds now.
+  MATCH (newer:Learning)-[r:SUPERSEDES]->(before:Learning)
   WHERE r.recorded_at >= datetime() - duration({days: $days})
     AND coalesce(r.by, newer.user_id) <> $user
-  RETURN newer AS item, older, r.reason AS reason, r.recorded_at AS at,
+    AND NOT EXISTS { MATCH (:Learning)-[:SUPERSEDES]->(newer) }
+  MATCH (before)-[:SUPERSEDES*0..10]->(older:Learning)
+  RETURN DISTINCT newer AS item, older, before, r.reason AS reason, r.recorded_at AS at,
          coalesce(r.by, newer.user_id) AS by, 'supersedes' AS change,
          newer.valid_from AS valid_from, r.feedback AS feedback
   UNION
   MATCH (f:Feedback {verdict: 'retract', status: 'applied'})-[:ABOUT]->(older:Learning)
   WHERE f.applied_at >= datetime() - duration({days: $days}) AND f.user_id <> $user
-  RETURN f AS item, older, coalesce(f.reason, 'mistaken') AS reason,
+  RETURN f AS item, older, null AS before, coalesce(f.reason, 'mistaken') AS reason,
          f.applied_at AS at, f.user_id AS by, 'retracts' AS change,
          null AS valid_from, f.id AS feedback
   UNION
   MATCH (older:Learning {status: 'merged'})-[r:MERGED_INTO]->(s:Learning)
   WHERE r.recorded_at >= datetime() - duration({days: $days})
-  RETURN older AS item, older, 'both state one idea' AS reason, r.recorded_at AS at,
+  RETURN older AS item, older, null AS before, 'both state one idea' AS reason, r.recorded_at AS at,
          null AS by, 'merged' AS change, null AS valid_from, null AS feedback
   UNION
   MATCH (older:Learning {status: 'archived', archived_by: 'maintenance'})
   WHERE older.archived_at >= datetime() - duration({days: $days})
-  RETURN older AS item, older, older.stale_reason AS reason, older.archived_at AS at,
+  RETURN older AS item, older, null AS before, older.stale_reason AS reason, older.archived_at AS at,
          null AS by, 'archived' AS change, null AS valid_from, null AS feedback
 }
-WITH item, older, reason, at, by, change, valid_from, feedback
+WITH item, older, before, reason, at, by, change, valid_from, feedback
 WHERE (older.scope = 'project' AND older.project_id = $project)
   AND (older.user_id = $user
        OR EXISTS {
@@ -1275,18 +1278,21 @@ OPTIONAL CALL (older) {
 }
 RETURN coalesce(item.display_id, null) AS new_display, item.id AS item_id, item.page AS page,
        item.statement AS statement, item.kind AS kind,
-       older.display_id AS old_display, older.kind AS old_kind, older.user_id AS stated_by,
+       before.statement AS before_statement,
+       before.display_id AS before_display, older.display_id AS old_display, older.kind AS old_kind, older.user_id AS stated_by,
        reason, at, by, change, valid_from, feedback, received, later_work,
        [(older)-[:MERGED_INTO]->(s:Learning) |
           s {.id, .display_id, .statement}][0] AS survivor
-ORDER BY at DESC LIMIT $limit
+ORDER BY at DESC, older.created_at DESC LIMIT $limit
 """
 
 
 def change_notices(run, project: str, user: str | None) -> list[dict]:
     if not user:
         return []
-    notices = run(NOTICES, project=project, user=user, days=NOTICE_DAYS, limit=NOTICE_LIMIT)
+    found = run(NOTICES, project=project, user=user, days=NOTICE_DAYS, limit=NOTICE_LIMIT)
+    # Of several versions that reached the person, the latest one is named.
+    notices = list({(n["change"], n["item_id"]): n for n in reversed(found)}.values())[::-1]
     # The learning in service now can be in doubt itself.
     now = {n["old_display"]: (n["survivor"] or {}).get("id") if n["change"] == "merged"
            else n["item_id"] for n in notices if n["change"] in ("merged", "supersedes")}
@@ -1310,7 +1316,11 @@ def render_notices(notices: list[dict]) -> str:
             head += [n.get("kind") or "?", episodes.age(n.get("at")), n.get("by") or "?"]
             head += [f"from the wiki page {n['page']}"] if n.get("page") else []
             lines.append("- " + " · ".join(head))
-            lines.append("  Now: " + episodes.clip(n.get("statement") or "", 200))
+            lines.append("  Now: " + episodes.clip(n.get("statement") or "", 300))
+            if n["reason"] == "outdated" and _day(n.get("valid_from")):
+                lines.append(f"  For the time before {_day(n['valid_from'])}, "
+                             f"#{n['before_display']}: "
+                             + episodes.clip(n.get("before_statement") or "", 300))
             lines += [f"  {d}" for d in n.get("doubts") or []]
         elif n["change"] == "merged":
             kept = n.get("survivor") or {}

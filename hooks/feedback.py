@@ -61,7 +61,9 @@ OPTIONAL MATCH (l)-[x:EVIDENCED_BY]->(e:SessionEvent) WHERE x.role = 'user'
 RETURN l {.id, .display_id, .statement, .origin, .scope, .kind, .status,
           .user_id, .project_id, .confirmed_by, .created_at, .valid_from, .page,
           .page_owner} AS l,
-       [u IN collect(DISTINCT e.user_id) WHERE u IS NOT NULL] AS stated_by
+       [u IN collect(DISTINCT e.user_id) WHERE u IS NOT NULL] AS stated_by,
+       [(l)-[:CONFLICTS_WITH]-(p:Learning) WHERE p.page IS NOT NULL
+         AND p.status IN ['candidate', 'trusted', 'stale'] | p.page_owner] AS deciders
 """
 
 
@@ -73,7 +75,7 @@ def target(run, learning_id: str) -> dict | None:
     people = set(row["stated_by"] or [])
     if row["l"].get("confirmed_by"):
         people.add(row["l"]["confirmed_by"])
-    return {**row["l"], "people": sorted(people)}
+    return {**row["l"], "people": sorted(people), "deciders": row["deciders"]}
 
 
 def policy(learning: dict, user: str) -> str:
@@ -81,9 +83,12 @@ def policy(learning: dict, user: str) -> str:
     rests on: ``own`` for the person's own user learning, ``apply`` for an
     agent's report or the same person's statement, ``ask`` for another
     person's statement. What a wiki page says stays until its owner decides,
-    so a correction of it is stored ``beside`` it."""
+    so a correction of it is stored ``beside`` it. The owner's word also
+    settles a statement that speaks against the page (``deciders``)."""
     if learning.get("scope") == "user":
         return "own"
+    if user in (learning.get("deciders") or []):
+        return "apply"
     if learning.get("page"):
         return "apply" if learning.get("page_owner") == user else "beside"
     if learning.get("origin") not in serving.PERSON_ORIGINS:
@@ -112,7 +117,9 @@ STATED_BY = """
 MATCH (l:Learning) WHERE l.id IN $ids
 OPTIONAL MATCH (l)-[x:EVIDENCED_BY]->(e:SessionEvent) WHERE x.role = 'user'
 WITH l, collect(DISTINCT e.user_id) + collect(DISTINCT l.confirmed_by) AS people
-RETURN l.id AS id, people
+RETURN l.id AS id, people,
+       [(l)-[:CONFLICTS_WITH]-(p:Learning) WHERE p.page IS NOT NULL
+         AND p.status IN ['candidate', 'trusted', 'stale'] | p.page_owner] AS deciders
 """
 
 
@@ -121,9 +128,11 @@ def with_people(run, rows: list[dict]) -> list[dict]:
     ``policy`` needs. A row without them would pass as an agent's report."""
     if not rows:
         return rows
-    people = {row["id"]: sorted({p for p in row["people"] if p})
-              for row in run(STATED_BY, ids=[row["id"] for row in rows])}
-    return [{**row, "people": people.get(row["id"], [])} for row in rows]
+    found = {row["id"]: {"people": sorted({p for p in row["people"] if p}),
+                         "deciders": row["deciders"]}
+             for row in run(STATED_BY, ids=[row["id"] for row in rows])}
+    nobody = {"people": [], "deciders": []}
+    return [{**row, **found.get(row["id"], nobody)} for row in rows]
 
 
 # --- recording ----------------------------------------------------------------
@@ -366,6 +375,20 @@ SET l.origin = 'user_confirmed', l.confirmed_at = datetime(), l.confirmed_by = f
     l.repeats = coalesce(l.repeats, 0) + CASE WHEN repeat THEN 1 ELSE 0 END
 """
 
+# The page's owner confirmed what the page says, so a person's statement
+# against it is answered. Another page's stays for that page's owner.
+OWNER_DECIDED = """
+MATCH (f:Feedback {id: $id}), (l:Learning {id: $learning})
+WHERE l.page_owner = f.user_id
+MATCH (l)-[:CONFLICTS_WITH]-(old:Learning)
+WHERE old.scope = 'project' AND old.page IS NULL
+  AND old.status IN ['candidate', 'trusted', 'stale']
+WITH DISTINCT f, l, old
+SET old.status = 'retracted', old.retracted_at = datetime()
+MERGE (l)-[s:SUPERSEDES]->(old)
+SET s.reason = 'mistaken', s.recorded_at = datetime(), s.by = f.user_id, s.feedback = f.id
+"""
+
 RETRACT = """
 MATCH (f:Feedback {id: $id}), (l:Learning {id: $learning})
 SET l.status = 'retracted', l.retracted_at = datetime(), f.reason = $reason
@@ -522,6 +545,7 @@ def apply(tx, rows: list[dict], run_id: str, next_display_ids, embeddings: dict)
             pass
         elif verdict == "confirm":
             run(CONFIRM, **change, run_id=run_id)
+            run(OWNER_DECIDED, **change)
             applied.confirmed += 1
         elif verdict == "retract":
             run(RETRACT, **change, reason=reason_for({**f, "valid_from": None}))
