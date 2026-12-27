@@ -72,6 +72,7 @@ class Reading:
     proposals: list[learnings.Proposal] = field(default_factory=list)
     starts: dict[int, date | None] = field(default_factory=dict)
     dropped: list[str] = field(default_factory=list)
+    silent: list[str] = field(default_factory=list)  # changed sections that taught nothing
 
 
 class Sync:
@@ -134,6 +135,9 @@ class Sync:
                     continue
                 answer.proposals.append(proposal)
                 answer.starts[position] = first
+            # An omission is the one mistake that nothing after this can see.
+            read = {p.evidence[0].event_id for p in answer.proposals}
+            answer.silent = [s.heading for s in page.sections if s.id in changed and s.id not in read]
             if not note or len(answer.dropped) < len(found.dropped):
                 found = answer
             if not found.dropped:
@@ -189,6 +193,8 @@ class Sync:
                      for proposal, verdict, stored in zip(found.proposals, verdicts, near)]
         left_out = found.dropped + [f"statement {d.proposal.position} was left out (unsafe)"
                                     for d in decisions if d.action == "drop"]
+        if found.silent:
+            left_out.append("nothing was taken from: " + ", ".join(f"“{s}”" for s in found.silent))
         resolver = learnings.TaskResolver(self.run, em._embeddings)
         tasks = {d.proposal.position: resolver.resolve(d.proposal.task)
                  for d in decisions if d.action != "drop" and d.proposal.task}

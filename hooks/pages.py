@@ -156,6 +156,9 @@ Rules:
 - One rule per learning, in one or two sentences that a reader without the
   page understands. Name whose rule it is ("Finance counts ..."), and keep
   its conditions, limits, and dates. Write numbers and dates as the page does.
+- Go through the changed sections one by one, the text above the first
+  heading included. A sentence that defines a term or says what a number is
+  a share of is a rule.
 - State a rule once, as the page does, and never its reverse as well.
 - An example that applies a rule, contacts, history, and links are no
   learnings. Neither is a sentence about the page itself, or one that only
