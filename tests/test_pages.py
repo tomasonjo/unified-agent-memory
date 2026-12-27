@@ -75,7 +75,7 @@ class Reader:
             return json.dumps({"learnings": [
                 {"section": ref, "kind": "fact", "statement": said, "task": None, "valid_from": None,
                  "reasoning": "It says so.", **self.extra.get(said, {})} for ref, said in found]})
-        if kind == "conflict" and text.endswith(RULE):
+        if kind == "conflict" and "reverse" in text and text.endswith(RULE):
             return json.dumps({"same_matter": True, "same_answer": True})
         if kind == "conflict":
             return json.dumps({"same_matter": self.contradict, "same_answer": False})
@@ -476,3 +476,24 @@ def test_a_rule_and_its_reverse_are_one(graph, wiki, reader, sync):
         reader.relate[text] = {"relation": "conflicts", "target": "l1"}
     report = sync(wiki(page(Bought=RULE, Again=reverse)))
     assert report.count("replaces #l1") == 1 and reverse not in report
+
+
+@graph_test
+@pytest.mark.parametrize("answer", ["restates", "conflicts"])
+def test_an_owner_who_edits_the_page_ends_the_dispute(graph, wiki, reader, sync, answer):
+    """The page takes over what a person had said against it, whichever of the
+    two learnings the model names."""
+    sync(wiki(page(Bought=RULE)))
+    rule = by_text(graph, RULE)
+    said(graph, "l90", "The limit is 90 days.")
+    graph.session.run("MATCH (a:Learning {display_id: 'l90'}), (b:Learning {id: $id}) "
+                      "CREATE (a)-[:CONFLICTS_WITH {reason: 'a person says otherwise'}]->(b)", id=rule["id"]).consume()
+    sync(wiki(page(Bought=RULE)))
+    assert [q["status"] for q in asked(graph)] == ["open"]
+    now = "The limit is 90 days after the term."
+    reader.relate[now] = {"relation": answer, "target": "l90" if answer == "restates" else rule["display_id"]}
+    folder = wiki(page(version=15, on="2026-10-09", Bought=now))
+    sync(folder)
+    assert by_text(graph, RULE)["status"] in ("retracted", "archived") and of(graph, "l90")["status"] == "candidate"
+    sync(folder)
+    assert [q["status"] for q in asked(graph)] == ["settled"]

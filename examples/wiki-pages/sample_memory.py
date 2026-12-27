@@ -36,7 +36,7 @@ SAID = [
      "Do not treat every discount above 20 percent as needing finance's approval. It is needed only when the term is "
      "also longer than 12 months."),
     ("sam@company.com", "2026-06-10", "pitfall", "project",
-     "Contract events can be missing the morning after the nightly load timed out. Check again the next day before "
+     "Support tickets can be missing the morning after the nightly load timed out. Check again the next day before "
      "reporting a drop."),
 ]
 TASK = {"name": "renewal-report", "title": "Quarterly renewal report", "instructions": """\
@@ -49,7 +49,7 @@ Write the renewal report for the quarter named in the prompt.
    percent and a term longer than 12 months. [{maria}]
 4. Compare the rate with the quarter before, and name the customers behind
    the difference."""}
-STALE = ("change 2.4.1 of 2026-08-24: the nightly load now retries contract-event writes that time out, so a gap in "
+STALE = ("change 2.6.0 of 2026-08-24: the nightly load now retries ticket writes that time out, so a gap in "
          "the morning is no longer explained by a timeout")
 
 
@@ -82,7 +82,7 @@ def main() -> None:
                                        lambda count: range(number, number + count)).ids
             ids += db.execute_write(write)
         db.run("MATCH (l:Learning {id: $id}) SET l.status = 'stale', l.stale_reason = $reason, "
-               "l.stale_at = datetime('2026-08-25'), l.stale_date = date('2026-08-24'), l.stale_change = '2.4.1'",
+               "l.stale_at = datetime('2026-08-25'), l.stale_date = date('2026-08-24'), l.stale_change = '2.6.0'",
                id=ids[3], reason=STALE).consume()
         db.run("MERGE (c:DisplayIdCounter {prefix: 'l'}) SET c.value = $n", n=len(SAID)).consume()
         # Sam's session of September 3 worked with Alex's rule.

@@ -417,6 +417,21 @@ WHERE NOT s.current AND l.origin <> 'documented' AND l.status IN $served
 REMOVE l.page, l.page_owner
 """
 
+# A dispute that the page's edit settled: the page stopped saying the one and
+# now says the other, which a person had said against it.
+EDIT_DECIDED = """
+MATCH (now:Learning)-[:EVIDENCED_BY]->(:PageSection {page_id: $page, current: true})
+MATCH (now)-[c:CONFLICTS_WITH]-(before:Learning)-[:EVIDENCED_BY]->(:PageSection {page_id: $page})
+WHERE now.status IN $served AND before.status IN $served
+  AND NOT EXISTS { MATCH (before)-[:EVIDENCED_BY]->(:PageSection {current: true}) }
+WITH DISTINCT now, before, c
+DELETE c
+MERGE (now)-[r:SUPERSEDES]->(before)
+SET r.reason = 'mistaken', r.recorded_at = datetime(),
+    before.status = 'retracted', before.retracted_at = datetime()
+RETURN now.display_id AS now, before.display_id AS before
+"""
+
 # What rests on nothing but text that the page no longer holds.
 LEFT_BEHIND = """
 MATCH (l:Learning {origin: 'documented'})-[:EVIDENCED_BY]->(s:PageSection {page_id: $page})
@@ -462,10 +477,12 @@ class Change:
 
 
 def _left_behind(tx, page_id: str, reason: str, day: str) -> list[str]:
+    settled = tx.run(EDIT_DECIDED, page=page_id, served=serving.SERVED).data()
     stale = [r["id"] for r in tx.run(LEFT_BEHIND, page=page_id, reason=reason, day=day).data()]
     tx.run(UNNAME_PAGES, page=page_id, served=serving.SERVED).consume()
     tx.run(CLOSE_QUESTIONS, page=page_id).consume()
-    return [f"#{ref} may no longer hold: {reason}" for ref in stale]
+    return [*(f"#{r['before']} is withdrawn, since the page now says what #{r['now']} says" for r in settled),
+            *(f"#{ref} may no longer hold: {reason}" for ref in stale)]
 
 
 def store(tx, page: Page, decisions: list[learnings.Decision], starts: dict[int, date | None],
