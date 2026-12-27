@@ -206,7 +206,7 @@ SOURCE_ROWS = """
 MATCH (l:Learning)
 WHERE (l.id IN $ids OR l.display_id IN $refs)
   AND l.scope = 'project' AND l.project_id = $project
-RETURN l {.id, .display_id, .statement, .status, .origin, .stale_reason, .user_id} AS l,
+RETURN l {.id, .display_id, .statement, .status, .origin, .stale_reason, .user_id, .page} AS l,
        [(l)-[:MERGED_INTO]->(m:Learning) | m.id] AS merged,
        [(n:Learning)-[:SUPERSEDES]->(l) | n.id] AS newer,
        [(l)-[c:CONFLICTS_WITH]-(o:Learning) WHERE o.status IN $served AND o.scope = 'project'
@@ -284,7 +284,8 @@ def sources(run, project: str, refs: list[str]) -> dict[str, Source]:
         if name not in by_ref:
             continue
         cited = by_ref[name]["l"]
-        by = cited["user_id"] if cited["origin"] in serving.PERSON_ORIGINS else None
+        by = (cited["user_id"] if cited["origin"] in serving.PERSON_ORIGINS else
+              f"the wiki page {cited['page']}" if cited["page"] else None)
         row = survivor(by_ref[name])
         status, what, other = row["l"]["status"], "holds", None
         if status in serving.SERVED and row["disputes"]:
@@ -332,7 +333,10 @@ def source_notices(instructions: str, found: dict[str, Source]) -> list[str]:
             now = source.now
             said = f"“{episodes.clip(now.get('statement'), STATEMENT_CHARS)}”"
             head = f"{where} rests on #{name}, which"
-            if source.what == "replaced" and source.person:
+            if source.what == "replaced" and now.get("page"):
+                out.append(f"{head} the wiki page {now['page']}, replaced with "
+                           f"#{now['display_id']}: {said} Apply that in its place.")
+            elif source.what == "replaced" and source.person:
                 out.append(f"{head} a person replaced with #{now['display_id']}: {said} "
                            "Apply that in its place.")
             elif source.what == "replaced":
@@ -516,7 +520,8 @@ def full(instructions: str) -> list[str]:
 
 CITED = """
 MATCH (l:Learning) WHERE l.display_id IN $refs
-RETURN l.display_id AS ref, l.statement AS statement, l.origin AS origin, l.user_id AS user
+RETURN l.display_id AS ref, l.statement AS statement, l.origin AS origin, l.user_id AS user,
+       l.page AS page
 """
 
 
@@ -530,7 +535,8 @@ def render_draft(run, row: dict) -> str:
         r = said.get(name)
         if not r:
             return f"#{name}"
-        whose = (f"stated by {r['user']}" if r["origin"] in serving.PERSON_ORIGINS
+        whose = (f"stated on the wiki page {r['page']}" if r["origin"] == "documented"
+                 else f"stated by {r['user']}" if r["origin"] in serving.PERSON_ORIGINS
                  else "reported by an agent")
         return f"#{name}, {whose}: “{episodes.clip(r['statement'], STATEMENT_CHARS)}”"
 

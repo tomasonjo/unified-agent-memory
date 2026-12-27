@@ -519,7 +519,7 @@ WITH l, [u IN said_by + [l.confirmed_by] WHERE u IS NOT NULL] AS people
 """
 _LISTED_FIELDS = """l.id AS id, l.display_id AS display_id, l.statement AS statement,
        l.scope AS scope, l.origin AS origin, l.user_id AS user_id, l.status AS status,
-       people"""
+       l.page AS page, l.page_owner AS page_owner, people"""
 
 # The learnings a session received, matched by session id rather than
 # HAS_EVENT, so a subagent's search counts too.
@@ -910,7 +910,7 @@ CALL () {{{legs}
 WITH node, max(score) AS score
 ORDER BY score DESC, node.observed_at DESC LIMIT $limit
 RETURN node {{.id, .display_id, .kind, .scope, .statement, .origin, .status,
-             .user_id, .project_id, .observed_at, .valid_from, .valid_until}} AS learning
+             .user_id, .project_id, .observed_at, .valid_from, .valid_until, .page, .page_owner}} AS learning
 """
 
 
@@ -921,7 +921,7 @@ MATCH (m:Learning {status: 'merged'})-[:MERGED_INTO*1..20]->(node:Learning)
 WHERE m.id IN $ids AND node.status IN $served
 RETURN m.id AS merged, m.statement AS wording,
        node {.id, .display_id, .kind, .scope, .statement, .origin, .status,
-             .user_id, .project_id, .observed_at, .valid_from, .valid_until} AS learning
+             .user_id, .project_id, .observed_at, .valid_from, .valid_until, .page, .page_owner} AS learning
 """
 
 
@@ -1247,6 +1247,7 @@ class Decision:
     date: str | None = None
     reason: str = ""
     newer: bool = True
+    settled: bool = False  # by the page the learning rests on (``pages.decide``)
 
 
 def _own_words(target: dict, proposal: Proposal, owner: str) -> bool:
@@ -1259,6 +1260,8 @@ def _own_words(target: dict, proposal: Proposal, owner: str) -> bool:
 
 def _protected(target: dict, proposal: Proposal, owner: str) -> bool:
     """True when a newer ``proposal`` may not replace the stored target."""
+    if target.get("page"):  # only an edit of the page, or its owner, changes it
+        return target.get("page_owner") != owner or proposal.origin not in serving.PERSON_ORIGINS
     if _own_words(target, proposal, owner):
         return False
     return target.get("origin") in serving.PERSON_ORIGINS or (
@@ -1344,6 +1347,7 @@ TARGET_STATUS = """
 MATCH (t:Learning)-[:MERGED_INTO*0..20]->(l:Learning)
 WHERE t.id IN $ids AND NOT EXISTS { (l)-[:MERGED_INTO]->(:Learning) }
 RETURN t.id AS id, l.id AS served_as, l.status AS status, l.origin AS origin,
+       l.page AS page, l.page_owner AS page_owner,
        [p IN COLLECT { MATCH (l)-[:EVIDENCED_BY {role: 'user'}]->(e:SessionEvent)
                        RETURN DISTINCT e.user_id } + [l.confirmed_by] WHERE p IS NOT NULL] AS people
 """
@@ -1385,6 +1389,7 @@ WITH l, collect(x.role) AS roles, max(CASE WHEN own THEN e.timestamp END) AS new
 SET l.observed_at = coalesce(newest, l.observed_at),
     l.origin = CASE WHEN l.origin = 'user_confirmed' THEN l.origin
                     WHEN 'user' IN roles THEN 'user_stated'
+                    WHEN l.origin = 'documented' THEN l.origin
                     ELSE 'agent_reported' END
 """.replace("__INDEPENDENT__", serving.INDEPENDENT)
 
@@ -1506,8 +1511,9 @@ def write(tx, decisions: list[Decision], run_id: str, session_id: str, key: str,
             continue
         decision.target = {**decision.target, "id": row["served_as"],
                            "status": row["status"], "origin": row["origin"],
-                           "people": row["people"]}
-        if (decision.action == "supersede"
+                           "people": row["people"], "page": row["page"],
+                           "page_owner": row["page_owner"]}
+        if (decision.action == "supersede" and not decision.settled
                 and _protected(decision.target, decision.proposal, owner)):
             decision.action = "conflict"
 

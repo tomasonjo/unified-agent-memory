@@ -59,7 +59,8 @@ TARGET = """
 MATCH (l:Learning {id: $id})
 OPTIONAL MATCH (l)-[x:EVIDENCED_BY]->(e:SessionEvent) WHERE x.role = 'user'
 RETURN l {.id, .display_id, .statement, .origin, .scope, .kind, .status,
-          .user_id, .project_id, .confirmed_by, .created_at, .valid_from} AS l,
+          .user_id, .project_id, .confirmed_by, .created_at, .valid_from, .page,
+          .page_owner} AS l,
        [u IN collect(DISTINCT e.user_id) WHERE u IS NOT NULL] AS stated_by
 """
 
@@ -79,9 +80,12 @@ def policy(learning: dict, user: str) -> str:
     """Whether a correction needs a sign-off, from whose words the learning
     rests on: ``own`` for the person's own user learning, ``apply`` for an
     agent's report or the same person's statement, ``ask`` for another
-    person's statement."""
+    person's statement. What a wiki page says stays until its owner decides,
+    so a correction of it is stored ``beside`` it."""
     if learning.get("scope") == "user":
         return "own"
+    if learning.get("page"):
+        return "apply" if learning.get("page_owner") == user else "beside"
     if learning.get("origin") not in serving.PERSON_ORIGINS:
         return "apply"
     others = [person for person in learning.get("people") or [] if person != user]
@@ -293,7 +297,7 @@ def check(raw, refs: dict, received: dict, own: dict, recorded: set[str],
             dropped.append({"position": position, "reason": "no_statement"})
             continue
         valid_from = _date(entry.get("valid_from"))
-        ask = verdict in ("correct", "retract") and policy(learning, owner) == "ask"
+        ask = verdict in ("correct", "retract") and policy(learning, owner) in ("ask", "beside")
         item = Item(
             learning=learning["id"], verdict=verdict, user=owner, session_id=session_id,
             project=project, source="extraction",
@@ -373,7 +377,9 @@ SET old.status = CASE WHEN $reason = 'mistaken' THEN 'retracted' ELSE 'archived'
     old.valid_until = CASE WHEN $reason = 'outdated' THEN coalesce(l.valid_from, old.valid_until)
                            ELSE old.valid_until END"""
 _DIFFERS = f"""MERGE (l)-[s:CONFLICTS_WITH]->(old)
-SET s.reason = '{serving.DIFFERS}', s.recorded_at = datetime(),
+SET s.reason = CASE WHEN old.page IS NULL THEN '{serving.DIFFERS}'
+                    ELSE 'a person says otherwise than the page ' + old.page END,
+    s.recorded_at = datetime(),
     s.date = l.valid_from"""
 
 # The new version takes the old one's labels; the person's words, and the
@@ -504,7 +510,7 @@ def apply(tx, rows: list[dict], run_id: str, next_display_ids, embeddings: dict)
         held = run(CURRENT_TARGET, id=about)[0]
         merged, old = held["merged"], held["l"]
         if merged and verdict in ("correct", "retract") and policy(
-                target(run, old["id"]), f["user_id"]) == "ask":
+                target(run, old["id"]), f["user_id"]) in ("ask", "beside"):
             run(MARK_EXCEPTION, id=f["id"], run_id=run_id)
             continue
         change = dict(id=f["id"], learning=old["id"])
@@ -609,6 +615,14 @@ class Outcome:
 
 def _done(learning: dict, item: Item) -> str:
     name = f"#{learning.get('display_id')}"
+    if learning.get("page") and item.requested:
+        head = (f"{name} rests on the wiki page {learning['page']}, so it stays until the page's "
+                f"owner, {learning.get('page_owner')}, decides. ")
+        if item.applies_to == "open":
+            return (f"{head}What your user said is stored beside it, and the next sync of the wiki "
+                    f"asks the owner. Tell your user. Work with “{item.statement}” here.")
+        return (f"{head}Your user's change counts for this session only. If they said what holds "
+                "instead, call this again with verdict correct and that as the statement.")
     if item.status == "dismissed":
         return (f"The person kept {name} as it is. Work with: “{learning.get('statement')}”")
     if item.status == "exception" and item.applies_to == "open":
@@ -723,6 +737,8 @@ async def revise(run, write, *, user: str, project: str, ref: str, verdict: str,
                 reason=(reason or "").lower() or None, applies_to="project")
     if verdict == "exception":
         item.status, item.applies_to = "exception", "task"
+    elif verdict in ("correct", "retract") and policy(learning, user) == "beside":
+        item.unsettled(verdict)
     elif verdict in ("correct", "retract") and policy(learning, user) == "ask":
         if run(DISMISSED_BEFORE, user=user, id=learning["id"])[0]["dismissed"]:
             item.unsettled(verdict)

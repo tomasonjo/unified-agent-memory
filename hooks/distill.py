@@ -140,14 +140,14 @@ WHERE l.id IN $ids
                      AND coalesce(c.reason, '') <> $differs }
   AND NOT EXISTS { MATCH (l)<-[:CONFLICTS_WITH {reason: $differs}]-(o:Learning)
                    WHERE o.status IN $served AND o.scope = 'project' }
-RETURN l {.id, .display_id, .statement, .kind, .origin, .created_at} AS l
+RETURN l {.id, .display_id, .statement, .kind, .origin, .created_at, .page} AS l
 ORDER BY l.created_at, l.id
 """
 
 def supported(origin: str, people: int) -> bool:
-    """A person stated it, or two people's sessions found it. An answer about
+    """A person stated it, a page of the wiki does, or two people's sessions found it. An answer about
     the learning itself (``user_confirmed``) needs no further evidence."""
-    return origin == "user_confirmed" or people >= (1 if origin == "user_stated" else 2)
+    return origin in ("user_confirmed", "documented") or people >= (1 if origin == "user_stated" else 2)
 
 
 def qualifying(run, project: str, task_key: str) -> list[dict]:
@@ -169,7 +169,7 @@ def qualifying(run, project: str, task_key: str) -> list[dict]:
     for row in rows:
         if supported(row["l"]["origin"], backing[row["l"]["id"]]["people"]):
             out.append({**row["l"],
-                        "person": row["l"]["origin"] in serving.PERSON_ORIGINS})
+                        "person": row["l"]["origin"] in serving.SETTLED_ORIGINS})
     return out
 
 
@@ -405,7 +405,8 @@ def task_input(found: Plan) -> str:
              "Current instructions:\n" + text_of.numbered(task["instructions"])]
     rows = []
     for l in found.offered:
-        whose = "stated by a person" if l["person"] else "reported by agents"
+        whose = ("stated in the team's wiki" if l.get("page") else
+                 "stated by a person" if l["person"] else "reported by agents")
         rows.append(f"{l['display_id']} · {l['kind']} · {whose} · {text_of.flat(l['statement'])}")
     parts.append("Learnings:\n" + ("\n".join(rows) or "none"))
     if found.broken:

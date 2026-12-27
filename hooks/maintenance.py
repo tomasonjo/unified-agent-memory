@@ -388,7 +388,7 @@ class Item:
 
     @property
     def by_person(self) -> bool:
-        return self.origin in serving.PERSON_ORIGINS
+        return self.origin in serving.SETTLED_ORIGINS
 
     @property
     def token(self) -> str:
@@ -913,10 +913,11 @@ CREATE (l)-[:COMPARED_IN]->(c)
 # A copy keeps the role and the message id of the link it copies, and
 # names the learning it came from, so an undo can find it.
 COPY_EVIDENCE = """
-MATCH (m:Learning {id: $merged})-[x:EVIDENCED_BY]->(e:SessionEvent)
+MATCH (m:Learning {id: $merged})-[x:EVIDENCED_BY]->(e)
 MATCH (s:Learning {id: $survivor})
 MERGE (s)-[y:EVIDENCED_BY {merged_from: coalesce(x.merged_from, m.id)}]->(e)
-ON CREATE SET y.role = x.role, y.ref = x.ref, y.run_id = x.run_id
+ON CREATE SET y.role = x.role, y.ref = x.ref, y.run_id = x.run_id, y.says = x.says
+SET s.page = coalesce(s.page, m.page), s.page_owner = coalesce(s.page_owner, m.page_owner)
 """
 
 # An open question about the merged learning is a question about the one
@@ -1064,6 +1065,12 @@ WHERE s.id IN $survivors AND x.merged_from IN $sources
 DELETE x
 """
 
+FORGET_PAGE = """
+MATCH (s:Learning) WHERE s.id IN $survivors
+  AND NOT EXISTS { MATCH (s)-[:EVIDENCED_BY]->(:PageSection) }
+REMOVE s.page, s.page_owner
+"""
+
 # The person's words are kept as DIFFERS_FROM, so no later pass merges the
 # two again.
 TELL_APART = """
@@ -1094,6 +1101,7 @@ def undo_merge(tx, learning_id: str, by: str, feedback: str | None = None) -> bo
     sources = [learning_id, *rows[0]["brought"]]
     survivors = rows[0]["survivors"]
     tx.run(REMOVE_COPIES, survivors=survivors, sources=sources).consume()
+    tx.run(FORGET_PAGE, survivors=survivors).consume()
     tx.run(TELL_APART, id=learning_id, survivors=survivors, by=by,
            feedback=feedback).consume()
     tx.run(RESTORE, id=learning_id).consume()

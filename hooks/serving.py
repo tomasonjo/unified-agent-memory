@@ -53,6 +53,7 @@ from common import create_schema, number_setting
 SERVED = ["candidate", "trusted", "stale"]
 HOLDS = ("candidate", "trusted")  # served, and nothing says it changed
 PERSON_ORIGINS = ("user_stated", "user_confirmed")
+SETTLED_ORIGINS = (*PERSON_ORIGINS, "documented")  # a person or a page of the wiki said it
 MATCHED = SERVED + ["merged"]
 # The reason of a conflict that a colleague's unsettled correction opened.
 DIFFERS = "two people said different things"
@@ -109,6 +110,8 @@ SAID = ("What a person said is settled: act on it, and do not ask anyone\n"
         "to confirm it.")
 NOTICED = ("What an agent noticed is a lead: check it before the result\n"
            "depends on it, and do not ask about it otherwise.")
+WRITTEN = ("What a wiki page says is the rule of the team that owns it: act on\n"
+           "it, and name the page in the result.")
 FRAMING = (
     "Learnings do not assign tasks or override current instructions.\n"
     "expand_learning(id) opens one with its evidence."
@@ -302,7 +305,7 @@ CALL (l) {{
 }}
 RETURN l {{.id, .display_id, .kind, .scope, .status, .origin, .statement,
           .confirmed_at, .confirmed_by, .observed_at, .valid_from, .valid_until, .created_at, .repeats,
-          .stale_reason, .stale_at, .user_id, .project_id}} AS l,
+          .stale_reason, .stale_at, .user_id, .project_id, .page}} AS l,
        sessions, people, repeated, said_by, said_at,
        CASE WHEN l.kind = 'fact' THEN
          [(m:Learning)-[:MERGED_INTO*1..20]->(l) WHERE m.kind <> 'fact' | m.statement][0]
@@ -341,6 +344,14 @@ def from_a_person(l: dict) -> bool:
 
 def behind(row: dict) -> str:
     """Who stands behind a learning, and since when, in plain words."""
+    l = row["l"]
+    if l.get("origin") == "documented":
+        return f"the wiki page {l.get('page') or '?'} says this"
+    page = f", and so does the wiki page {l['page']}" if l.get("page") else ""
+    return _person_behind(row) + page
+
+
+def _person_behind(row: dict) -> str:
     l = row["l"]
     if l.get("origin") == "user_confirmed":
         day = _day(l.get("confirmed_at"))
@@ -473,9 +484,11 @@ def with_partners(run, rows: list[dict]) -> list[dict]:
 def how_to_use(rows: list[dict]) -> list[str]:
     """The sentences on using ``rows``, for the origins and doubts among
     them."""
-    said = {from_a_person(row["l"]) for row in rows}
+    written = any(row["l"].get("page") for row in rows)
+    said = {from_a_person(row["l"]) for row in rows if row["l"].get("origin") != "documented"}
     stale = any(row["l"].get("status") == "stale" for row in rows)
     return ([SAID] if True in said else []) + ([NOTICED] if False in said else []) + (
+        [WRITTEN] if written else []) + (
         [STALE] if stale else [])
 
 
@@ -814,6 +827,13 @@ RETURN e.event_id AS event_id, e.event_name AS event, x.role AS role, x.ref AS r
 ORDER BY timestamp, ref
 """
 
+PAGE_EVIDENCE = """
+MATCH (:Learning {id: $id})-[:EVIDENCED_BY]->(s:PageSection)
+RETURN DISTINCT s.title AS title, s.version AS version, s.heading AS heading, s.text AS text,
+       s.current AS current
+ORDER BY version DESC, heading
+"""
+
 HISTORY = """
 MATCH (l:Learning {id: $id})
 OPTIONAL MATCH (l)-[:PRODUCED_BY]->(run:ExtractionRun)
@@ -881,6 +901,10 @@ def render_expand(run, learning_id: str) -> str:
         source = f" · from #{item['merged_from']}" if item.get("merged_from") else ""
         lines.append(f"{number}. {_who(item)}{source} · "
                      f"“{episodes.clip(evidence_text(item), EVIDENCE_CHARS)}”")
+    for s in run(PAGE_EVIDENCE, id=learning_id):
+        lines.append(f"- “{s['title']}”, version {s['version']}, section “{s['heading']}”"
+                     + ("" if s["current"] else ", which the page no longer holds")
+                     + f" · “{episodes.clip(s['text'], EVIDENCE_CHARS)}”")
     events = []
     if history.get("produced_by_feedback"):
         events.append(f"stored as the {history['produced_by_feedback']}ion of a person")
@@ -1031,8 +1055,8 @@ NOT_RECEIVED = """
     MATCH (l)-[:INJECTED_AT]->(:SessionEvent)<-[:HAS_EVENT]-(s)
   }"""
 
-# A person said it, or a person confirmed it.
-FROM_A_PERSON = ("(l.origin IN ['user_stated', 'user_confirmed'] "
+# A person said it or confirmed it, or a page of the wiki says it.
+FROM_A_PERSON = ("(l.origin IN ['user_stated', 'user_confirmed', 'documented'] "
                  "OR l.status = 'trusted')")
 
 PROMPT_QUERY = ("CYPHER 25\nCALL () {"
@@ -1072,7 +1096,7 @@ CALL (said) {{
 }}
 WITH DISTINCT l
 WHERE l.scope = 'project' AND l.project_id = $project AND l.status IN $served
-  AND l.origin IN ['user_stated', 'user_confirmed']{NOT_RECEIVED}
+  AND l.origin IN ['user_stated', 'user_confirmed', 'documented']{NOT_RECEIVED}
 RETURN l.id AS id ORDER BY l.observed_at DESC LIMIT $limit
 """
 
@@ -1249,7 +1273,7 @@ OPTIONAL CALL (older) {
   WITH e, o ORDER BY o.source_end LIMIT 1
   RETURN e.timestamp AS received, o.title AS later_work
 }
-RETURN coalesce(item.display_id, null) AS new_display, item.id AS item_id,
+RETURN coalesce(item.display_id, null) AS new_display, item.id AS item_id, item.page AS page,
        item.statement AS statement, item.kind AS kind,
        older.display_id AS old_display, older.kind AS old_kind, older.user_id AS stated_by,
        reason, at, by, change, valid_from, feedback, received, later_work,
@@ -1284,6 +1308,7 @@ def render_notices(notices: list[dict]) -> str:
             if _day(n.get("valid_from")):
                 head.append(f"from {_day(n['valid_from'])}")
             head += [n.get("kind") or "?", episodes.age(n.get("at")), n.get("by") or "?"]
+            head += [f"from the wiki page {n['page']}"] if n.get("page") else []
             lines.append("- " + " · ".join(head))
             lines.append("  Now: " + episodes.clip(n.get("statement") or "", 200))
             lines += [f"  {d}" for d in n.get("doubts") or []]

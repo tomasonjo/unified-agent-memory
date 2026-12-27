@@ -1,0 +1,14 @@
+# The spaces of the wiki that this project reads, what each one decides,
+# and whose edits count.
+
+[finance]
+speaks_for = "how finance counts renewals, and which quotes need its approval"
+editors = ["omar@company.com"]
+
+[data-engineering]
+speaks_for = "the nightly load, the tables it writes, and what to do about gaps"
+editors = ["lena@company.com"]
+
+[revenue-operations]
+speaks_for = "how reports on revenue present their numbers"
+editors = ["hannah@company.com"]
