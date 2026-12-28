@@ -32,9 +32,8 @@ SAID = [
     ("alex@company.com", "2026-08-26", "fact", "project",
      "Since July 1, 2026, finance counts a customer that another customer bought as kept only when the buyer's next "
      "contract shows the bought company's seats."),
-    ("maria@company.com", "2026-08-28", "pitfall", "project",
-     "Do not treat every discount above 20 percent as needing finance's approval. It is needed only when the term is "
-     "also longer than 12 months."),
+    ("maria@company.com", "2026-08-28", "fact", "project",
+     "Finance approves a discount over 20 percent only when the term is longer than 12 months."),
     ("sam@company.com", "2026-06-10", "pitfall", "project",
      "Support tickets can be missing the morning after the nightly load timed out. Check again the next day before "
      "reporting a drop."),
