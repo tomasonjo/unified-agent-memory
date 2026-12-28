@@ -163,7 +163,7 @@ def test_a_turn_yields_learnings_linked_to_their_evidence(graph, learner):
     system, user = (m["content"] for m in scripted.calls[0])
     assert system == lg.EXTRACTION_INSTRUCTIONS
     assert user.startswith(f"Project: {PROJECT}\nSession owner: {SAM}")
-    assert "Standing instructions the session started with:\nnone recorded" in user
+    assert "Custom instructions the session started with:\nnone recorded" in user
     assert "The agent's message before this window, as background:\nnone" in user
     assert f"[m1] {SAM}:\n{ASK}" in user
     assert f"[m2] agent (intermediate):\n{PROGRESS}" in user
@@ -608,7 +608,7 @@ def test_a_tool_the_window_did_not_call_gets_no_link(graph, learner):
     assert [r["kind"] for r in stored(graph)] == ["pitfall"]
 
 
-def test_the_standing_instructions_reach_the_prompt(graph, learner):
+def test_the_custom_instructions_reach_the_prompt(graph, learner):
     capture("s-sam", "SessionStart", source="startup")
     graph.session.run(
         "CREATE (p:SystemPrompt {name: 'default', content: 'Check rates against billing.'}) "
@@ -619,7 +619,7 @@ def test_the_standing_instructions_reach_the_prompt(graph, learner):
     simple_turn("s-sam", ASK, FINAL)
     scripted = learner({"learnings": []})
     el.extract(["s-sam"])
-    assert ("Standing instructions the session started with:\nCheck rates against billing."
+    assert ("Custom instructions the session started with:\nCheck rates against billing."
             in scripted.calls[0][1]["content"])
 
 

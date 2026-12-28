@@ -3,7 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["neo4j>=5.26.0"]
 # ///
-"""Publish a new version of the standing instructions.
+"""Publish a new version of the custom instructions.
 
 ``--diff`` shows how the text in the graph differs from the new text;
 ``--publish`` stores the new text on ``(:SystemPrompt {name})`` and keeps

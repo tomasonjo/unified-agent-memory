@@ -5,7 +5,7 @@ session. It is the companion to a book, and each part follows from the one
 before it:
 
 1. **Capture.** Every lifecycle event of a session is stored in Neo4j.
-2. **Standing instructions.** A session starts with a system prompt that is
+2. **Custom instructions.** A session starts with a system prompt that is
    kept in the graph, so changing it is a data update.
 3. **Episodes.** After each turn a background job reads the captured events
    and writes what was found, fixed, or decided, and where the work stands.
@@ -44,7 +44,7 @@ You need:
 - APOC (`meta` component) in the database, for the memory server's
   `get-schema` and `read-cypher` only.
 
-Without Neo4j a session still gets the bundled standing instructions, and
+Without Neo4j a session still gets the bundled custom instructions, and
 capture drops the event with a line on stderr.
 
 To try a checkout without installing it, use
@@ -64,7 +64,7 @@ hooks/
   hooks.json               which script runs on which event
   common.py                settings, identity, schema, and the event writer
   log_event.py             capture
-  inject_system_prompt.py  the standing instructions (default_system_prompt.md)
+  inject_system_prompt.py  the custom instructions (default_system_prompt.md)
   recall.py                what is placed in a session, and the record of it
   notify.py                a scheduled run's report: prompts, mail worker
 
@@ -154,7 +154,7 @@ RETURN e.timestamp, e.event_name, e.tool_name
 ORDER BY length(path)
 ```
 
-## Standing instructions
+## Custom instructions
 
 `inject_system_prompt.py` runs when a conversation begins empty (`startup`
 and `clear`). It reads `(:SystemPrompt {name})`, with the name from
@@ -462,7 +462,7 @@ credentials to the hooks.
 | `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | `bolt://localhost:7687`, `neo4j`, `password`, `neo4j` | the store |
 | `UAM_USER_ID` | the logged-in account | one key for a person with several addresses |
 | `UAM_PROJECT_ID` | the repository's directory name | export it per repository; in the file it applies to all of them |
-| `UAM_AGENT_NAME` | `default` | which standing instructions |
+| `UAM_AGENT_NAME` | `default` | which custom instructions |
 | `UAM_LLM_BACKEND` | `claude-cli` | or `litellm` |
 | `UAM_CLAUDE_CLI_MODEL`, `UAM_CLAUDE_CLI_TIMEOUT` | `haiku`, 300 s | headless Claude Code |
 | `UAM_LLM_MODEL`, `UAM_LLM_NUM_RETRIES` | `anthropic/claude-haiku-4-5`, 2 | a LiteLLM model string |

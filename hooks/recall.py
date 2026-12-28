@@ -13,7 +13,7 @@ One script, five entry points, chosen by the hook event:
   then the project's learnings with no task, newest first, then notices of
   changes to learnings that reached the user's work. Selection is code;
   no model call. Each block names what it is and how to open more,
-  because it lands beside the standing instructions from another hook and
+  because it lands beside the custom instructions from another hook and
   must stand alone.
 - ``UserPromptSubmit``, for a typed prompt or a scheduled task's stored
   prompt: the instructions of the task the prompt names, when the project

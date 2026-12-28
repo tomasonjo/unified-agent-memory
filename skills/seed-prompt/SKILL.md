@@ -1,9 +1,9 @@
 ---
 name: seed-prompt
-description: Publish a revised version of the standing instructions that the plugin injects at session start. Use when the person maintaining the plugin asks to update, revise, or reseed the system prompt or standing instructions in the graph.
+description: Publish a revised version of the custom instructions that the plugin injects at session start. Use when the person maintaining the plugin asks to update, revise, or reseed the system prompt or custom instructions in the graph.
 ---
 
-# Seed the standing instructions
+# Seed the custom instructions
 
 The session-start hook injects the text of `(:SystemPrompt {name})` from the
 graph, and seeds that node from `hooks/default_system_prompt.md` only when it

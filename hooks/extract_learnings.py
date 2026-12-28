@@ -24,7 +24,7 @@ with the new one. It then:
 1. Prepares the window (``learnings.prepare_window``): messages with ids
    and authors, failed tool calls paired with the retries that fixed them,
    and the names of the tools the window called. The prompt adds the
-   standing instructions the session started with and the agent's last
+   custom instructions the session started with and the agent's last
    message before the window. A window in which no person took part gets a
    model call only when a failed call was fixed in it, and only a pitfall
    that cites such a call is kept.
@@ -85,7 +85,7 @@ JOB = "learning"
 # The whole extraction input, instructions included, as for the episode job.
 INPUT_CHARS = 30_000
 MESSAGE_FLOOR = 1_500
-STANDING_CHARS = 6_000
+CUSTOM_INSTRUCTIONS_CHARS = 6_000
 OUTPUT_TOKENS = 8_000
 JUDGE_TOKENS = 1_000
 
@@ -124,10 +124,10 @@ RETURN s.project_id AS project, s.user_id AS owner,
        coalesce(s.learning_failure_count, 0) AS failures
 """
 
-# The standing instructions the session started with: the SystemPrompt its
+# The custom instructions the session started with: the SystemPrompt its
 # latest injecting SessionStart links to. A session that got the bundled
 # prompt has no link.
-STANDING_INSTRUCTIONS = """
+CUSTOM_INSTRUCTIONS = """
 MATCH (:Session {session_id: $session_id})-[:HAS_EVENT]->(e:SessionEvent)
 WHERE e.event_name = 'SessionStart' AND e.prompt_name IS NOT NULL
 WITH e ORDER BY e.timestamp DESC LIMIT 1
@@ -185,7 +185,7 @@ class Context:
     project: str
     owner: str
     summary: dict | None
-    standing: str | None
+    custom_instructions: str | None
     messages: int
     failures: int
     scheduled: bool = False
@@ -251,15 +251,15 @@ class Worker(em.Worker):
 
     def context(self) -> Context:
         row = em._rows(self.db, SESSION_CONTEXT, session_id=self.session_id)[0]
-        standing = None
-        prompts = em._rows(self.db, STANDING_INSTRUCTIONS, session_id=self.session_id)
+        custom_instructions = None
+        prompts = em._rows(self.db, CUSTOM_INSTRUCTIONS, session_id=self.session_id)
         if prompts:
-            standing = prompts[0]["content"]
-            if not standing and prompts[0]["source"] == "bundled":
-                standing = bundled_prompt()
+            custom_instructions = prompts[0]["content"]
+            if not custom_instructions and prompts[0]["source"] == "bundled":
+                custom_instructions = bundled_prompt()
         return Context(
             project=row["project"], owner=row["owner"] or "unknown",
-            summary=row["summary"], standing=standing,
+            summary=row["summary"], custom_instructions=custom_instructions,
             messages=row["messages"], failures=row["failures"], scheduled=row["scheduled"],
         )
 
@@ -343,7 +343,9 @@ class Worker(em.Worker):
             except em.Stale as exc:
                 return em.Outcome("stale", str(exc))
             return em.Outcome("lifecycle", "no person, no fixed failure")
-        standing = em._cut(context.standing, STANDING_CHARS) if context.standing else None
+        custom_instructions = (
+            em._cut(context.custom_instructions, CUSTOM_INSTRUCTIONS_CHARS)
+            if context.custom_instructions else None)
         waiting = questions.for_window(
             episodes.reader(self.db), self.session_id, context.owner,
             [e["event_id"] for e in window])
@@ -353,14 +355,14 @@ class Worker(em.Worker):
             questions.WINDOW_INSTRUCTIONS if waiting else "")
         lists = dict(received=stored.received, own=stored.own, recorded=stored.recorded)
         frame = learnings.extraction_input(
-            context.project, context.owner, standing, before, "", prepared.tools,
-            **lists)
+            context.project, context.owner, custom_instructions, before, "",
+            prepared.tools, **lists)
         budget = INPUT_CHARS - len(instructions) - len(frame) - len(extra) - 400
         text = learnings.fit_window(prepared, budget, MESSAGE_FLOOR)
         if text is None:
             return em.Outcome("split", "input over budget", em.split_point(window, budget))
         prompt = learnings.extraction_input(
-            context.project, context.owner, standing, before, text,
+            context.project, context.owner, custom_instructions, before, text,
             prepared.tools, **lists) + extra
         messages = [
             {"role": "system", "content": instructions},

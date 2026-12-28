@@ -102,9 +102,9 @@ def check_contents(session, database: str, session_id: str | None) -> None:
         "MATCH (p:SystemPrompt {name: 'default'}) RETURN coalesce(p.version, 1) AS version"
     ).single()
     if prompt:
-        report("ok", f"standing instructions are in the graph, version {prompt['version']}")
+        report("ok", f"custom instructions are in the graph, version {prompt['version']}")
     else:
-        report("warn", "no standing instructions in the graph yet; the next session start seeds them")
+        report("warn", "no custom instructions in the graph yet; the next session start seeds them")
 
     totals = session.run(
         "MATCH (e:SessionEvent) RETURN count(e) AS events, count(DISTINCT e.session_id) AS sessions"

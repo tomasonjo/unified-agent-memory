@@ -140,7 +140,7 @@ def test_the_extraction_input_follows_the_prompt_layout():
     text = lg.extraction_input("renewal-analysis", SAM, None, None,
                                lg.render_window(window), window.tools)
     assert text.startswith("Project: renewal-analysis\nSession owner: sam@company.com\n\n"
-                           "Standing instructions the session started with:\nnone recorded")
+                           "Custom instructions the session started with:\nnone recorded")
     assert "The agent's message before this window, as background:\nnone" in text
     assert f"The completed work window, in order:\n[m1] {SAM}:" in text
     assert text.endswith(f"Tools called in the window:\n{READ_CYPHER}\nBash")

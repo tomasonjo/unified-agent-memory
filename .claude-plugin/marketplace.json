@@ -9,7 +9,7 @@
       "name": "unified-agent-memory",
       "version": "0.7.0",
       "source": "./",
-      "description": "Agent memory that works without being asked: capture every session event, and start each session from standing instructions, bundled or versioned in Neo4j."
+      "description": "Agent memory that works without being asked: capture every session event, and start each session from custom instructions, bundled or versioned in Neo4j."
     },
     {
       "name": "renewal-analysis",

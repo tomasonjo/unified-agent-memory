@@ -34,7 +34,7 @@ file themselves.
 4. Explain each remaining `warn` line in a sentence and say what fixes it:
    - APOC missing: only the memory server's graph tools are lost. Capture
      and injection work without it.
-   - No standing instructions yet: the next session start stores the
+   - No custom instructions yet: the next session start stores the
      bundled text. The `seed-prompt` skill publishes a different text.
    - Sales data in the same database: it works, and a separate database
      keeps the agent's view of each schema clean.

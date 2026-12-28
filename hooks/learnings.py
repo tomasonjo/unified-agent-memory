@@ -344,7 +344,7 @@ turned out. The window leaves out successful tool calls, so the
 agent's messages are the record of what the work found.
 Skip progress reports, steps done once, numbers and lists computed
 for this request, plans, hypotheses, attempts and changes whose
-outcome the window does not report, what the standing instructions
+outcome the window does not report, what the custom instructions
 already say, and what one successful tool call returns.
 Skip what a user limits to one occasion in their own words, such as
 "today", "this week", or "for this report only": the session record
@@ -477,7 +477,7 @@ different things.
 
 
 def extraction_input(
-    project: str, owner: str, standing: str | None, before: str | None,
+    project: str, owner: str, custom_instructions: str | None, before: str | None,
     window_text: str, tools: list[str], received: list[dict] | None = None,
     own: list[dict] | None = None, recorded: list[dict] | None = None,
 ) -> str:
@@ -485,8 +485,8 @@ def extraction_input(
     the learnings its feedback and ``applied`` list may name."""
     parts = [
         f"Project: {project}\nSession owner: {owner}",
-        "Standing instructions the session started with:\n"
-        + ((standing or "").strip() or "none recorded"),
+        "Custom instructions the session started with:\n"
+        + ((custom_instructions or "").strip() or "none recorded"),
         "The agent's message before this window, as background:\n" + (before or "none"),
         "The completed work window, in order:\n" + window_text,
         "Tools called in the window:\n" + ("\n".join(tools) or "none"),
