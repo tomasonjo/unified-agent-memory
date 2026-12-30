@@ -37,7 +37,7 @@ MATCH (e:SessionEvent {event_name: 'PreToolUse', tool_use_id: $tool_use_id})
 WHERE e.user_id = $user AND e.tool_name ENDS WITH $tool
 OPTIONAL MATCH (s:Session {session_id: e.session_id})
 RETURN e.event_id AS event_id, e.session_id AS session_id, e.agent_id AS agent_id,
-       e.prompt_id AS prompt_id, coalesce(s.scheduled, false) AS scheduled
+       e.prompt_id AS prompt_id, coalesce(s.scheduled, s.on_demand, false) AS scheduled
 LIMIT 1
 """
 

@@ -203,6 +203,7 @@ HARNESS_PROMPT_TAGS = (
     "cross-session-message",  # another session
     "channel",  # an MCP channel, such as a chat bridge
     "scheduled-task",  # a scheduled task's stored prompt (desktop app)
+    "on-demand-run",  # a run that run_task started (hooks/runs.py)
 )
 _PROMPT_TAG = re.compile(r"<([a-z][a-z-]*)[\s>]")
 
@@ -220,14 +221,17 @@ def prompt_origin(prompt) -> str:
     return match.group(1) if match and match.group(1) in HARNESS_PROMPT_TAGS else "user"
 
 
-_SCHEDULED_TASK_NAME = re.compile(r'<scheduled-task\b[^>]*?\bname="([^"]+)"')
+# The prompts that start a run nobody attends.
+RUN_TAGS = ("scheduled-task", "on-demand-run")
+_RUN_TASK_NAME = re.compile(rf'<(?:{"|".join(RUN_TAGS)})\b[^>]*?\bname="([^"]+)"')
 
 
 def scheduled_task_name(prompt) -> str | None:
-    """Name of the scheduled task whose stored prompt this is, or None."""
-    if prompt_origin(prompt) != "scheduled-task":
+    """Name of the task whose run this prompt starts, for a schedule or on
+    request, or None."""
+    if prompt_origin(prompt) not in RUN_TAGS:
         return None
-    match = _SCHEDULED_TASK_NAME.match(prompt.lstrip())
+    match = _RUN_TASK_NAME.match(prompt.lstrip())
     return match.group(1) if match else None
 
 
@@ -531,6 +535,7 @@ SET s.user_id = coalesce(s.user_id, $user_id),
     s.model = coalesce($model, s.model),
     s.job_id = coalesce($job_id, s.job_id),
     s.scheduled = coalesce($scheduled, s.scheduled),
+    s.on_demand = coalesce($on_demand, s.on_demand),
     s.scheduled_task = coalesce($scheduled_task, s.scheduled_task)
 WITH s
 FOREACH (_ IN CASE WHEN NOT EXISTS { (:User)-[:HAS_SESSION]->(s) }
@@ -630,6 +635,7 @@ def _append_event(tx, event_props: dict, project: str, model: str | None) -> Non
         model=model,
         job_id=job_id(),
         scheduled=True if tagged or scheduled_run() else None,
+        on_demand=True if event_props.get("prompt_origin") == "on-demand-run" else None,
         scheduled_task=scheduled_task_name(event_props.get("prompt")) if tagged else None,
         timestamp=event_props.get("timestamp"),
         event_id=event_props.get("event_id"),

@@ -10,7 +10,7 @@ work runs on.
     (:Project)-[:HAS_TASK]->(:Task {key, name, title, instructions, version})
     (:Task)-[:REPLACES]->(:TaskVersion)-[:REPLACES]->...
     (:Task)-[:INJECTED_AT]->(:SessionEvent)
-    (:Session {scheduled: true})-[:RUN_OF]->(:Task)
+    (:Session {scheduled: true} | {on_demand: true})-[:RUN_OF]->(:Task)
     (:Task|TaskVersion|TaskDraft)-[:DISTILLED_FROM]->(:Learning)
     (:Task)-[:HAS_DRAFT]->(:TaskDraft)-[:DECIDED_IN]->(:SessionEvent)
 
@@ -21,7 +21,9 @@ help with. A person publishes a ``Task`` and replaces its instructions.
 Delivery is a push: the ``UserPromptSubmit`` hook finds the task a prompt
 names and places its instructions beside the prompt. Matching is by name
 in code, with no model and no embedding, so a scheduled run gets the same
-instructions every time.
+instructions every time. An agent that wants them for a request in other
+words pulls them with the ``run_task`` tool (``hooks/runs.py``). Both ways
+go through ``deliver``.
 
 The instructions cite the learnings they were distilled from, as
 ``[l12]``. Publishing a version links it to them, and delivery checks that
@@ -822,15 +824,20 @@ async def decide(run, write, *, user: str, project: str, name: str, decision: st
         "changed:", *change_lines(row["changes"])])
 
 
+def unknown(run, project: str, name: str) -> str:
+    """What a caller hears who named a task the project does not have."""
+    known = ", ".join(r["name"] for r in run(FOR_PROJECT, project=project))
+    return (f"No task {name!r} in project {project}. "
+            + (f"It has: {known}." if known else "It has no tasks yet; seed-task "
+               "publishes the first version of one."))
+
+
 def show(run, write, *, user: str, project: str, name: str, tool_use_id: str | None = None) -> str:
     """What ``show_task_draft`` does: the open draft of a task in full, and
     a record that this session was shown it."""
     row = match_name(name, run(FOR_PROJECT, project=project))
     if row is None:
-        known = ", ".join(r["name"] for r in run(FOR_PROJECT, project=project))
-        return (f"No task {name!r} in project {project}. "
-                + (f"It has: {known}." if known else "It has no tasks yet; seed-task "
-                   "publishes the first version of one."))
+        return unknown(run, project, name)
     found = open_draft(run, row["key"])
     if found is None:
         return " ".join([f"{row['name']} is at version {row['version']} and has no open draft.",
@@ -852,7 +859,7 @@ WHERE e.timestamp >= datetime() - duration({seconds: $seconds})
   AND (e.session_id = $session_id OR ($session_id IS NULL AND e.user_id = $user))
 OPTIONAL MATCH (s:Session {session_id: e.session_id})
 RETURN e.event_id AS event_id, e.session_id AS session_id, e.agent_id AS agent_id,
-       e.prompt_id AS prompt_id, coalesce(s.scheduled, false) AS scheduled
+       e.prompt_id AS prompt_id, coalesce(s.scheduled, s.on_demand, false) AS scheduled
 ORDER BY e.timestamp DESC LIMIT 1
 """
 
@@ -993,9 +1000,9 @@ MATCH (e:SessionEvent {event_id: $event_id})
 MATCH (p:Task {key: $key})
 SET e.task_name = p.name, e.task_version = p.version
 MERGE (p)-[x:INJECTED_AT]->(e)
-ON CREATE SET x.channel = 'prompt', x.version = p.version
+ON CREATE SET x.channel = $channel, x.version = p.version
 WITH p, e
-MATCH (s:Session {session_id: e.session_id}) WHERE s.scheduled
+MATCH (s:Session {session_id: e.session_id}) WHERE (s.scheduled OR s.on_demand) AND $channel = 'prompt'
 MERGE (s)-[r:RUN_OF]->(p)
 ON CREATE SET r.version = p.version
 """
@@ -1018,13 +1025,41 @@ def additions(run, project: str, row: dict) -> tuple[list[str], dict | None, lis
 
 
 def record_delivery(tx, event_id: str, task_key: str, learned: list[str] | None = None,
-                    draft_name: str | None = None) -> None:
-    """Mark the prompt's event with the task and the version of its
-    instructions that it received, and link a scheduled session to the
-    task as one of its runs. The learnings the text cites were delivered
-    with it, and so was an open draft."""
-    tx.run(RECORD_DELIVERY, event_id=event_id, key=task_key).consume()
+                    draft_name: str | None = None, channel: str = "prompt") -> None:
+    """Mark the event with the task and the version of its instructions
+    that it received: the prompt's event for the hook, the call's for the
+    ``run_task`` tool. The hook also links a session that nobody attends to
+    the task as one of its runs. The learnings the text cites were delivered with it, and
+    so was an open draft."""
+    tx.run(RECORD_DELIVERY, event_id=event_id, key=task_key, channel=channel).consume()
     if learned:
         serving.record_delivery(tx, event_id, None, "task", learned)
     if draft_name:
         tx.run(SHOWN, id=draft_name, event_id=event_id, channel="task").consume()
+
+
+def deliver(run, write, project: str, row: dict, session_id: str, event_id: str | None,
+            channel: str = "prompt") -> str:
+    """The instructions of the task ``row`` with what belongs to them, and
+    the record of the delivery on ``event_id``. Without an event, the call
+    was not captured and only the text goes out."""
+    try:
+        notices, proposed, learned, stated = additions(run, project, row)
+    except Exception as exc:  # the instructions go out without what belongs to them
+        print(f"[tasks] task sources not checked: {exc!r}", file=sys.stderr)
+        notices, proposed, learned, stated = [], None, [], ""
+    if event_id:
+        write(record_delivery, event_id, row["key"], learned,
+              proposed["id"] if proposed else None, channel)
+    block = render(row, project, notices, proposed, stated)
+    try:
+        said = serving.task_learnings(run, project, row["key"], session_id)
+    except Exception as exc:
+        print(f"[tasks] task learnings skipped: {exc!r}", file=sys.stderr)
+        said = []
+    if not said:
+        return block
+    if event_id:
+        write(serving.record_delivery, event_id, None, "task", serving.learning_ids(said))
+    return block + "\n\n" + serving.render_block(
+        "What people said about this task in earlier sessions:", said)

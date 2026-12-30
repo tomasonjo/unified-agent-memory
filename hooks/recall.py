@@ -65,6 +65,7 @@ import profiles  # noqa: E402
 import tasks  # noqa: E402
 import serving  # noqa: E402
 from common import (  # noqa: E402
+    RUN_TAGS,
     append_event,
     graph_driver,
     in_llm_subprocess,
@@ -217,7 +218,7 @@ def prompt_learnings(db, payload: dict) -> str | None:
     return block
 
 
-TASK_ORIGINS = ("user", "scheduled-task")
+TASK_ORIGINS = ("user", *RUN_TAGS)
 
 
 def prompt_task(db, payload: dict) -> str | None:
@@ -242,25 +243,7 @@ def prompt_task(db, payload: dict) -> str | None:
     row = tasks.for_prompt(run, state["project"], prompt, scheduled_task_name(prompt))
     if not row:
         return None
-    try:
-        notices, proposed, learned, stated = tasks.additions(run, state["project"], row)
-    except Exception as exc:  # the instructions go out without what belongs to them
-        print(f"[recall] task sources not checked: {exc!r}", file=sys.stderr)
-        notices, proposed, learned, stated = [], None, [], ""
-    db.execute_write(tasks.record_delivery, event_id, row["key"], learned,
-                     proposed["id"] if proposed else None)
-    block = tasks.render(row, state["project"], notices, proposed, stated)
-    try:
-        said = serving.task_learnings(run, state["project"], row["key"], session_id)
-    except Exception as exc:
-        print(f"[recall] task learnings skipped: {exc!r}", file=sys.stderr)
-        said = []
-    if not said:
-        return block
-    db.execute_write(serving.record_delivery, event_id, None, "task",
-                     serving.learning_ids(said))
-    return block + "\n\n" + serving.render_block(
-        "What people said about this task in earlier sessions:", said)
+    return tasks.deliver(run, db.execute_write, state["project"], row, session_id, event_id)
 
 
 def note_attendance(db, payload: dict) -> None:

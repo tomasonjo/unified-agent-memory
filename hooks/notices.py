@@ -321,8 +321,8 @@ SESSION = """
 MATCH (s:Session {session_id: $session_id})
 OPTIONAL MATCH (s)-[r:RUN_OF]->(t:Task)
 RETURN s.session_id AS session_id, s.user_id AS user, s.project_id AS project,
-       coalesce(s.scheduled, false) AS scheduled, s.scheduled_task AS scheduled_task,
-       s.notice_host AS host, s.notice_url AS url, s.created_at AS created_at,
+       coalesce(s.scheduled, s.on_demand, false) AS scheduled, s.scheduled_task AS scheduled_task,
+       coalesce(s.on_demand, false) AS on_demand, s.notice_host AS host, s.notice_url AS url, s.created_at AS created_at,
        t.key AS task_key, t.title AS title, r.version AS version
 LIMIT 1
 """
@@ -369,7 +369,8 @@ def report(run, write, *, user: str, outcome: str, summary: str, result: str | N
     state = run(SESSION, session_id=call["session_id"])[0]
     prompts = run(presence.PROMPTS, session_id=call["session_id"])
     if not state["scheduled"]:
-        return "This session is not a scheduled run. Tell the person instead. Nothing was stored."
+        return ("This session is not a scheduled run or one in the background. Tell the person "
+                "instead. Nothing was stored.")
     if len(prompts) > 1 and prompts[0]["origin"] == "user":
         return "A person writes in this session now, so tell them. Nothing was stored."
     held = run(NOTICE, id=notice_id(state["session_id"]))
@@ -474,6 +475,7 @@ class Course:
     cwd: str = ""
     wrote: tuple = ()
     refused: tuple = ()
+    unanswered: tuple = ()  # tools called in a turn that ended without an outcome of the call
     person: bool = False  # someone wrote in the session
 
 
@@ -514,6 +516,8 @@ def course(events: list[dict]) -> Course:
     elif turn_end:
         found.state = "done"
         found.reply = turn_end["reply"] or ""
+        found.unanswered = tuple(dict.fromkeys(
+            e["tool"] for e in after if e["name"] == "PreToolUse" and e["use"] not in done))
     elif ends:
         found.state = "stopped"
     elif events[-1]["name"] == "Notification" and events[-1]["notification"] == "permission_prompt":
@@ -709,6 +713,13 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
         cause = (f"The run started and went silent after {_clock(went.last)}. The Mac may have "
                  "slept, or the app was closed." if os.uname().sysname == "Darwin" else
                  f"The run started and went silent after {_clock(went.last)}.")
+    elif not notice.get("run_outcome") and any(
+            str(t).split("__")[-1] == "report_run" for t in went.unanswered):
+        # ``claude -p`` denies a call without an event that says so.
+        outcome, word = "problem", "could not report"
+        cause = "The run tried to report and was not allowed to."
+        went.refused = tuple(dict.fromkeys(
+            [*went.refused, *(tool_label(t) for t in went.unanswered)]))
     elif trouble:
         outcome, word = "problem", "result missing" if not result else "result not updated"
         cause = trouble + "."
@@ -807,7 +818,9 @@ def compose(run, state: dict, notice: dict, events: list[dict], to: str | None,
     return Draft(
         subject=subject, body=body + "\n", outcome=outcome, cause=cause or
         (summary if outcome != "ok" else ""), brief=questions.plain(brief),
-        news=bool(outcome != "ok" or result or asked or hidden or draft or missed),
+        # Whoever asked for a run waits to hear of it.
+        news=bool(outcome != "ok" or result or asked or hidden or draft or missed
+                  or state["on_demand"]),
         full=tuple(q["id"] for q in asked), short=tuple(q["id"] for q in older),
         last=tuple(q["id"] for q in old), result=result,
         replaces=tuple(n["id"] for n in unsent), drafts=(draft["id"],) if draft else ())
@@ -944,7 +957,7 @@ def prepare(session, session_id: str, *, blocked: bool = False,
         status = "none"
     elif went.person:
         status = "none"  # someone was in the session and saw how it ended
-    elif status == "pending" and trouble and run(
+    elif status == "pending" and trouble and not state["on_demand"] and run(
             SAME_TROUBLE, user=state["user"], id=key, trouble=trouble,
             since=_now() - timedelta(hours=QUIET_HOURS))[0]["told"]:
         status = "quiet"
@@ -1072,7 +1085,7 @@ def mark_due(session, session_id: str) -> None:
 
 UNREPORTED = """
 MATCH (s:Session {user_id: $user, notice_host: $host})
-WHERE s.scheduled AND s.created_at >= $since AND s.session_id <> $current
+WHERE (s.scheduled OR s.on_demand) AND s.created_at >= $since AND s.session_id <> $current
   AND NOT EXISTS { MATCH (n:Notice {kind: 'run'})-[:REPORTS]->(s) WHERE n.status <> 'collecting' }
 MATCH (s)-[:LATEST_EVENT]->(last:SessionEvent)
 RETURN s.session_id AS session_id, last.event_name AS event, last.timestamp AS at
@@ -1178,17 +1191,19 @@ SHOW_ROWS = 3
 # without this line an agent concludes that the task never ran by itself.
 UNFINISHED = """
 MATCH (s:Session {user_id: $user, notice_host: $host})
-WHERE s.scheduled AND s.created_at >= $since AND s.session_id <> $current
+WHERE (s.scheduled OR s.on_demand) AND s.created_at >= $since AND s.session_id <> $current
   AND s.trouble_shown_at IS NULL
 OPTIONAL MATCH (s)-[:RUN_OF]->(t:Task)
 WITH s, t, coalesce(t.key, s.scheduled_task) AS task
 WHERE task IS NOT NULL AND NOT EXISTS {
-    MATCH (later:Session {user_id: $user}) WHERE later.scheduled AND later.created_at > s.created_at
+    MATCH (later:Session {user_id: $user})
+    WHERE (later.scheduled OR later.on_demand) AND later.created_at > s.created_at
       AND (later.scheduled_task = s.scheduled_task OR EXISTS { (later)-[:RUN_OF]->(t) }) }
 MATCH (s)-[:LATEST_EVENT]->(last:SessionEvent)
 WHERE last.event_name <> 'Stop' AND last.timestamp < $quiet
 RETURN s.session_id AS session_id, s.created_at AS created_at, s.project_id AS project,
-       s.scheduled_task AS scheduled_task, t.title AS title
+       s.scheduled_task AS scheduled_task, t.title AS title,
+       coalesce(s.on_demand, false) AS on_demand
 ORDER BY s.created_at DESC LIMIT 3
 """
 
@@ -1212,8 +1227,9 @@ def unfinished(run, user: str, current: str) -> list[dict]:
                "waiting": f"waits for permission to use {went.cause}"}.get(went.state)
         if how and not went.person:
             name = row["title"] or row["scheduled_task"]
+            by = "on request" if row["on_demand"] else "by its schedule"
             found.append({"id": row["session_id"], "missed": False, "text":
-                          f"“{name}” in {row['project']}, started by its schedule on "
+                          f"“{name}” in {row['project']}, started {by} on "
                           f"{_date(row['created_at'])} at {_clock(row['created_at'])}, {how}."})
     return found
 
@@ -1222,7 +1238,7 @@ def render_broken(rows: list[dict]) -> str:
     if not rows:
         return ""
     return "\n".join(
-        ["Scheduled runs that did not get to their end:"] + [f"- {r['text']}" for r in rows]
+        ["Runs that nobody attended and that did not get to their end:"] + [f"- {r['text']}" for r in rows]
         + ["Tell the user when what they write has to do with it. The run may have left a part "
            "of its work behind."])
 
@@ -1248,7 +1264,7 @@ def render_session(rows: list[dict]) -> str:
     """For the agent of a session that a person opens."""
     if not rows:
         return ""
-    lines = ["Reports of scheduled runs that the user has not received by mail:"]
+    lines = ["Reports of runs that the user has not received by mail:"]
     lines += [f"- {n['subject']}. {n['brief']}" for n in rows[:SHOW_ROWS]]
     if len(rows) > SHOW_ROWS:
         lines.append(f"- and {len(rows) - SHOW_ROWS} older.")

@@ -42,9 +42,10 @@ file themselves.
      episodes and learnings cannot run until it is, or until another
      backend is set in the same file.
    - The mail lines: see step 5.
-5. Mail from scheduled runs is optional. Offer it when the person has a
-   scheduled task or asks about one. A run that nobody attends then reports
-   by mail, one mail per run and only with news. The person answers in a
+5. Mail from unattended runs is optional. Offer it when the person has a
+   scheduled task, wants tasks done in the background with `run_task`, or
+   asks about either. A run that nobody attends then reports by mail, one
+   mail per run. A scheduled run sends it only with news. The person answers in a
    session, since nothing reads the mailbox.
    - Ask them to make a mail account for the agent, never to use their own,
      and to fill in the `UAM_MAIL_` lines of the same file themselves:
@@ -52,7 +53,7 @@ file themselves.
      want an app password), and `UAM_MAIL_TO`, which is their address. Do
      not make the account, and do not ask for its password.
    - Run the check once more with `--mail`. It logs in and sends nothing.
-   - A scheduled run cannot answer a permission prompt. The memory tools it
+   - Such a run cannot answer a permission prompt. The memory tools it
      calls, `report_run` above all, have to be allowed in the project's
      settings first: `mcp__plugin_unified-agent-memory_memory`. Say which
      rule it is and add it only when the person agrees. One run started by

@@ -12,7 +12,8 @@ One script, chosen by the hook event:
   screen. A scheduled session gets neither. On startup it also starts a
   detached sweep, which finds runs that stopped halfway or never started
   and mail that did not go out.
-- ``UserPromptSubmit``: in a scheduled run, how to report, and the answers
+- ``UserPromptSubmit``: in a scheduled run or one started with ``run_task``
+  (``runs.py``), how to report, and the answers
   to what earlier runs of the task asked. For a person, the questions that
   the message names or that this session's run asked.
 - ``Stop``, ``StopFailure``, ``SessionEnd``: starts a detached worker, which
@@ -45,6 +46,7 @@ import presence  # noqa: E402
 import questions  # noqa: E402
 import tasks  # noqa: E402
 from common import (  # noqa: E402
+    RUN_TAGS,
     append_event,
     graph_driver,
     in_llm_subprocess,
@@ -108,7 +110,7 @@ def task_for(run, project: str, prompt: str) -> str | None:
 FIRST_PROMPT = """
 MATCH (s:Session {session_id: $session_id})
 OPTIONAL MATCH (s)-[:HAS_EVENT]->(e:SessionEvent {event_name: 'UserPromptSubmit'})
-RETURN coalesce(s.scheduled, false) AS scheduled, count(e) AS prompts
+RETURN coalesce(s.scheduled, s.on_demand, false) AS scheduled, count(e) AS prompts
 """
 
 
@@ -154,14 +156,14 @@ def session_start(db, payload: dict) -> tuple[str, str]:
 def prompt_submit(db, payload: dict) -> tuple[str, str]:
     prompt = payload.get("prompt")
     origin = prompt_origin(prompt) if isinstance(prompt, str) else ""
-    if origin not in ("user", "scheduled-task"):
+    if origin not in ("user", *RUN_TAGS):
         return "", ""
     session_id, event_id, run, state = _state(db, payload, "UserPromptSubmit")
     if not state or not state["project"]:
         return "", ""
     user, project = user_id(), state["project"]
     first = run(FIRST_PROMPT, session_id=session_id)[0]
-    if first["scheduled"] and (origin == "scheduled-task" or first["prompts"] <= 1):
+    if first["scheduled"] and (origin in RUN_TAGS or first["prompts"] <= 1):
         notices.ensure_schema(db)
         notices.mark_due(db, session_id)
         key = task_for(run, project, prompt)
@@ -258,7 +260,9 @@ def end_worker(db, payload: dict) -> None:
         log(f"{session_id} went on; its next end reports")
         return
     notices.ensure_schema(db)
-    missed = notices.missed_before(run, state[0], socket.gethostname())
+    # Only a schedule has a start that can be missed.
+    missed = (None if state[0]["on_demand"]
+              else notices.missed_before(run, state[0], socket.gethostname()))
     key = notices.prepare(db, session_id, missed=missed)
     if key:
         deliver(db, [key])

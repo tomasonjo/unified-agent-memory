@@ -33,7 +33,10 @@ the agent calls when it wants more than it was given. It announces:
   decision out. The server establishes from the captured record, or from
   a form of its own, that a person approved that draft; an unattended run,
   a subagent, and a text the agent read cannot (``hooks/tasks.py``).
-- ``report_run``, with which a scheduled run says how it went, where its
+- ``run_task``, which returns a task's current instructions for the agent to
+  follow in the chat, or starts a run of the task in a session of its own
+  (``hooks/runs.py``).
+- ``report_run``, with which a run that nobody attends says how it went, where its
   result is, and what a person has to decide. Code writes the mail from it
   after the run (``hooks/notices.py``).
 - ``list_questions`` and ``answer_question``, for the person's session: the
@@ -80,11 +83,15 @@ import episodes  # noqa: E402
 import feedback  # noqa: E402
 import notices  # noqa: E402
 import questions as asked_before  # noqa: E402
+import runs  # noqa: E402
 import serving  # noqa: E402
 import tasks  # noqa: E402
 from common import load_env, neo4j_config, project_id, user_id  # noqa: E402
 from llm import embed_texts, embeddings_ready  # noqa: E402
 
+# What a run in the background starts with: the environment before the
+# settings file is read into it, so that no password from there is passed on.
+STARTED_WITH = dict(os.environ)
 load_env()
 uri, user, password, database = neo4j_config()
 
@@ -386,6 +393,31 @@ async def show_task_draft(
         tool_use_id=_tool_use_id(ctx)))
 
 
+@mcp.tool()
+async def run_task(
+    task: str,
+    where: Literal["chat", "background"] = "chat",
+    request: str | None = None,
+    ctx: Context = None,  # injected by FastMCP; not part of the tool's schema
+) -> str:
+    """Do one of the project's tasks, by its name or title. where:
+    chat (returns the team's current instructions; follow them here for the
+    person who asked. Not needed when a block that starts with "Task
+    instructions" came with the prompt) or background (starts a session of
+    its own that does the task and reports to the person, and returns at
+    once. Only when the person asked for that). request, for background:
+    what the person wants from this run, complete in itself, with names and
+    dates written out, because the run does not see this conversation."""
+    if where == "background":
+        return await _call(lambda run, write: runs.in_background(
+            run, write, user=user_id(), project=default_project(), name=task, request=request,
+            tool_use_id=_tool_use_id(ctx), env=STARTED_WITH,
+            cwd=os.getenv("CLAUDE_PROJECT_DIR") or os.getcwd()))
+    return await _call(lambda run, write: runs.in_chat(
+        run, write, user=user_id(), project=default_project(), name=task,
+        tool_use_id=_tool_use_id(ctx)))
+
+
 class RunQuestion(BaseModel):
     """One thing a person has to decide."""
 
@@ -410,7 +442,7 @@ async def report_run(
     applied: list[str] = [],  # noqa: B006
     ctx: Context = None,  # injected by FastMCP; not part of the tool's schema
 ) -> str:
-    """Report a scheduled run to the person it works for, once, when the
+    """Report a run that nobody attends to the person it works for, once, when the
 work is done. summary: one or two sentences with what they most need to
     know. result: the path of the file you made. questions: only what a
     person must decide, each answerable without opening anything; title names

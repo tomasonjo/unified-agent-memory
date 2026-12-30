@@ -66,7 +66,7 @@ hooks/
   log_event.py             capture
   inject_system_prompt.py  the custom instructions (default_system_prompt.md)
   recall.py                what is placed in a session, and the record of it
-  notify.py                a scheduled run's report: prompts, mail worker
+  notify.py                an unattended run's report: prompts, mail worker
 
   extract_memory.py        job: events to episodes
   extract_learnings.py     job: events to learnings, then the profile
@@ -81,6 +81,7 @@ hooks/
   maintenance.py           groups, merges, conflicts, stale, trusted
   profiles.py              a person's preferences as one text
   tasks.py                 a task's versions and drafts, and who may publish
+  runs.py                  a task on request, in the chat or in the background
   instructions.py          a task's text: lines, citations, edits, checks
   distill.py               settled learnings to a proposed change of a task
   sync_pages.py            reads the team's wiki pages into memory
@@ -144,6 +145,9 @@ What to know about the record:
   from the `<scheduled-task>` tag on its prompt and from
   `CLAUDE_CODE_HOST_SCHEDULED_RUN=1`, an undocumented variable of the
   desktop app (seen in Claude Code 2.1.345).
+- A session that `run_task` started is marked `on_demand` and not
+  `scheduled`. The plugin treats both as unattended, and reads a schedule's
+  rhythm from the scheduled ones only.
 
 A session as a timeline:
 
@@ -334,12 +338,36 @@ instructions are one text with a version:
 (:Task|TaskVersion|TaskDraft)-[:DISTILLED_FROM]->(:Learning)
 (:TaskDraft)-[:DECIDED_IN]->(:SessionEvent)
 (:Session {scheduled: true})-[:RUN_OF]->(:Task)
+(:Session {on_demand: true})-[:RUN_OF]->(:Task)
+(:Session {on_demand: true})-[:STARTED_FROM {request}]->(:SessionEvent)
+(:Task)-[:INJECTED_AT {channel, version}]->(:SessionEvent)
 ```
 
 A prompt that contains the task's name or title receives the instructions,
 and so does a scheduled task of the same name. Matching is code, so each run
 gets the same text. A line can cite its learnings, as `[l12]`, and a notice
 above the instructions says when a cited learning changed.
+
+**On request.** `run_task` does a task when a person asks for it in words
+that the matching does not catch, or wants it done aside:
+
+| `where` | what happens |
+|---|---|
+| `chat` (the default) | The tool returns the task's instructions and the answers to its earlier questions. The agent follows them in the chat and can ask the person. |
+| `background` | The tool starts `claude -p` in the project's folder and returns within about five seconds. The new session gets what a scheduled run gets, and `request` tells it what this run is for. It reports as described under [Questions and mail](#questions-and-mail). |
+
+Only a session in which a person wrote the latest prompt can start a run in
+the background, so a run cannot start another. The same request starts one
+run per prompt. `STARTED_FROM` leads to the prompt in which the person asked.
+
+A run in the background has the permissions of the project's settings and no
+others. A call that they do not allow is denied, because nobody can approve
+it. Claude Code ignores the project's `permissions.allow` in a folder that
+nobody has trusted, so open the project once in Claude Code and accept the
+trust dialog. The run uses the login and the environment of the session that
+started it. Its cost is billed there, and an exported `ANTHROPIC_API_KEY`
+applies to it too. The last reply stays in
+`~/.unified-agent-memory/logs/run-<session id>.log` for 14 days.
 
 **Drafts.** After a maintenance pass, `distill.py` proposes at most four
 edits from learnings that are trusted, in no conflict, and backed by a
@@ -403,7 +431,8 @@ first. Each time it runs out of time it adds a line to
 | `search_learnings`, `expand_learning` | find and open learnings, with evidence and history |
 | `revise_learning` | pass on a person's verdict |
 | `show_task_draft`, `decide_task_draft` | show and decide a proposed change to a task |
-| `report_run`, `list_questions`, `answer_question` | a scheduled run's report and the questions it left |
+| `run_task` | do a task on request, in the chat or in the background |
+| `report_run`, `list_questions`, `answer_question` | an unattended run's report and the questions it left |
 | `get-schema`, `read-cypher` | from the [official Neo4j MCP server](https://github.com/neo4j/mcp), pinned to read only |
 
 A search matches text and, unless embeddings are off, meaning. The `project`
@@ -414,7 +443,8 @@ work. The Neo4j server sends anonymous usage data unless
 
 ## Questions and mail
 
-A scheduled run has nobody to ask. Beside its prompt stand the answers to
+A scheduled run has nobody to ask, and neither has one that `run_task`
+started in the background. Beside its prompt stand the answers to
 earlier questions of the same task. At the end the run calls `report_run`
 with its outcome, a short summary, the path of its result, and at most three
 questions. A question that is already open is not asked again, and one that
@@ -430,8 +460,10 @@ reaches no run after that date. An answer to it is still taken.
 ```
 
 After the run, a worker writes one mail from the graph and sends it when
-there is a result, a question, a proposed change, or trouble. Trouble
-includes a run that ended halfway, waits for a permission, or did not start.
+there is a result, a question, a proposed change, or trouble. A run that a
+person asked for always sends one. Trouble includes a run that ended
+halfway, waits for a permission, was not allowed to call `report_run`, or did
+not start.
 The plugin does not see the schedule, so it needs at least four earlier
 starts to notice the last case. A mail that cannot be sent is tried again,
 and the next session shows a report that no mail brought. That session also
@@ -446,7 +478,7 @@ person's own words, and the server checks that a person wrote them after the
 question was shown. "Ask Maria" passes a question on to Maria's next
 session. Nothing reads a mailbox, so replies to the mail go nowhere.
 
-Use a mail account made for the agent. A scheduled run cannot answer a
+Use a mail account made for the agent. An unattended run cannot answer a
 permission prompt, so allow `mcp__plugin_unified-agent-memory_memory` in the
 project's settings.
 

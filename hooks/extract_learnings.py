@@ -118,7 +118,7 @@ SESSION_CONTEXT = """
 MATCH (s:Session {session_id: $session_id})
 OPTIONAL MATCH (s)-[:HAS_SUMMARY]->(sum:SessionSummary)
 RETURN s.project_id AS project, s.user_id AS owner,
-       coalesce(s.scheduled, false) AS scheduled,
+       coalesce(s.scheduled, s.on_demand, false) AS scheduled,
        sum {.version, .headline, .request, .progress, .outcome} AS summary,
        coalesce(s.learning_message_count, 0) AS messages,
        coalesce(s.learning_failure_count, 0) AS failures
