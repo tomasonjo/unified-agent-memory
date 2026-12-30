@@ -68,5 +68,6 @@ load script takes its connection from the memory plugin's settings.
    `, as of August 21, 2026` to the `For:` line of the brief.
 8. Report the server, the database, and the customer count in two or three
    lines. Mention that the data stops on August 21, 2026, so questions
-   about "this quarter" need that date, and that the brief starts with
-   `/renewal-analysis:renewal-brief`.
+   about "this quarter" need that date, and that they start the brief by
+   asking for it: "Prepare the renewal brief for Ethan Brooks as of August
+   21, 2026."

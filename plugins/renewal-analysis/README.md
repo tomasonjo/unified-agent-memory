@@ -4,18 +4,13 @@ A plugin for one project. It holds the work that is expected of the people
 on `renewal-analysis`, the project that the examples in *Unified Agent
 Memory* follow, and leaves what the team learns to the memory graph.
 
-It ships five things:
+It ships four things:
 
 - `mcp.json` connects the sales data as a server named `sales`. The server
   is the Neo4j MCP server in read-only mode, so no session can write to the
   sales data through it.
-- `renewal-brief` names the task of preparing an account executive's
-  weekly renewal brief. It holds no steps. It tells the agent to follow the
-  task instructions that the memory plugin delivers, and to search the
-  stored learnings for the task before it queries.
-- `tasks/renewal-brief.md` is the first version of the brief's
-  instructions.
-  Setup publishes it to the memory graph, and from then on the graph holds
+- `tasks/renewal-brief.md` is the first version of the instructions for an
+  account executive's weekly renewal brief. Setup publishes it to the memory graph, and from then on the graph holds
   the current text.
 - `update-task` revises a task's instructions in the graph from the
   learnings stored for it. It starts from the open draft when there is one.
@@ -66,14 +61,17 @@ it is somewhere else.
 
 ## Running the brief
 
-In a session in the project folder:
+Ask for it in a session in the project folder:
 
 ```
-/renewal-analysis:renewal-brief for Ethan Brooks as of August 21, 2026
+Prepare the renewal brief for Ethan Brooks as of August 21, 2026.
 ```
 
-A scheduled task needs no skill. Start it in the project folder, with the
-task's exact name on a line of its own and what this run is for below it:
+The memory plugin's prompt hook names the task beside this prompt, and the
+agent fetches the current instructions with `run_task`.
+
+Start a scheduled task in the project folder too, with the task's exact name
+on a line of its own and what this run is for below it:
 
 ```
 Task: renewal-brief
@@ -106,8 +104,8 @@ permission mode that covers them.
 
 The steps live in the graph because people change harnesses and machines.
 A skill file reaches one harness on one machine, and the graph reaches
-every session wired to it. The skill and the bundled file remain as the
-fallback for a session that cannot reach the graph.
+every session wired to it. A session that cannot reach the graph has no
+instructions for the brief.
 
 `update-task` keeps facts about one customer in memory. It moves
 procedures, pitfalls, and project preferences that a person stated or
@@ -118,7 +116,7 @@ conflict.
 
 Add a file under `tasks/` for another task the project expects, with
 `name` and `title` in its front matter, and run setup again to publish it.
-Add a skill folder under `skills/` when people should be able to start the
-task with a command. A project that wants its own variant of a
+The file can also give the details that `list_tasks` shows for a schedule. A
+task needs no skill. A project that wants its own variant of a
 skill keeps it in the project's `.claude/skills/` under another name,
 because a plugin skill and a project skill of the same name both load.

@@ -27,7 +27,7 @@ def scheduled(text: str, name: str = "monday-brief") -> str:
 SCHEDULED = scheduled("Task: renewal-brief\nFor: Ethan Brooks, as of August 21, 2026")
 
 
-def test_the_bundled_task_parses_and_the_skill_points_at_it():
+def test_the_bundled_task_parses():
     found = tasks.parse_file(BUNDLED.read_text())
     assert found["name"] == "renewal-brief"
     assert found["title"] == "weekly renewal brief"
@@ -37,9 +37,6 @@ def test_the_bundled_task_parses_and_the_skill_points_at_it():
     assert tasks.saved_prompt(found) == (
         "Task: renewal-brief\nFor: <name and email of the account executive>")
     assert found["schedule"] and "report_run" in found["tools"]
-    skill = (ROLE / "skills" / "renewal-brief" / "SKILL.md").read_text()
-    assert "tasks/renewal-brief.md" in skill
-    assert f"Task: {found['name']}\n" in skill
 
 
 def test_a_file_without_front_matter_is_refused():
@@ -48,8 +45,8 @@ def test_a_file_without_front_matter_is_refused():
 
 
 @pytest.mark.parametrize("prompt", [
-    "Run the renewal-brief skill for Ethan Brooks.",
-    "/renewal-analysis:renewal-brief for Ethan Brooks as of August 21, 2026",
+    "Run renewal-brief for Ethan Brooks.",
+    "The renewal briefs for Ethan Brooks and Maria Lopez, please",
     "please prepare the Weekly Renewal Brief",
     SCHEDULED,
 ])

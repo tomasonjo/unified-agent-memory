@@ -1049,9 +1049,8 @@ def render_missing(project: str, name: str, rows: list[dict]) -> str:
 
 def match(prompt: str, rows: list[dict]) -> dict | None:
     """The task a text mentions, or None: its name or its title as whole
-    words, so ``renewal-brief``, ``renewal brief``,
-    ``/renewal-analysis:renewal-brief`` and their plural all do. When more
-    than one matches, the longest name wins.
+    words, so ``renewal-brief``, ``Renewal Brief`` and their plural all do.
+    When more than one matches, the longest name wins.
 
     A mention is enough to show a title or to say what a learning is about.
     It delivers no instructions.
