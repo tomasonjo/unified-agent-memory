@@ -14,8 +14,8 @@ while doing the work is stored as learnings. This skill moves the learnings
 that have settled into the instructions, with the id of each learning
 beside the line it shaped, and publishes the result as a new version.
 
-It needs the memory tools of the unified-agent-memory plugin and a person
-to approve the change. Stop and say so when either is missing. Run it in
+It needs this plugin's memory tools and a person to approve the change. Stop
+and say so when either is missing. Run it in
 the project folder, because a task belongs to the project of the folder it
 is published from.
 
@@ -27,8 +27,9 @@ published before the tool or the script says so.
 
 The maintenance pass drafts a change once learnings have settled.
 
-1. Call `show_task_draft` with the name in `$ARGUMENTS`, or `renewal-brief`
-   when none is given. When there is no open draft, go to the next section.
+1. Call `show_task_draft` with the exact name in `$ARGUMENTS`. When none is
+   given, call `list_tasks` and ask which task they mean, unless the project
+   has only one. When there is no open draft, go to the next section.
 2. Show the person the changes as the tool returns them, with the
    learnings behind each, and the ones left out. "The team's rules" are
    the section after the last step. Then wait. One decision covers the
@@ -46,12 +47,11 @@ The maintenance pass drafts a change once learnings have settled.
 ## Without a draft
 
 Use this when the person wants a change now. `SEED` stands for
-`uv run --script "${CLAUDE_PLUGIN_ROOT}/skills/setup/scripts/seed_tasks.py"`.
+`uv run --script "${CLAUDE_PLUGIN_ROOT}/skills/seed-task/scripts/seed_task.py"`.
 
 1. Write the current instructions to a working file. Run
-   `SEED --show <name>` and save what it prints as `tasks/<name>.md` in
-   the project folder. The output is the instructions in the graph, or the
-   bundled ones when the graph holds none.
+   `SEED <name> --show` and save what it prints as `tasks/<name>.md` in
+   the project folder.
 2. Read the learnings. Call `search_learnings` with the title as the query
    and a limit of 20. Call `expand_learning` for a row whose statement
    leaves you unsure what it rests on.
@@ -85,11 +85,11 @@ Use this when the person wants a change now. `SEED` stands for
    when the person asks for that. Keep the instructions at ten steps or
    fewer. At eight rules drafts add no more, so offer to work some of them
    into the steps' own sentences, or to drop them.
-5. Show the person the change with `SEED --diff <name>`, then the learnings
+5. Show the person the change with `SEED tasks/<name>.md --diff`, then the learnings
    you left out with the reason for each. Its last line names the version
    the graph holds. Ask them to answer `publish <name>`, and wait.
-6. Publish with `SEED --publish <name> --over N` and repeat the line it
-   prints. Do not edit the plugin's bundled file, and do not commit the
+6. Publish with `SEED tasks/<name>.md --publish --over N` and repeat the line it
+   prints. Do not edit a plugin's bundled file, and do not commit the
    working file unless the person asks.
 
 The graph keeps the replaced instructions as an earlier version. The

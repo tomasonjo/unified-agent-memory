@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -143,6 +144,11 @@ def test_the_diff_shows_a_changed_description(graph, tmp_path):
     assert "-description: Use for renewals." in said and "+description: Use for all accounts." in said
     assert "already holds this text" in run(BRIEF, "--diff")
     assert "description: Use for renewals." in run(BRIEF, "--show")
+    named = [subprocess.run([sys.executable, str(script), name, "--show"], cwd=tmp_path,
+                            capture_output=True, text=True, timeout=30, env={**os.environ, "UAM_PROJECT_ID": PROJECT})
+             for name in ("renewal-brief", "weekly renewal brief")]
+    assert named[0].stdout == run(BRIEF, "--show")
+    assert named[1].returncode == 1 and "It has: renewal-brief." in named[1].stderr
 
 
 @pytest.mark.graph

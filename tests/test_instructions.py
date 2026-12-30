@@ -351,5 +351,5 @@ def test_comparing_shows_the_teams_rules_as_what_they_are():
 
 
 def test_the_skill_writes_the_section_as_code_knows_it():
-    skill = (ROOT / "plugins/renewal-analysis/skills/update-task/SKILL.md").read_text()
+    skill = (ROOT / "skills/update-task/SKILL.md").read_text()
     assert f"     {SECTION}\n     - In the plan" in skill

@@ -58,5 +58,11 @@ def test_the_role_plugin_depends_on_memory_and_reads_it():
     assert "unified-agent-memory" in manifest(ROLE)["dependencies"]
     for skill in (ROLE / "skills").glob("*/SKILL.md"):
         assert "search_learnings" in skill.read_text()
-    updater = frontmatter(ROLE / "skills" / "update-task" / "SKILL.md")
-    assert updater["disable-model-invocation"] == "true"
+
+
+@pytest.mark.parametrize("name", ["seed-task", "update-task"])
+def test_only_a_person_starts_a_skill_that_publishes(name):
+    skill = ROOT / "skills" / name / "SKILL.md"
+    assert frontmatter(skill)["disable-model-invocation"] == "true"
+    for path in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]+)", skill.read_text()):
+        assert (ROOT / path).is_file()

@@ -10,7 +10,7 @@ the instructions as its body. The front matter can also say when to use the
 task (``description``) and what a scheduled run needs (``prompt``,
 ``schedule``, ``tools``). ``--show`` prints the instructions the
 graph holds for the file's task, as a task file, or the file itself when
-the graph holds none. ``--diff`` shows how the text in the
+the graph holds none. It takes a task's exact name in place of a file too. ``--diff`` shows how the text in the
 graph differs from the file. ``--publish`` stores the file as the current
 version and keeps the text it replaces. ``--if-absent`` stores it only
 when the project has no task of that name, which is what a setup
@@ -41,7 +41,7 @@ from common import graph_driver, load_env, neo4j_config, project_id, user_id  # 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("file", help="the task file")
+    parser.add_argument("file", help="the task file; for --show also a task's exact name")
     parser.add_argument("--over", type=int, metavar="N",
                         help="publish only over version N; 0 when the graph holds none")
     parser.add_argument("--project", help="the project it belongs to; default: this folder's")
@@ -52,7 +52,9 @@ def main() -> int:
     action.add_argument("--if-absent", action="store_true")
     args = parser.parse_args()
 
-    task = tasks.parse_file(Path(args.file).read_text(encoding="utf-8"))
+    by_name = args.show and not Path(args.file).is_file()
+    task = ({"name": args.file} if by_name
+            else tasks.parse_file(Path(args.file).read_text(encoding="utf-8")))
     load_env()
     project = args.project or project_id()
     label = f"task {task['name']!r} of project {project!r}"
@@ -60,6 +62,9 @@ def main() -> int:
         with driver.session(database=neo4j_config()[3]) as session:
             run = lambda cypher, **params: [r.data() for r in session.run(cypher, **params)]
             held = tasks.current(run, project, task["name"])
+            if by_name and held is None:
+                print(tasks.unknown(run, project, args.file), file=sys.stderr)
+                return 1
             if args.show:
                 print(tasks.as_file(held or task))
                 return 0

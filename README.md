@@ -90,7 +90,7 @@ hooks/
   notices.py               the mail about a run
   presence.py              whether a person is behind a tool call
 mcp/server.py              the memory server
-skills/                    setup, seed-prompt, seed-task, orchestrate
+skills/                    setup, seed-prompt, seed-task, update-task, orchestrate
 plugins/renewal-analysis/  the plugin for one project
 examples/sales-data/       the invented data
 examples/wiki-pages/       four pages for sync_pages.py, and one edit
@@ -436,7 +436,12 @@ program that holds the database's password can write to the graph without
 these checks, so give scheduled runs no shell they do not need.
 
 `/unified-agent-memory:seed-task` publishes a version that you wrote
-yourself. A `TaskPattern` is something else: the learning job uses it to
+yourself. `/unified-agent-memory:update-task` revises a task from the
+learnings stored for it. It starts from the open draft when there is one, and
+otherwise writes the change with the person. It moves procedures, pitfalls,
+and project preferences that a person stated or that the sessions of two
+people back. Facts about one customer or period stay learnings, and so does
+anything in an open conflict. A `TaskPattern` is something else: the learning job uses it to
 group learnings by the kind of work.
 
 ## Recall

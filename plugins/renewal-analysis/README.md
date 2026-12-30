@@ -4,18 +4,14 @@ A plugin for one project. It holds the work that is expected of the people
 on `renewal-analysis`, the project that the examples in *Unified Agent
 Memory* follow, and leaves what the team learns to the memory graph.
 
-It ships four things:
+It ships three things:
 
 - `mcp.json` connects the sales data as a server named `sales`. The server
   is the Neo4j MCP server in read-only mode, so no session can write to the
   sales data through it.
 - `tasks/renewal-brief.md` is the first version of the instructions for an
-  account executive's weekly renewal brief. Setup publishes it to the memory graph, and from then on the graph holds
-  the current text.
-- `update-task` revises a task's instructions in the graph from the
-  learnings stored for it. It starts from the open draft when there is one.
-  A person starts it by name and approves the change by answering
-  `publish draft-N`.
+  account executive's weekly renewal brief. Setup publishes it to the memory
+  graph, and from then on the graph holds the current text.
 - `setup` loads the sample sales data and checks that the `sales` tools
   can read it.
 
@@ -100,17 +96,15 @@ permission mode that covers them.
 | The steps every brief follows | The instructions of the `renewal-brief` task in the memory graph | When a maintainer publishes a version |
 | The first version of those steps | `tasks/renewal-brief.md` | With a release of this plugin |
 | What the team found out, such as who signs a customer's renewals | Learnings in the memory graph | In any session |
-| Steps that learnings have settled | The task's instructions, revised by `update-task` | When a maintainer runs it |
+| Steps that learnings have settled | The task's instructions, revised by the memory plugin's `update-task` | When a maintainer runs it |
 
 The steps live in the graph because people change harnesses and machines.
 A skill file reaches one harness on one machine, and the graph reaches
 every session wired to it. A session that cannot reach the graph has no
 instructions for the brief.
 
-`update-task` keeps facts about one customer in memory. It moves
-procedures, pitfalls, and project preferences that a person stated or
-that the sessions of two people back, and it leaves out anything in an open
-conflict.
+`/unified-agent-memory:update-task renewal-brief` moves settled learnings
+into the brief's instructions. Facts about one customer stay in memory.
 
 ## Changing the expected work
 
