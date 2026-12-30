@@ -90,7 +90,7 @@ hooks/
   notices.py               the mail about a run
   presence.py              whether a person is behind a tool call
 mcp/server.py              the memory server
-skills/                    setup, seed-prompt, orchestrate
+skills/                    setup, orchestrate
 plugins/renewal-analysis/  the plugin for one project
 examples/sales-data/       the invented data
 examples/wiki-pages/       four pages for sync_pages.py, and one edit
@@ -167,8 +167,8 @@ and `clear`). It reads `(:SystemPrompt {name})`, with the name from
 cannot be reached, the session gets the bundled text and a warning. The
 `SessionStart` event records which prompt it received.
 
-`/unified-agent-memory:seed-prompt` publishes a new version. It shows a diff
-first and keeps the replaced text.
+To see or change them, ask for it or run `/unified-agent-memory:setup`. It
+shows a diff first, publishes a new version, and keeps the replaced text.
 
 ## Episodes
 

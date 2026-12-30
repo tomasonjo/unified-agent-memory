@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up or check Unified Agent Memory on this machine, and choose, schedule, change, or add the project's tasks. Use when a person asks to set up, configure, onboard onto, or troubleshoot the memory plugin, asks whether memory is working, or wants to change a task's instructions or add a task.
+description: Set up or check Unified Agent Memory on this machine, choose, schedule, change, or add the project's tasks, and change the custom instructions. Use when a person asks to set up, configure, onboard onto, or troubleshoot the memory plugin, asks whether memory is working, wants to change a task's instructions or add a task, or wants to see, change, or reset the custom instructions or system prompt in the graph.
 ---
 
 # Set up Unified Agent Memory
@@ -10,8 +10,8 @@ from installed to working: the hooks reach a Neo4j database of their own, a
 session leaves events in it, and the person has the project's tasks they
 want. It can be run again at any time, and shows what is there.
 
-When the person only wants to change or add a task, go to "Change or add a
-task" at the end.
+When the person only wants to change or add a task, or to change the custom
+instructions, go to that section at the end.
 
 ## 1. Check the connection
 
@@ -41,7 +41,8 @@ themselves.
    - APOC missing: only the memory server's graph tools are lost. Capture
      and injection work without it.
    - No custom instructions yet: the next session start stores the
-     bundled text. The `seed-prompt` skill publishes a different text.
+     bundled text. "Change the custom instructions" below publishes a
+     different one.
    - Sales data in the same database: it works, and a separate database
      keeps the agent's view of each schema clean.
    - The `claude` CLI not on the PATH: the background jobs that build
@@ -114,3 +115,13 @@ uv run --script "${CLAUDE_PLUGIN_ROOT}/skills/setup/scripts/seed_task.py"
 
 When the person did not name the task, call `list_tasks` and ask which one
 they mean, unless the project has only one.
+
+## Change the custom instructions
+
+These are the rules that every session starts with. Read
+`${CLAUDE_PLUGIN_ROOT}/skills/setup/references/change-custom-instructions.md`
+and follow it. `SEED_PROMPT` in that file stands for:
+
+```bash
+uv run --script "${CLAUDE_PLUGIN_ROOT}/skills/setup/scripts/seed_prompt.py"
+```

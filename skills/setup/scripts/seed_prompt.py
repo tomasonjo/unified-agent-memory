@@ -5,7 +5,8 @@
 # ///
 """Publish a new version of the custom instructions.
 
-``--diff`` shows how the text in the graph differs from the new text;
+``--show`` prints the text in the graph;
+``--diff`` shows how it differs from the new text;
 ``--publish`` stores the new text on ``(:SystemPrompt {name})`` and keeps
 the replaced text as ``(:SystemPromptVersion)``, linked with ``REPLACES``.
 """
@@ -54,6 +55,7 @@ def main() -> int:
     parser.add_argument("--name", default="default")
     parser.add_argument("--file", default=str(ROOT / "hooks" / "default_system_prompt.md"))
     action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--show", action="store_true")
     action.add_argument("--diff", action="store_true")
     action.add_argument("--publish", action="store_true")
     args = parser.parse_args()
@@ -63,6 +65,9 @@ def main() -> int:
         with driver.session(database=neo4j_config()[3]) as session:
             record = session.run(CURRENT, name=args.name).single()
             old = (record["content"] or "").strip() if record else ""
+            if args.show:
+                print(old or f"The graph holds no SystemPrompt {args.name!r}.")
+                return 0
             if args.diff:
                 diff = difflib.unified_diff(old.splitlines(), content.splitlines(),
                                             "graph", args.file, lineterm="")

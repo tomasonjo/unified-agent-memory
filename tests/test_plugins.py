@@ -70,6 +70,25 @@ def test_the_files_a_skill_names_exist(folder):
             assert (folder / path).is_file(), path
 
 
+@pytest.mark.graph
+def test_the_custom_instructions_are_shown_changed_and_kept(graph, tmp_path):
+    file = tmp_path / "custom-instructions.md"
+
+    def run(*args):
+        return subprocess.run([sys.executable, str(ROOT / "skills/setup/scripts/seed_prompt.py"), *args],
+                              capture_output=True, text=True, timeout=30).stdout.strip()
+
+    assert "holds no SystemPrompt" in run("--show")
+    for version, text in enumerate(("Recall first.", "Recall first.\nSay the date."), 1):
+        file.write_text(text)
+        assert f"Published version {version} " in run("--file", str(file), "--publish")
+        assert run("--show") == text
+    file.write_text("Recall first.")
+    assert "-Say the date." in run("--file", str(file), "--diff")
+    assert graph.rows("MATCH (:SystemPrompt)-[:REPLACES]->(v:SystemPromptVersion) "
+                      "RETURN v.version AS v, v.content AS text") == [{"v": 1, "text": "Recall first."}]
+
+
 def test_the_project_setup_publishes_its_tasks_with_the_memory_plugins_script(tmp_path):
     """The path between the two plugins, with a stand-in for uv that prints its arguments."""
     uv = tmp_path / "uv"
