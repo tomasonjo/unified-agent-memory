@@ -10,6 +10,7 @@ work runs on.
     (:Project)-[:HAS_TASK]->(:Task {key, name, title, instructions, version})
     (:Task)-[:REPLACES]->(:TaskVersion)-[:REPLACES]->...
     (:Task)-[:INJECTED_AT]->(:SessionEvent)
+    (:Task)-[:SUGGESTED_AT {via: 'name' | 'meaning'}]->(:SessionEvent)
     (:Session {scheduled: true} | {on_demand: true})-[:RUN_OF]->(:Task)
     (:Task|TaskVersion|TaskDraft)-[:DISTILLED_FROM]->(:Learning)
     (:Task)-[:HAS_DRAFT]->(:TaskDraft)-[:DECIDED_IN]->(:SessionEvent)
@@ -18,12 +19,13 @@ A task is not a task pattern. The learning job creates ``TaskPattern``
 nodes from finished work, to group learnings by the kind of work they
 help with. A person publishes a ``Task`` and replaces its instructions.
 
-Delivery is a push: the ``UserPromptSubmit`` hook finds the task a prompt
-names and places its instructions beside the prompt. Matching is by name
-in code, with no model and no embedding, so a scheduled run gets the same
-instructions every time. An agent that wants them for a request in other
-words pulls them with the ``run_task`` tool (``hooks/runs.py``). Both ways
-go through ``deliver``.
+A task run gets the instructions pushed: the ``UserPromptSubmit`` hook finds
+the task that the prompt names and places them beside it. Matching is by
+name in code, with no model and no embedding, so each run gets the same
+text. In a chat the hook gives only the title of a task that the prompt
+names, or comes close to in meaning, and the agent pulls the instructions
+with the ``run_task`` tool (``hooks/runs.py``). Both ways go through
+``deliver``.
 
 The instructions cite the learnings they were distilled from, as
 ``[l12]``. Publishing a version links it to them, and delivery checks that
@@ -39,7 +41,9 @@ publish" below).
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -49,7 +53,7 @@ import episodes
 import instructions as text_of
 import learnings
 import serving
-from common import create_schema
+from common import create_schema, number_setting
 from instructions import MAX_INSTRUCTION_CHARS, Rejected  # noqa: F401
 from presence import CALL, Refused, approval, caller, check_prompt, typed_refusal
 
@@ -1011,6 +1015,104 @@ ON CREATE SET r.version = p.version
 def for_prompt(run, project: str, prompt: str,
                scheduled_task: str | None = None) -> dict | None:
     return match(prompt, run(FOR_PROJECT, project=project), scheduled_task)
+
+
+# --- the title beside a prompt in a chat --------------------------------------------
+
+# How close a prompt must be to a task, as the index scores of serving.py.
+# Lower than for a learning: a title too many costs a line that the agent can
+# pass over, and a missing one leaves the work without its instructions.
+# On 32 invented prompts and three tasks with bge-small, 0.82 found 10 of 12
+# requests in other words and named a task beside 5 of 20 other prompts.
+HINT_THRESHOLD = 0.82
+HINT_LIMIT = 2
+# The title and how the instructions begin. The title alone confused tasks.
+HINT_CHARS = 400
+
+ANY_TASK = "RETURN EXISTS { MATCH (p:Task) } AS any"
+
+# Tasks that this session has not heard of.
+UNNAMED = """
+MATCH (:Project {id: $project})-[:HAS_TASK]->(p:Task)
+WHERE NOT EXISTS { (p)-[:SUGGESTED_AT|INJECTED_AT]->(:SessionEvent {session_id: $session_id}) }
+RETURN p.key AS key, p.name AS name, p.title AS title, p.instructions AS instructions,
+       p.version AS version, p.embedding AS embedding, p.embedding_of AS embedding_of
+ORDER BY p.name
+"""
+
+STORE_EMBEDDINGS = """
+UNWIND $rows AS row
+MATCH (p:Task {key: row.key})
+SET p.embedding = row.embedding, p.embedding_of = row.embedding_of
+"""
+
+RECORD_HINT = """
+MATCH (e:SessionEvent {event_id: $event_id})
+UNWIND $rows AS row
+MATCH (p:Task {key: row.key})
+MERGE (p)-[x:SUGGESTED_AT]->(e)
+ON CREATE SET x.via = $via, x.version = row.version, x.score = row.score
+"""
+
+
+def _with_embeddings(write, rows: list[dict]) -> list[dict]:
+    """``rows`` with the embedding of each task's current text. A text that
+    changed, or another model, makes a new one."""
+    from llm import embed_texts, embedding_model
+
+    missing = []
+    for row in rows:
+        text = f"{row['title']}. {row['instructions'][:HINT_CHARS]}"
+        of = hashlib.sha256(f"{embedding_model()}\n{text}".encode()).hexdigest()[:16]
+        if row["embedding"] is None or row["embedding_of"] != of:
+            row["embedding_of"] = of
+            missing.append((row, text))
+    if missing:
+        for (row, _), vector in zip(missing, embed_texts([text for _, text in missing])):
+            row["embedding"] = [float(value) for value in vector]
+        write(lambda tx: tx.run(STORE_EMBEDDINGS, rows=[
+            {k: row[k] for k in ("key", "embedding", "embedding_of")}
+            for row, _ in missing]).consume())
+    return rows
+
+
+def _score(a: list[float], b: list[float]) -> float:
+    size = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
+    return (sum(x * y for x, y in zip(a, b)) / size + 1) / 2 if size else 0.0
+
+
+def similar(run, write, project: str, vector, session_id: str) -> list[dict]:
+    """The project's tasks that a prompt may ask for without their name, the
+    closest first. A project has few tasks, so no index is needed."""
+    rows = run(UNNAMED, project=project, session_id=session_id)
+    if not rows:
+        return []
+    least = number_setting("UAM_TASK_HINT_THRESHOLD", HINT_THRESHOLD)
+    found = [{**row, "score": _score(vector, row["embedding"])}
+             for row in _with_embeddings(write, rows)]
+    return sorted((row for row in found if row["score"] >= least),
+                  key=lambda row: -row["score"])[:HINT_LIMIT]
+
+
+def render_hint(project: str, rows: list[dict], named: bool = False) -> str:
+    """The titles and how to get the instructions, without a step of them."""
+    listed = "\n".join(f"- {row['name']}: {row['title']}" for row in rows)
+    if named:
+        return (f"This prompt names a task of {project}:\n{listed}\n"
+                "The team keeps instructions for it. Before you start on that work, call the "
+                f"memory tool run_task(\"{rows[0]['name']}\") and follow what it returns.")
+    return (f"This prompt may ask for a task of {project}:\n{listed}\n"
+            "The team keeps instructions for it. If the request is for that work, call the "
+            "memory tool run_task with its name before you start, and follow what it returns. "
+            "Otherwise ignore this.")
+
+
+def record_hint(tx, event_id: str, rows: list[dict], via: str) -> None:
+    """Which titles the prompt received. The instructions were not delivered,
+    so this is no ``INJECTED_AT``."""
+    tx.run(RECORD_HINT, event_id=event_id, via=via, rows=[
+        {"key": row["key"], "version": row["version"], "score": row.get("score")}
+        for row in rows]).consume()
 
 
 def additions(run, project: str, row: dict) -> tuple[list[str], dict | None, list[str], str]:

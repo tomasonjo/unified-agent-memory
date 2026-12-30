@@ -11,7 +11,9 @@ import episodes
 import extract_learnings
 import notices
 import notify
+import presence
 import questions
+import runs
 import tasks
 from conftest import MARIA, PROJECT, TEST_DATABASE, capture, learning, verdict
 
@@ -712,10 +714,19 @@ def test_a_scheduled_session_is_not_asked(graph, monkeypatch):
 
 
 @pytest.mark.graph
-def test_a_person_doing_the_task_by_hand_gets_the_answers_too(graph):
+def test_a_person_doing_the_task_by_hand_gets_the_answers_too(graph, monkeypatch):
     Run(graph).report(SIGNER)
     answer(graph, person(graph, "yes, procurement"), "q1", "yes, procurement")
-    block, _ = hook(graph, "UserPromptSubmit", uuid.uuid4().hex, prompt="Prepare the renewal brief")
+    asks = "Prepare the renewal brief"
+    # In a chat they come with the instructions, once the agent fetches them.
+    monkeypatch.setattr(presence, "attended", lambda: True)
+    chat = person(graph, asks)
+    assert hook(graph, "UserPromptSubmit", uuid.uuid4().hex, prompt=asks) == ("", "")
+    block = runs.in_chat(episodes.reader(graph.session), graph.session.execute_write, user=MARIA,
+                         project=PROJECT, name="renewal-brief", tool_use_id=call(chat, "run_task"))
+    assert "yes, procurement" in block and "report_run" not in block
+    monkeypatch.setattr(presence, "attended", lambda: False)
+    block, _ = hook(graph, "UserPromptSubmit", uuid.uuid4().hex, prompt=asks)
     assert "yes, procurement" in block and "report_run" not in block
     assert "new since the last run" in Run(graph, "August 31, 2026").block
 

@@ -400,7 +400,8 @@ async def run_task(
     request: str | None = None,
     ctx: Context = None,  # injected by FastMCP; not part of the tool's schema
 ) -> str:
-    """Do one of the project's tasks, by its name or title. where:
+    """Do one of the project's tasks, by its name or title. Call it before
+    you start on a task that a note beside the prompt names. where:
     chat (returns the team's current instructions; follow them here for the
     person who asked. Not needed when a block that starts with "Task
     instructions" came with the prompt) or background (starts a session of

@@ -744,7 +744,7 @@ def deliver(graph, session_id: str = "s-brief") -> str:
     capture(session_id, "SessionStart", source="startup")
     return beside_prompt(graph.session, {
         "session_id": session_id, "hook_event_name": "UserPromptSubmit", "cwd": str(ROOT),
-        "prompt": "Run the renewal-brief skill."})
+        "prompt": '<scheduled-task name="renewal-brief">\nFor Ethan.\n</scheduled-task>'})
 
 
 @graph_test

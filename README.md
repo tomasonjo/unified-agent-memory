@@ -340,16 +340,32 @@ instructions are one text with a version:
 (:Session {scheduled: true})-[:RUN_OF]->(:Task)
 (:Session {on_demand: true})-[:RUN_OF]->(:Task)
 (:Session {on_demand: true})-[:STARTED_FROM {request}]->(:SessionEvent)
+(:Task)-[:SUGGESTED_AT {via, version, score}]->(:SessionEvent)
 (:Task)-[:INJECTED_AT {channel, version}]->(:SessionEvent)
 ```
 
-A prompt that contains the task's name or title receives the instructions,
-and so does a scheduled task of the same name. Matching is code, so each run
-gets the same text. A line can cite its learnings, as `[l12]`, and a notice
+`SUGGESTED_AT` records a title beside a prompt, and `INJECTED_AT` the
+instructions.
+
+**In a chat,** a prompt that is about a task receives the task's title, and
+the agent fetches the instructions with `run_task`. A prompt is about a task
+when it contains the task's name or title, or when it comes close in meaning
+to the title and the start of the instructions. The second match needs
+embeddings, and it names each task once in a session. Its limit is generous,
+because a title that does not fit costs a few lines, and a missing one leaves
+the work without its instructions. On 32 prompts that we made up for three
+tasks, it found 10 of 12 requests in other words and named a task beside 5 of
+20 prompts about something else.
+
+**In a task run,** which a schedule or `run_task` starts, and in a headless
+session, the instructions themselves stand beside the prompt. Nobody would
+notice there that the agent did not fetch them. This match is by name only,
+in code, so each run gets the same text.
+
+A line can cite its learnings, as `[l12]`, and a notice
 above the instructions says when a cited learning changed.
 
-**On request.** `run_task` does a task when a person asks for it in words
-that the matching does not catch, or wants it done aside:
+**`run_task`** does a task in the chat or in a session of its own:
 
 | `where` | what happens |
 |---|---|
@@ -506,6 +522,7 @@ credentials to the hooks.
 | `UAM_STALE_DAYS`, `UAM_ARCHIVE_DAYS` | 90, 30 | |
 | `UAM_RECORD_LOOKUP`, `UAM_CHANGE_LOG` | none | the team's own data |
 | `UAM_PROFILE`, `UAM_PROFILE_CHARS` | on, 600 | `off` lists the learnings as rows |
+| `UAM_TASK_HINT_THRESHOLD` | 0.82 | how close a prompt must be to a task for its title to appear; measured on the default embedding model |
 | `UAM_LEARNING_INJECT_THRESHOLD`, `UAM_TASK_INJECT_THRESHOLD`, `UAM_REPORTED_INJECT_THRESHOLD`, `UAM_FAILURE_INJECT_THRESHOLD`, `UAM_TASK_MATCH_THRESHOLD` | 0.84, 0.84, 0.88, 0.8, 0.9 | how close a match must be; measured on the default embedding model |
 | `UAM_MAIL_HOST`, `UAM_MAIL_PORT`, `UAM_MAIL_USER`, `UAM_MAIL_PASSWORD`, `UAM_MAIL_FROM`, `UAM_MAIL_TO` | port 587, from = user | without a host, the next session shows the reports |
 | `UAM_QUESTION_DAYS` | 14 | how long mails name an open question |

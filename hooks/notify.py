@@ -107,13 +107,6 @@ def task_for(run, project: str, prompt: str) -> str | None:
     return tasks.key(project, name) if name else None
 
 
-FIRST_PROMPT = """
-MATCH (s:Session {session_id: $session_id})
-OPTIONAL MATCH (s)-[:HAS_EVENT]->(e:SessionEvent {event_name: 'UserPromptSubmit'})
-RETURN coalesce(s.scheduled, s.on_demand, false) AS scheduled, count(e) AS prompts
-"""
-
-
 def _state(db, payload: dict, event: str):
     session_id = str(payload.get("session_id") or "")
     event_id = append_event(db, session_id, event, build_event_props(payload))
@@ -129,7 +122,7 @@ def session_start(db, payload: dict) -> tuple[str, str]:
     # A session on a shared machine keeps its first owner in the store. What
     # waits for that person is not shown to the one who resumed it.
     if (scheduled_run() or not state or not state["project"] or state["user"] != user
-            or run(FIRST_PROMPT, session_id=session_id)[0]["scheduled"]):
+            or run(presence.FIRST_PROMPT, session_id=session_id)[0]["scheduled"]):
         return "", ""
     questions.settle(db, state["project"])
     rows = questions.open_for(run, user)
@@ -162,8 +155,7 @@ def prompt_submit(db, payload: dict) -> tuple[str, str]:
     if not state or not state["project"]:
         return "", ""
     user, project = user_id(), state["project"]
-    first = run(FIRST_PROMPT, session_id=session_id)[0]
-    if first["scheduled"] and (origin in RUN_TAGS or first["prompts"] <= 1):
+    if presence.starts_run(run, session_id, origin):
         notices.ensure_schema(db)
         notices.mark_due(db, session_id)
         key = task_for(run, project, prompt)
@@ -178,8 +170,8 @@ def prompt_submit(db, payload: dict) -> tuple[str, str]:
         db.execute_write(questions.record_shown, event_id, rows, "prompt")
         blocks.append(questions.render_prompt(rows, user, seen))
     key = task_for(run, project, prompt)
-    if key:
-        # A person who does the task by hand works by the same answers.
+    if key and presence.nobody_reads(run, session_id, origin):
+        # In a chat, run_task brings them with the instructions.
         closed = [q for q in questions.for_run(run, project, user, key, session_id)
                   if q["status"] != "open"]
         if closed:

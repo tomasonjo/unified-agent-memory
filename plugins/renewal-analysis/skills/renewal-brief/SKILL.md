@@ -13,12 +13,15 @@ person follows the same current version.
 
 ## Find the instructions
 
-The memory plugin's prompt hook places the current version beside the
-request, in a block that starts with "Task instructions". Follow that
-block.
+In a task run, the memory plugin's prompt hook places the current version
+beside the request, in a block that starts with "Task instructions". Follow
+that block.
 
-When the conversation holds no such block, the graph was unreachable or the
-task was never published. Read
+In a chat there is no such block. Call the memory tool `run_task` with
+`renewal-brief`, and follow what it returns.
+
+When the tool is missing, fails, or does not know the task, the graph was
+unreachable or the task was never published. Read
 `${CLAUDE_PLUGIN_ROOT}/tasks/renewal-brief.md`, follow it, and say in the
 brief that the bundled version was used.
 

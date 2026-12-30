@@ -187,7 +187,7 @@ def recap(db, payload: dict) -> str | None:
     return block
 
 
-def prompt_learnings(db, payload: dict) -> str | None:
+def prompt_learnings(db, payload: dict, vector=None) -> str | None:
     """Learnings beside a prompt a person typed.
 
     A subagent's report, a message from another session, a teammate's
@@ -204,7 +204,7 @@ def prompt_learnings(db, payload: dict) -> str | None:
     state = episodes.session_state(run, session_id)
     if not state or not state["project"] or not can_match(run):
         return None
-    vector = embed(prompt)
+    vector = vector or embed(prompt)
     if vector is None:
         return None
     rows, vias = serving.prompt_learnings(run, vector, state["project"], user_id(),
@@ -222,17 +222,18 @@ TASK_ORIGINS = ("user", *RUN_TAGS)
 
 
 def prompt_task(db, payload: dict) -> str | None:
-    """The instructions of the task a prompt names, beside that prompt.
+    """What a prompt that names a task gets beside it.
 
-    A typed prompt and a scheduled task's stored prompt both get them:
-    the instructions are the method for work that is about to start, and
-    a scheduled run needs them most, with no person there to supply them.
-    Matching is by name, so it needs no embedding. The block also says
-    which cited learnings changed since the version was published, and
-    which change to it waits for a person.
+    In a chat, that is the task's title, and the agent fetches the
+    instructions with ``run_task``. Where nobody is present, it is the
+    instructions themselves: nobody would notice that the agent did not
+    fetch them. That block also says which cited learnings changed since
+    the version was published, and which change to it waits for a person.
+    Matching is by name, so it needs no embedding.
     """
     prompt = payload.get("prompt")
-    if not isinstance(prompt, str) or prompt_origin(prompt) not in TASK_ORIGINS:
+    origin = prompt_origin(prompt) if isinstance(prompt, str) else ""
+    if origin not in TASK_ORIGINS:
         return None
     session_id = str(payload.get("session_id") or "")
     event_id = append_event(db, session_id, "UserPromptSubmit", build_event_props(payload))
@@ -243,7 +244,50 @@ def prompt_task(db, payload: dict) -> str | None:
     row = tasks.for_prompt(run, state["project"], prompt, scheduled_task_name(prompt))
     if not row:
         return None
+    if not presence.nobody_reads(run, session_id, origin):
+        db.execute_write(tasks.record_hint, event_id, [row], "name")
+        return tasks.render_hint(state["project"], [row], named=True)
     return tasks.deliver(run, db.execute_write, state["project"], row, session_id, event_id)
+
+
+def similar_tasks(db, payload: dict, vector) -> str | None:
+    """The titles of tasks that a typed prompt may ask for in other words.
+    Each is named once in a session."""
+    session_id = str(payload.get("session_id") or "")
+    event_id = append_event(db, session_id, "UserPromptSubmit", build_event_props(payload))
+    run = episodes.reader(db)
+    state = episodes.session_state(run, session_id)
+    if not state or not state["project"] or tasks.for_prompt(
+            run, state["project"], payload["prompt"]):
+        return None
+    rows = tasks.similar(run, db.execute_write, state["project"], vector, session_id)
+    if not rows:
+        return None
+    db.execute_write(tasks.record_hint, event_id, rows, "meaning")
+    return tasks.render_hint(state["project"], rows)
+
+
+def by_meaning(db, payload: dict) -> str | None:
+    """What a typed prompt gets by its meaning: titles of tasks, then
+    learnings. The prompt is embedded once for both."""
+    from llm import embeddings_ready
+
+    prompt = payload.get("prompt")
+    if (not isinstance(prompt, str) or not prompt.strip() or prompt_origin(prompt) != "user"
+            or not embeddings_ready()):
+        return None
+    run = episodes.reader(db)
+    if not (run(tasks.ANY_TASK)[0]["any"] or can_match(run)):
+        return None
+    vector = embed(prompt)
+    if vector is None:
+        return None
+    try:
+        hint = similar_tasks(db, payload, vector)
+    except Exception as exc:  # the learnings do not wait on it
+        print(f"[recall] similar tasks skipped: {exc!r}", file=sys.stderr)
+        hint = None
+    return "\n\n".join(filter(None, [hint, prompt_learnings(db, payload, vector)])) or None
 
 
 def note_attendance(db, payload: dict) -> None:
@@ -375,12 +419,12 @@ def tool_delivery(db, payload: dict) -> None:
 # ``notify.py`` stays a hook of its own although it costs a second Python: the
 # harness shows only a preview of hook output over 10,000 characters, and the
 # instructions with the answers of earlier runs could pass that together.
-# What runs at each event, in this order. A prompt's instructions come before
-# the learnings that match it, which wait for an embedding.
+# What runs at each event, in this order. What a prompt's words name comes
+# before what matches its meaning, which waits for an embedding.
 STEPS = {
     "SessionStart": (recap,),
     "PostToolUse": (tool_delivery, written_names),
-    "UserPromptSubmit": (prompt_task, note_attendance, prompt_learnings),
+    "UserPromptSubmit": (prompt_task, note_attendance, by_meaning),
     "PostToolUseFailure": (failure_pitfalls,),
 }
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+import presence
 import tasks
 from conftest import PROJECT, ROOT, beside_prompt, capture
 
@@ -97,15 +98,11 @@ def submit(session_id: str, prompt: str) -> dict:
 
 
 @pytest.mark.graph
-@pytest.mark.parametrize("prompt", [
-    "Run the renewal-brief skill for Ethan Brooks.",
-    SCHEDULED,
-])
-def test_the_prompt_hook_delivers_the_current_version(graph, prompt):
+def test_a_task_run_gets_the_current_version_beside_its_prompt(graph):
     tasks.publish(graph.session, PROJECT, BRIEF)
     tasks.publish(graph.session, PROJECT, {**BRIEF, "instructions": "1. Start with payers."})
     capture("s-brief", "SessionStart", source="startup")
-    block = beside_prompt(graph.session, submit("s-brief", prompt))
+    block = beside_prompt(graph.session, submit("s-brief", SCHEDULED))
     assert block.startswith(
         f"Task instructions, from {PROJECT}: renewal-brief, version 2.")
     assert block.endswith("1. Start with payers.")
@@ -117,7 +114,117 @@ def test_the_prompt_hook_delivers_the_current_version(graph, prompt):
     runs = graph.rows(
         "MATCH (s:Session {session_id: 's-brief'})-[r:RUN_OF]->(t:Task) "
         "RETURN t.name AS task, r.version AS version")
-    assert runs == ([{"task": "renewal-brief", "version": 2}] if prompt == SCHEDULED else [])
+    assert runs == [{"task": "renewal-brief", "version": 2}]
+
+
+@pytest.fixture
+def attended(monkeypatch):
+    monkeypatch.setattr(presence, "attended", lambda: True)
+
+
+def hints(graph, session_id: str) -> list[dict]:
+    return graph.rows(
+        "MATCH (p:Task)-[x:SUGGESTED_AT]->(e:SessionEvent {session_id: $s}) "
+        "RETURN p.name AS task, x.via AS via, x.version AS version ORDER BY e.timestamp", s=session_id)
+
+
+@pytest.mark.graph
+def test_a_chat_gets_the_title_and_no_step(graph, attended):
+    tasks.publish(graph.session, PROJECT, BRIEF)
+    capture("s-chat", "SessionStart", source="startup")
+    for _ in range(2):  # each request that names it, since the first may be long ago
+        block = beside_prompt(graph.session, submit("s-chat", "Prepare the weekly renewal brief."))
+        assert "- renewal-brief: weekly renewal brief" in block
+        assert 'run_task("renewal-brief")' in block
+        assert "List renewals" not in block and "Task instructions" not in block
+    assert hints(graph, "s-chat")[0] == {"task": "renewal-brief", "via": "name", "version": 1}
+    assert graph.value("MATCH (:Task)-[x:INJECTED_AT]->() RETURN count(x)") == 0
+
+
+@pytest.mark.graph
+def test_a_headless_session_without_a_mark_gets_the_instructions(graph, monkeypatch):
+    monkeypatch.setattr(presence, "attended", lambda: False)
+    tasks.publish(graph.session, PROJECT, BRIEF)
+    capture("s-cron", "SessionStart", source="startup")
+    assert "1. List renewals." in beside_prompt(
+        graph.session, submit("s-cron", "Prepare the weekly renewal brief."))
+
+
+@pytest.mark.graph
+def test_what_a_person_types_after_a_run_is_a_chat(graph, attended):
+    tasks.publish(graph.session, PROJECT, BRIEF)
+    capture("s-run", "SessionStart", source="startup")
+    beside_prompt(graph.session, submit("s-run", SCHEDULED))
+    later = {**submit("s-run", "Do the renewal brief again for Maria."), "prompt_id": "p2"}
+    assert "run_task" in beside_prompt(graph.session, later)
+
+
+MEANING = {"renewals": [1.0, 0.0], "forecast": [0.0, 1.0], "near": [0.9, 0.436], "far": [0.5, 0.866]}
+
+
+@pytest.fixture
+def meaning(monkeypatch, attended):
+    """Embeddings of two numbers, by the first word of ``MEANING`` in a text."""
+    import llm
+
+    asked: list[str] = []
+
+    def embed_texts(texts):
+        asked.extend(texts)
+        return [next((v for word, v in MEANING.items() if word in text.lower()), [0.0, -1.0])
+                for text in texts]
+
+    monkeypatch.setenv("UAM_EMBEDDING_MODEL", "local")
+    monkeypatch.setattr(llm, "embed_texts", embed_texts)
+    return asked
+
+
+FORECAST = {"name": "sales", "title": "quarterly outlook", "instructions": "1. Make the forecast."}
+
+
+@pytest.mark.graph
+def test_a_request_in_other_words_gets_the_title_once(graph, meaning):
+    tasks.publish(graph.session, PROJECT, BRIEF)
+    tasks.publish(graph.session, PROJECT, FORECAST)
+    capture("s-chat", "SessionStart", source="startup")
+    block = beside_prompt(graph.session, submit("s-chat", "Which are near their end?"))
+    assert block.startswith(f"This prompt may ask for a task of {PROJECT}:\n- renewal-brief:")
+    assert "sales" not in block and "List renewals" not in block
+    again = {**submit("s-chat", "And which others are near it?"), "prompt_id": "p2"}
+    assert beside_prompt(graph.session, again) == ""
+    assert hints(graph, "s-chat") == [{"task": "renewal-brief", "via": "meaning", "version": 1}]
+
+
+@pytest.mark.graph
+def test_a_prompt_about_something_else_gets_no_title(graph, meaning):
+    tasks.publish(graph.session, PROJECT, BRIEF)
+    capture("s-chat", "SessionStart", source="startup")
+    assert beside_prompt(graph.session, submit("s-chat", "How far is it?")) == ""
+
+
+@pytest.mark.graph
+def test_a_tasks_embedding_is_made_once_per_text(graph, meaning):
+    tasks.publish(graph.session, PROJECT, BRIEF)
+    text = "weekly renewal brief. 1. List renewals."
+
+    def ask(session_id):
+        capture(session_id, "SessionStart", source="startup")
+        beside_prompt(graph.session, submit(session_id, "How far is it?"))
+
+    ask("s1"), ask("s2")
+    assert meaning.count(text) == 1
+    tasks.publish(graph.session, PROJECT, {**BRIEF, "instructions": "1. Start with payers."})
+    ask("s3")
+    assert "weekly renewal brief. 1. Start with payers." in meaning
+
+
+@pytest.mark.graph
+def test_no_title_after_the_instructions_were_fetched(graph, meaning):
+    tasks.publish(graph.session, PROJECT, BRIEF)
+    capture("s-chat", "SessionStart", source="startup")
+    event = capture("s-chat", "PreToolUse", tool_name="mcp__m__run_task", tool_input={}, tool_use_id="t1")
+    graph.session.execute_write(tasks.record_delivery, event, f"{PROJECT}:renewal-brief", channel="tool")
+    assert beside_prompt(graph.session, submit("s-chat", "Which are near their end?")) == ""
 
 
 @pytest.mark.graph

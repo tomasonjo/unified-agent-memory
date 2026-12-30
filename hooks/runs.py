@@ -1,12 +1,12 @@
 """A task on request: the ``run_task`` tool.
 
-The prompt hook delivers a task's instructions when a prompt names the task,
-and a schedule starts runs that nobody attends (``hooks/tasks.py``). This tool
-does both when a person asks:
+In a chat, the prompt hook names a task that the prompt may be about, and a
+schedule starts runs that nobody attends (``hooks/tasks.py``). With this tool
+the agent does the task:
 
-- ``in_chat`` returns the current instructions, for a request in other words
-  than the task's name. The agent follows them in the chat, where the person
-  can answer, so nothing in the reply speaks of a run that nobody attends.
+- ``in_chat`` returns the current instructions. The agent follows them in the
+  chat, where the person can answer, so nothing in the reply speaks of a run
+  that nobody attends.
 - ``in_background`` starts Claude Code without a window, in the same folder.
   The new session gets what a scheduled run gets, from the same hooks: the
   custom instructions, the task's instructions, and how to report.

@@ -220,7 +220,7 @@ def test_a_late_hook_delivers_what_it_has_and_leaves_a_line(monkeypatch, tmp_pat
     assert lines[0].endswith("cut short event=UserPromptSubmit session=s1 blocks=1")
 
 
-def test_a_failed_match_does_not_lose_the_tasks_instructions(graph, monkeypatch, capsys):
+def test_a_failed_match_does_not_lose_the_tasks_title(graph, monkeypatch, capsys):
     tasks.publish(graph.session, PROJECT, {
         "name": "renewal-brief", "title": "Renewal brief", "instructions": "1. Read the export."})
     capture("s1", "SessionStart", source="startup")
@@ -231,4 +231,4 @@ def test_a_failed_match_does_not_lose_the_tasks_instructions(graph, monkeypatch,
         "session_id": "s1", "hook_event_name": "UserPromptSubmit", "cwd": str(ROOT),
         "prompt": "Run the renewal-brief skill.", "prompt_id": "p1"})
     assert recall.main() == 0
-    assert "1. Read the export." in capsys.readouterr().out
+    assert "- renewal-brief: Renewal brief" in capsys.readouterr().out

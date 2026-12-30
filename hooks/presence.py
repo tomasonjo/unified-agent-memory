@@ -30,7 +30,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 
-from common import harness_pid
+from common import RUN_TAGS, harness_pid
 
 CALL = """
 MATCH (e:SessionEvent {event_name: 'PreToolUse', tool_use_id: $tool_use_id})
@@ -223,6 +223,26 @@ def _process(pid: str) -> tuple[str, list[str]] | None:
 
 
 _PRINT_FLAG = re.compile(r"\s(?:--print|-[A-Za-z]*p[A-Za-z]*)(?=\s|$)")
+
+
+FIRST_PROMPT = """
+MATCH (s:Session {session_id: $session_id})
+OPTIONAL MATCH (s)-[:HAS_EVENT]->(e:SessionEvent {event_name: 'UserPromptSubmit'})
+RETURN coalesce(s.scheduled, s.on_demand, false) AS scheduled, count(e) AS prompts
+"""
+
+
+def starts_run(run, session_id: str, origin: str) -> bool:
+    """Whether a submitted prompt starts a task run. What a person types
+    later in the session of a run is a chat."""
+    first = run(FIRST_PROMPT, session_id=session_id)[0]
+    return bool(first["scheduled"] and (origin in RUN_TAGS or first["prompts"] <= 1))
+
+
+def nobody_reads(run, session_id: str, origin: str) -> bool:
+    """Whether the work of a submitted prompt goes on with nobody there: a
+    task run, or a headless session that carries no mark of one."""
+    return origin in RUN_TAGS or starts_run(run, session_id, origin) or attended() is False
 
 
 def attended() -> bool | None:
