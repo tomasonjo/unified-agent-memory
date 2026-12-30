@@ -75,8 +75,6 @@ def test_other_prompts_match_nothing(prompt):
     (scheduled("Prepare the renewal-brief."), None, None),
     (scheduled("For Ethan Brooks.", "Renewal brief"), None, None),
     (scheduled("Task:\nrenewal-brief"), None, None),
-    # Code wrote this tag, and a person the request in it.
-    ('<on-demand-run name="renewal-brief">\nTask: brief\n</on-demand-run>', "renewal-brief", None),
 ])
 def test_instructions_need_the_exact_name(prompt, name, missing):
     row, asked = tasks.requested(prompt, ROWS)

@@ -722,8 +722,8 @@ def test_a_person_doing_the_task_by_hand_gets_the_answers_too(graph, monkeypatch
     monkeypatch.setattr(presence, "attended", lambda: True)
     chat = person(graph, asks)
     assert hook(graph, "UserPromptSubmit", uuid.uuid4().hex, prompt=asks) == ("", "")
-    block = runs.in_chat(episodes.reader(graph.session), graph.session.execute_write, user=MARIA,
-                         project=PROJECT, name="renewal-brief", tool_use_id=call(chat, "run_task"))
+    block = runs.instructions(episodes.reader(graph.session), graph.session.execute_write, user=MARIA,
+                              project=PROJECT, name="renewal-brief", tool_use_id=call(chat, "run_task"))
     assert "yes, procurement" in block and "report_run" not in block
     monkeypatch.setattr(presence, "attended", lambda: False)
     assert hook(graph, "UserPromptSubmit", uuid.uuid4().hex, prompt=asks) == ("", "")

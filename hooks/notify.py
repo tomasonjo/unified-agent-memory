@@ -12,8 +12,7 @@ One script, chosen by the hook event:
   screen. A scheduled session gets neither. On startup it also starts a
   detached sweep, which finds runs that stopped halfway or never started
   and mail that did not go out.
-- ``UserPromptSubmit``: in a scheduled run or one started with ``run_task``
-  (``runs.py``), how to report, and the answers
+- ``UserPromptSubmit``: in a scheduled run, how to report, and the answers
   to what earlier runs of the task asked. For a person, the questions that
   the message names or that this session's run asked.
 - ``Stop``, ``StopFailure``, ``SessionEnd``: starts a detached worker, which
@@ -46,7 +45,6 @@ import presence  # noqa: E402
 import questions  # noqa: E402
 import tasks  # noqa: E402
 from common import (  # noqa: E402
-    RUN_TAGS,
     append_event,
     graph_driver,
     in_llm_subprocess,
@@ -149,7 +147,7 @@ def session_start(db, payload: dict) -> tuple[str, str]:
 def prompt_submit(db, payload: dict) -> tuple[str, str]:
     prompt = payload.get("prompt")
     origin = prompt_origin(prompt) if isinstance(prompt, str) else ""
-    if origin not in ("user", *RUN_TAGS):
+    if origin not in ("user", "scheduled-task"):
         return "", ""
     session_id, event_id, run, state = _state(db, payload, "UserPromptSubmit")
     if not state or not state["project"]:
@@ -252,9 +250,7 @@ def end_worker(db, payload: dict) -> None:
         log(f"{session_id} went on; its next end reports")
         return
     notices.ensure_schema(db)
-    # Only a schedule has a start that can be missed.
-    missed = (None if state[0]["on_demand"]
-              else notices.missed_before(run, state[0], socket.gethostname()))
+    missed = notices.missed_before(run, state[0], socket.gethostname())
     key = notices.prepare(db, session_id, missed=missed)
     if key:
         deliver(db, [key])

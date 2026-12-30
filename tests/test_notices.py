@@ -141,6 +141,25 @@ def test_a_run_that_reports_nothing_is_read_from_the_record(graph, mail, tmp_pat
 
 
 @pytest.mark.graph
+def test_a_run_that_may_not_report_is_a_problem(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    for tool in ("Write", "mcp__memory__report_run"):
+        capture(run.id, "PreToolUse", tool_name=tool, tool_input={}, tool_use_id=tool)
+    run.end("The brief was not produced, because permission was denied.")
+    assert notice(graph)["outcome"] == "problem"
+    assert mail.messages[0]["Subject"].endswith("could not report")
+    assert "Write and report_run (memory)." in " ".join(mail.bodies()[0].split())
+
+
+@pytest.mark.graph
+def test_a_report_that_arrived_is_no_refused_one(graph, mail, tmp_path):
+    run = Brief(graph, tmp_path)
+    run.report(SIGNER)
+    run.end("The brief is ready.")
+    assert notice(graph)["outcome"] == "ok"
+
+
+@pytest.mark.graph
 def test_a_result_that_is_not_there_is_a_problem(graph, mail, tmp_path):
     run = Brief(graph, tmp_path)
     run.report(result="briefs/2026-08-24.md")

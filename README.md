@@ -81,7 +81,7 @@ hooks/
   maintenance.py           groups, merges, conflicts, stale, trusted
   profiles.py              a person's preferences as one text
   tasks.py                 a task's versions and drafts, and who may publish
-  runs.py                  a task on request, in the chat or in the background
+  runs.py                  a task on request, in the chat or in a subagent
   instructions.py          a task's text: lines, citations, edits, checks
   distill.py               settled learnings to a proposed change of a task
   sync_pages.py            reads the team's wiki pages into memory
@@ -145,9 +145,6 @@ What to know about the record:
   from the `<scheduled-task>` tag on its prompt and from
   `CLAUDE_CODE_HOST_SCHEDULED_RUN=1`, an undocumented variable of the
   desktop app (seen in Claude Code 2.1.345).
-- A session that `run_task` started is marked `on_demand` and not
-  `scheduled`. The plugin treats both as unattended, and reads a schedule's
-  rhythm from the scheduled ones only.
 
 A session as a timeline:
 
@@ -338,8 +335,6 @@ instructions are one text with a version:
 (:Task|TaskVersion|TaskDraft)-[:DISTILLED_FROM]->(:Learning)
 (:TaskDraft)-[:DECIDED_IN]->(:SessionEvent)
 (:Session {scheduled: true})-[:RUN_OF]->(:Task)
-(:Session {on_demand: true})-[:RUN_OF]->(:Task)
-(:Session {on_demand: true})-[:STARTED_FROM {request}]->(:SessionEvent)
 (:Task)-[:SUGGESTED_AT {via, version, score}]->(:SessionEvent)
 (:Task)-[:INJECTED_AT {channel, version}]->(:SessionEvent)
 ```
@@ -360,7 +355,7 @@ It is there for the agent, which decides whether the task fits, and matters
 most when a project has tasks with similar titles. With a single task, agents
 decided the same with and without it on the six prompts that we tried.
 
-**In a task run,** which a schedule or `run_task` starts, and in a headless
+**In a task run,** which a schedule starts, and in a headless
 session, the instructions themselves stand beside the prompt. Nobody would
 notice there that the agent did not fetch them. They are given for the task's
 exact name only, on a line of the prompt:
@@ -387,25 +382,16 @@ desktop app the agent can then create the scheduled task. The person picks
 the time, which stays in the app. A schedule that exists keeps running with
 the version of the instructions that is current at each run.
 
-**`run_task`** does a task in the chat or in a session of its own:
+**`run_task`** returns a task's instructions and the answers to its earlier
+questions. The agent follows them in the chat and can ask the person.
 
-| `where` | what happens |
-|---|---|
-| `chat` (the default) | The tool returns the task's instructions and the answers to its earlier questions. The agent follows them in the chat and can ask the person. |
-| `background` | The tool starts `claude -p` in the project's folder and returns within about five seconds. The new session gets what a scheduled run gets, and `request` tells it what this run is for. It reports as described under [Questions and mail](#questions-and-mail). |
-
-Only a session in which a person wrote the latest prompt can start a run in
-the background, so a run cannot start another. The same request starts one
-run per prompt. `STARTED_FROM` leads to the prompt in which the person asked.
-
-A run in the background has the permissions of the project's settings and no
-others. A call that they do not allow is denied, because nobody can approve
-it. Claude Code ignores the project's `permissions.allow` in a folder that
-nobody has trusted, so open the project once in Claude Code and accept the
-trust dialog. The run uses the login and the environment of the session that
-started it. Its cost is billed there, and an exported `ANTHROPIC_API_KEY`
-applies to it too. The last reply stays in
-`~/.unified-agent-memory/logs/run-<session id>.log` for 14 days.
+To have a task done in the background, ask for that. The agent then starts a
+background subagent of Claude Code, which calls `run_task` itself, does the
+work, and returns the result to the chat while you go on there. The subagent
+asks for permissions in your session, and its events lie on a branch of that
+session's timeline. It belongs to the session, so keep the session open until
+the result is there. For work that has to happen with no session open, put
+the task on a schedule.
 
 **Drafts.** After a maintenance pass, `distill.py` proposes at most four
 edits from learnings that are trusted, in no conflict, and backed by a
@@ -476,7 +462,7 @@ first. Each time it runs out of time it adds a line to
 | `revise_learning` | pass on a person's verdict |
 | `show_task_draft`, `decide_task_draft` | show and decide a proposed change to a task |
 | `list_tasks` | list the project's tasks, or show one with its instructions and what a schedule for it needs |
-| `run_task` | do a task on request, in the chat or in the background |
+| `run_task` | get a task's instructions, to do it in the chat or in a background subagent |
 | `report_run`, `list_questions`, `answer_question` | an unattended run's report and the questions it left |
 | `get-schema`, `read-cypher` | from the [official Neo4j MCP server](https://github.com/neo4j/mcp), pinned to read only |
 
@@ -488,8 +474,7 @@ work. The Neo4j server sends anonymous usage data unless
 
 ## Questions and mail
 
-A scheduled run has nobody to ask, and neither has one that `run_task`
-started in the background. Beside its prompt stand the answers to
+A scheduled run has nobody to ask. Beside its prompt stand the answers to
 earlier questions of the same task. At the end the run calls `report_run`
 with its outcome, a short summary, the path of its result, and at most three
 questions. A question that is already open is not asked again, and one that

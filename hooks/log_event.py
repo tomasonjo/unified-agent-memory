@@ -75,8 +75,7 @@ Storage decisions:
   of the process that fired it, so each restart of a session is its
   own event. A session that a schedule started is marked ``scheduled``
   and, once its prompt arrives, with the ``scheduled_task`` it ran (see
-  common.scheduled_run). One that a person asked for with ``run_task`` is
-  marked ``on_demand`` (see hooks/runs.py).
+  common.scheduled_run).
 
 Graph properties are flat, so ``tool_input`` is serialized to a JSON
 string before storage. Connection details come from the NEO4J_* settings

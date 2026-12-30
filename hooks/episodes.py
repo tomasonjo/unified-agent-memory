@@ -878,7 +878,7 @@ FRAMING = (
 # A scheduled run that nobody answered reports to a person by its output.
 # In the recap it took the places of what people had said since the last
 # run, and the next run read its open points as questions to ask.
-ATTENDED = """NOT (coalesce(s.scheduled, s.on_demand, false) AND NOT EXISTS {
+ATTENDED = """NOT (coalesce(s.scheduled, false) AND NOT EXISTS {
     MATCH (s)-[:HAS_EVENT]->(:SessionEvent {event_name: 'UserPromptSubmit',
                                             prompt_origin: 'user'}) })"""
 RECAP_SUMMARIES = f"""

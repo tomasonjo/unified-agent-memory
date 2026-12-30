@@ -644,8 +644,8 @@ BY_DISPLAY = "MATCH (q:Question) WHERE q.display_id IN $ids\n" + ROW
 _ID = re.compile(r"(?<![\w-])q(\d{1,6})\b", re.I)
 
 ASKED_HERE = """
-MATCH (s:Session {session_id: $session_id})-[:ASKED]->(q:Question {status: 'open'})
-WHERE (s.scheduled OR s.on_demand) AND NOT EXISTS {
+MATCH (s:Session {session_id: $session_id, scheduled: true})-[:ASKED]->(q:Question {status: 'open'})
+WHERE NOT EXISTS {
   MATCH (q)-[x:INJECTED_AT {channel: 'prompt'}]->(e:SessionEvent)
   WHERE e.session_id = $session_id
 }
@@ -1074,7 +1074,7 @@ def check_answers(raw, rows: list[dict], refs: dict, run, session_id: str,
     waiting = {q["display_id"]: q for q in rows if q["status"] == "open" and not q["here"]}
     if not waiting or not isinstance(raw, list):
         return []
-    state = run("MATCH (s:Session {session_id: $id}) RETURN coalesce(s.scheduled, s.on_demand, false) AS s",
+    state = run("MATCH (s:Session {session_id: $id}) RETURN coalesce(s.scheduled, false) AS s",
                 id=session_id)
     scheduled = bool(state and state[0]["s"])
     typed = run(TYPED, session_id=session_id, user=owner)

@@ -12,7 +12,7 @@ work runs on.
     (:Task)-[:REPLACES]->(:TaskVersion)-[:REPLACES]->...
     (:Task)-[:INJECTED_AT]->(:SessionEvent)
     (:Task)-[:SUGGESTED_AT {via: 'name' | 'meaning'}]->(:SessionEvent)
-    (:Session {scheduled: true} | {on_demand: true})-[:RUN_OF]->(:Task)
+    (:Session {scheduled: true})-[:RUN_OF]->(:Task)
     (:Task|TaskVersion|TaskDraft)-[:DISTILLED_FROM]->(:Learning)
     (:Task)-[:HAS_DRAFT]->(:TaskDraft)-[:DECIDED_IN]->(:SessionEvent)
 
@@ -59,7 +59,7 @@ import episodes
 import instructions as text_of
 import learnings
 import serving
-from common import create_schema, number_setting, prompt_origin, scheduled_task_name
+from common import create_schema, number_setting, scheduled_task_name
 from instructions import MAX_INSTRUCTION_CHARS, Rejected  # noqa: F401
 from presence import CALL, Refused, approval, caller, check_prompt, typed_refusal
 
@@ -963,7 +963,7 @@ WHERE e.timestamp >= datetime() - duration({seconds: $seconds})
   AND (e.session_id = $session_id OR ($session_id IS NULL AND e.user_id = $user))
 OPTIONAL MATCH (s:Session {session_id: e.session_id})
 RETURN e.event_id AS event_id, e.session_id AS session_id, e.agent_id AS agent_id,
-       e.prompt_id AS prompt_id, coalesce(s.scheduled, s.on_demand, false) AS scheduled
+       e.prompt_id AS prompt_id, coalesce(s.scheduled, false) AS scheduled
 ORDER BY e.timestamp DESC LIMIT 1
 """
 
@@ -1029,12 +1029,10 @@ def requested(prompt: str, rows: list[dict]) -> tuple[dict | None, str | None]:
     has it.
 
     The line ``Task: <name>`` in the prompt says which one. Without that
-    line, it is the task that has the scheduled task's own name. A run that
-    ``run_task`` started carries the name in its tag, which code wrote, so a
-    line in the person's request does not change it.
+    line, it is the task that has the scheduled task's own name.
     """
     line = _TASK_LINE.search(prompt)
-    if line and prompt_origin(prompt) != "on-demand-run":
+    if line:
         row = by_name(line.group(1), rows)
         return row, None if row else line.group(1)
     return by_name(scheduled_task_name(prompt), rows), None
@@ -1114,7 +1112,7 @@ SET e.task_name = p.name, e.task_version = p.version
 MERGE (p)-[x:INJECTED_AT]->(e)
 ON CREATE SET x.channel = $channel, x.version = p.version
 WITH p, e
-MATCH (s:Session {session_id: e.session_id}) WHERE (s.scheduled OR s.on_demand) AND $channel = 'prompt'
+MATCH (s:Session {session_id: e.session_id}) WHERE s.scheduled AND $channel = 'prompt'
 MERGE (s)-[r:RUN_OF]->(p)
 ON CREATE SET r.version = p.version
 """

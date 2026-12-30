@@ -65,7 +65,6 @@ import profiles  # noqa: E402
 import tasks  # noqa: E402
 import serving  # noqa: E402
 from common import (  # noqa: E402
-    RUN_TAGS,
     append_event,
     graph_driver,
     in_llm_subprocess,
@@ -217,7 +216,7 @@ def prompt_learnings(db, payload: dict, vector=None) -> str | None:
     return block
 
 
-TASK_ORIGINS = ("user", *RUN_TAGS)
+TASK_ORIGINS = ("user", "scheduled-task")
 
 
 def prompt_task(db, payload: dict) -> str | None:

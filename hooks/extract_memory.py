@@ -108,7 +108,6 @@ PROMPT_LABELS = {
     "cross-session-message": "Message from another session",
     "channel": "Channel message",
     "scheduled-task": "Scheduled task instructions",
-    "on-demand-run": "Instructions of a run started on request",
 }
 # Which job a run belongs to. Runs from before the property count as this one.
 JOB = "episode"

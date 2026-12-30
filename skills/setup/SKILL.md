@@ -82,10 +82,9 @@ schedules, such as one for each person it is for.
 
 ### Mail
 
-Mail is optional. Offer it when a task goes on a schedule, or when the person
-wants tasks done in the background with `run_task`. A run that nobody attends
-then reports by mail, one mail per run. A scheduled run sends it only with
-news. The person answers in a session, since nothing reads the mailbox.
+Mail is optional. Offer it when a task goes on a schedule. A scheduled run
+then reports by mail, one mail per run, and only with news. The person
+answers in a session, since nothing reads the mailbox.
 
 - Ask them to make a mail account for the agent, never to use their own,
   and to fill in the `UAM_MAIL_` lines of the settings file themselves:

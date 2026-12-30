@@ -35,9 +35,8 @@ the agent calls when it wants more than it was given. It announces:
   a subagent, and a text the agent read cannot (``hooks/tasks.py``).
 - ``list_tasks``, which lists the project's tasks, or shows one with its
   instructions and what a scheduled run of it needs.
-- ``run_task``, which returns a task's current instructions for the agent to
-  follow in the chat, or starts a run of the task in a session of its own
-  (``hooks/runs.py``).
+- ``run_task``, which returns a task's current instructions for the agent, or
+  for a background subagent of it, to follow (``hooks/runs.py``).
 - ``report_run``, with which a run that nobody attends says how it went, where its
   result is, and what a person has to decide. Code writes the mail from it
   after the run (``hooks/notices.py``).
@@ -91,9 +90,6 @@ import tasks  # noqa: E402
 from common import load_env, neo4j_config, project_id, user_id  # noqa: E402
 from llm import embed_texts, embeddings_ready  # noqa: E402
 
-# What a run in the background starts with: the environment before the
-# settings file is read into it, so that no password from there is passed on.
-STARTED_WITH = dict(os.environ)
 load_env()
 uri, user, password, database = neo4j_config()
 
@@ -410,25 +406,18 @@ async def list_tasks(task: str | None = None) -> str:
 @mcp.tool()
 async def run_task(
     task: str,
-    where: Literal["chat", "background"] = "chat",
-    request: str | None = None,
     ctx: Context = None,  # injected by FastMCP; not part of the tool's schema
 ) -> str:
-    """Do one of the project's tasks. task is its exact name, as the note
-    beside the prompt gives it. Call it before you start on that work. where:
-    chat (returns the team's current instructions; follow them here for the
-    person who asked. Not needed when a block that starts with "Task
-    instructions" came with the prompt) or background (starts a session of
-    its own that does the task and reports to the person, and returns at
-    once. Only when the person asked for that). request, for background:
-    what the person wants from this run, complete in itself, with names and
-    dates written out, because the run does not see this conversation."""
-    if where == "background":
-        return await _call(lambda run, write: runs.in_background(
-            run, write, user=user_id(), project=default_project(), name=task, request=request,
-            tool_use_id=_tool_use_id(ctx), env=STARTED_WITH,
-            cwd=os.getenv("CLAUDE_PROJECT_DIR") or os.getcwd()))
-    return await _call(lambda run, write: runs.in_chat(
+    """The team's current instructions for one of the project's tasks. task is
+    its exact name, as the note beside the prompt gives it. Call it before you
+    start on that work and follow what it returns. Not needed when a block
+    that starts with "Task instructions" came with the prompt. When the person
+    wants the task done in the background, do not call it yourself. Start a
+    background subagent with a prompt of two parts: "Call run_task with <exact
+    name> and do everything it returns", and what the person asked for, with
+    names and dates written out. Add no steps, queries, or limits of your own,
+    because the instructions have them and yours would replace the team's."""
+    return await _call(lambda run, write: runs.instructions(
         run, write, user=user_id(), project=default_project(), name=task,
         tool_use_id=_tool_use_id(ctx)))
 
