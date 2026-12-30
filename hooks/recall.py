@@ -74,7 +74,6 @@ from common import (  # noqa: E402
     neo4j_config,
     prompt_origin,
     read_payload,
-    scheduled_task_name,
     user_id,
 )
 from log_event import build_event_props  # noqa: E402
@@ -222,14 +221,14 @@ TASK_ORIGINS = ("user", *RUN_TAGS)
 
 
 def prompt_task(db, payload: dict) -> str | None:
-    """What a prompt that names a task gets beside it.
+    """What a prompt about a task gets beside it, without an embedding.
 
-    In a chat, that is the task's title, and the agent fetches the
-    instructions with ``run_task``. Where nobody is present, it is the
-    instructions themselves: nobody would notice that the agent did not
+    Where nobody is present, a prompt that gives the task's exact name gets
+    the instructions themselves: nobody would notice that the agent did not
     fetch them. That block also says which cited learnings changed since
     the version was published, and which change to it waits for a person.
-    Matching is by name, so it needs no embedding.
+    In a chat, and for a prompt that only mentions the task, it is the
+    task's title, and the agent fetches the instructions with ``run_task``.
     """
     prompt = payload.get("prompt")
     origin = prompt_origin(prompt) if isinstance(prompt, str) else ""
@@ -241,13 +240,19 @@ def prompt_task(db, payload: dict) -> str | None:
     state = episodes.session_state(run, session_id)
     if not state or not state["project"]:
         return None
-    row = tasks.for_prompt(run, state["project"], prompt, scheduled_task_name(prompt))
+    project = state["project"]
+    rows = run(tasks.FOR_PROJECT, project=project)
+    if rows and presence.nobody_reads(run, session_id, origin):
+        row, missing = tasks.requested(prompt, rows)
+        if row:
+            return tasks.deliver(run, db.execute_write, project, row, session_id, event_id)
+        if missing and origin == "scheduled-task":
+            return tasks.render_missing(project, missing, rows)
+    row = tasks.match(prompt, rows)
     if not row:
         return None
-    if not presence.nobody_reads(run, session_id, origin):
-        db.execute_write(tasks.record_hint, event_id, [row], "name")
-        return tasks.render_hint(state["project"], [row], named=True)
-    return tasks.deliver(run, db.execute_write, state["project"], row, session_id, event_id)
+    db.execute_write(tasks.record_hint, event_id, [row], "name")
+    return tasks.render_hint(project, [row], named=True)
 
 
 def similar_tasks(db, payload: dict, vector) -> str | None:
@@ -257,8 +262,8 @@ def similar_tasks(db, payload: dict, vector) -> str | None:
     event_id = append_event(db, session_id, "UserPromptSubmit", build_event_props(payload))
     run = episodes.reader(db)
     state = episodes.session_state(run, session_id)
-    if not state or not state["project"] or tasks.for_prompt(
-            run, state["project"], payload["prompt"]):
+    if not state or not state["project"] or tasks.match(
+            payload["prompt"], run(tasks.FOR_PROJECT, project=state["project"])):
         return None
     rows = tasks.similar(run, db.execute_write, state["project"], vector, session_id)
     if not rows:

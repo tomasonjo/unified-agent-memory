@@ -785,7 +785,7 @@ def run_tasks(db, project: str, name: str | None = None, dry_run: bool = False,
               by_hand: bool = False) -> list[Outcome]:
     rows = episodes.reader(db)(tasks.FOR_PROJECT, project=project)
     if name:
-        row = tasks.match_name(name, rows)
+        row = tasks.by_name(name, rows)
         if row is None:
             return [Outcome(name, "skipped", f"project {project} has no task of that name; "
                                              "seed-task publishes its first version")]
@@ -821,7 +821,7 @@ def run_after_pass(driver, project: str) -> dict[str, int]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--project", help="default: this folder's")
-    parser.add_argument("--task", help="one task, by name or title; default: every task")
+    parser.add_argument("--task", help="one task, by its name; default: every task")
     parser.add_argument("--dry-run", action="store_true",
                         help="call the model and print the draft, but store nothing")
     args = parser.parse_args()

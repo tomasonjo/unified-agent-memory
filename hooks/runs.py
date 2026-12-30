@@ -102,7 +102,7 @@ def in_chat(run, write, *, user: str, project: str, name: str,
             tool_use_id: str | None = None) -> str:
     """The current instructions of the task ``name``, and the answers that
     people gave to its earlier runs. Any session may read them."""
-    row = tasks.match_name(name, run(tasks.FOR_PROJECT, project=project))
+    row = tasks.by_name(name, run(tasks.FOR_PROJECT, project=project))
     if row is None:
         return tasks.unknown(run, project, name)
     calls = (run(presence.CALL, user=user, tool="run_task", tool_use_id=tool_use_id)
@@ -125,7 +125,7 @@ def in_background(run, write, *, user: str, project: str, name: str, request: st
                   tool_use_id: str | None, env: dict, cwd: str) -> str:
     """Start a run of the task ``name`` in a session of its own, for the
     person who wrote the latest prompt, and return without waiting for it."""
-    row = tasks.match_name(name, run(tasks.FOR_PROJECT, project=project))
+    row = tasks.by_name(name, run(tasks.FOR_PROJECT, project=project))
     if row is None:
         return tasks.unknown(run, project, name)
     request = (request or "").strip()

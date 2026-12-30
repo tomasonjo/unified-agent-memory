@@ -29,7 +29,7 @@ TEXT = ("Prepare the renewal brief.\n\n1. Due soon. List the customers. [l1]\n"
 BRIEF = {"name": "renewal-brief", "title": "weekly renewal brief", "instructions": TEXT}
 DECIDE = "mcp__plugin_unified-agent-memory_memory__decide_task_draft"
 SHOW = "mcp__plugin_unified-agent-memory_memory__show_task_draft"
-SCHEDULED = ('<scheduled-task name="monday-brief">\nPrepare the weekly renewal brief.\n'
+SCHEDULED = ('<scheduled-task name="monday-brief">\nTask: renewal-brief\n'
              "</scheduled-task>")
 
 graph_test = pytest.mark.graph
@@ -730,7 +730,7 @@ def test_a_draft_needs_a_task_and_the_version_it_was_made_for(brief):
 
 @graph_test
 def test_showing_a_task_without_a_draft_or_without_a_node(brief):
-    assert "has no open draft" in shown(brief, "s1", "weekly renewal brief")
+    assert "has no open draft" in shown(brief, "s1", "renewal-brief")
     assert "No task 'forecast'" in shown(brief, "s1", "forecast")
     said = tasks.show(episodes.reader(brief.session), brief.session.execute_write,
                       user=MARIA, project="empty", name="x")

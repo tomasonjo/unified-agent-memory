@@ -5,8 +5,8 @@
 # ///
 """Publish a task's instructions to the memory graph.
 
-A task file is Markdown with ``name`` and ``title`` in its front matter
-and the instructions as its body. ``--show`` prints the instructions the
+A task file is Markdown with ``name``, ``title``, and ``description`` (when
+to use the task) in its front matter and the instructions as its body. ``--show`` prints the instructions the
 graph holds for the file's task, as a task file, or the file itself when
 the graph holds none. ``--diff`` shows how the text in the
 graph differs from the file. ``--publish`` stores the file as the current
@@ -59,13 +59,13 @@ def main() -> int:
             run = lambda cypher, **params: [r.data() for r in session.run(cypher, **params)]
             held = tasks.current(run, project, task["name"])
             if args.show:
-                shown = held or task
-                print(f"---\nname: {shown['name']}\ntitle: {shown['title']}\n---\n\n"
-                      f"{shown['instructions']}")
+                print(tasks.as_file(held or task))
                 return 0
             if args.diff:
-                old = held["instructions"] if held else ""
-                diff = difflib.unified_diff(old.splitlines(), task["instructions"].splitlines(),
+                # The whole file, since the title and the description are published too.
+                old = tasks.as_file(held) if held else ""
+                new = tasks.as_file({**(held or {}), **task})
+                diff = difflib.unified_diff(old.splitlines(), new.splitlines(),
                                             "graph", args.file, lineterm="")
                 print("\n".join(diff) or f"The graph already holds this text for {label}.")
                 print(f"The graph holds version {held['version'] if held else 0} of {label}.")
@@ -73,7 +73,7 @@ def main() -> int:
             if held and args.if_absent:
                 print(f"The graph already holds version {held['version']} of {label}; left as it is.")
                 return 0
-            if held and held["instructions"] == task["instructions"] and held["title"] == task["title"]:
+            if not tasks.changed(held, task):
                 print(f"The graph already holds this text for {label}; nothing published.")
                 return 0
             person = user_id()

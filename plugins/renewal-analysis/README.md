@@ -72,20 +72,18 @@ In a session in the project folder:
 /renewal-analysis:renewal-brief for Ethan Brooks as of August 21, 2026
 ```
 
-A scheduled task needs no skill. Name it `renewal-brief` and start it in
-the project folder, and the memory plugin's prompt hook places the current
-task instructions beside its prompt:
+A scheduled task needs no skill. Start it in the project folder, with the
+task's exact name on a line of its own and what this run is for below it:
 
 ```
-Prepare the weekly renewal brief for Ethan Brooks (ethan@company.com) as
-of August 21, 2026.
+Task: renewal-brief
+For: Ethan Brooks (ethan@company.com), as of August 21, 2026
 ```
 
-A scheduled task with another name still receives them when its prompt
-names the task. The hook matches a prompt that contains the task's name or
-its title as
-whole words, here `renewal-brief` or `weekly renewal brief`. A line such as
-`Task: weekly renewal brief` in the prompt names the task outright.
+The memory plugin's prompt hook places the current task instructions beside
+this prompt. Without the `Task:` line, the scheduled task's own name has to
+be `renewal-brief`. When the line gives a name that the project has no task
+for, the run gets no instructions and reports the problem.
 
 A plugin cannot ship the schedule. Each person creates their own task in
 the Claude desktop app. A run in the default permission mode stops at the

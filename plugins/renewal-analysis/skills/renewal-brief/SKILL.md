@@ -5,7 +5,7 @@ description: Prepare an account executive's weekly renewal brief from the sales 
 
 # Renewal brief
 
-Task: weekly renewal brief
+Task: renewal-brief
 
 This skill holds no steps. The brief is a task of the project, and its
 instructions are in the memory graph, so that every harness and every
@@ -17,8 +17,8 @@ In a task run, the memory plugin's prompt hook places the current version
 beside the request, in a block that starts with "Task instructions". Follow
 that block.
 
-In a chat there is no such block. Call the memory tool `run_task` with
-`renewal-brief`, and follow what it returns.
+When there is no such block, as in a chat, call the memory tool `run_task`
+with `renewal-brief`, and follow what it returns.
 
 When the tool is missing, fails, or does not know the task, the graph was
 unreachable or the task was never published. Read

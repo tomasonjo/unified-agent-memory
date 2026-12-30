@@ -347,20 +347,33 @@ instructions are one text with a version:
 `SUGGESTED_AT` records a title beside a prompt, and `INJECTED_AT` the
 instructions.
 
-**In a chat,** a prompt that is about a task receives the task's title, and
-the agent fetches the instructions with `run_task`. A prompt is about a task
+**In a chat,** a prompt that is about a task receives the task's title and
+its description, which says when to use the task, and the agent fetches the instructions with `run_task`. A prompt is about a task
 when it contains the task's name or title, or when it comes close in meaning
 to the title and the start of the instructions. The second match needs
 embeddings, and it names each task once in a session. Its limit is generous,
 because a title that does not fit costs a few lines, and a missing one leaves
-the work without its instructions. On 32 prompts that we made up for three
-tasks, it found 10 of 12 requests in other words and named a task beside 5 of
-20 prompts about something else.
+the work without its instructions. On 66 prompts that we made up for three
+tasks, it found 23 of 26 requests in other words and named a task beside 9 of
+40 prompts about something else. The description did not find more of them.
+It is there for the agent, which decides whether the task fits, and matters
+most when a project has tasks with similar titles. With a single task, agents
+decided the same with and without it on the six prompts that we tried.
 
 **In a task run,** which a schedule or `run_task` starts, and in a headless
 session, the instructions themselves stand beside the prompt. Nobody would
-notice there that the agent did not fetch them. This match is by name only,
-in code, so each run gets the same text.
+notice there that the agent did not fetch them. They are given for the task's
+exact name only, on a line of the prompt:
+
+```
+Task: renewal-brief
+For: Ethan Brooks
+```
+
+Without that line, the scheduled task's own name counts, when it is exactly
+the name of a task. A line that no task fits gets no instructions, and the
+run is told to report the problem. A prompt that only mentions a task gets
+its title, as in a chat.
 
 A line can cite its learnings, as `[l12]`, and a notice
 above the instructions says when a cited learning changed.
@@ -522,7 +535,7 @@ credentials to the hooks.
 | `UAM_STALE_DAYS`, `UAM_ARCHIVE_DAYS` | 90, 30 | |
 | `UAM_RECORD_LOOKUP`, `UAM_CHANGE_LOG` | none | the team's own data |
 | `UAM_PROFILE`, `UAM_PROFILE_CHARS` | on, 600 | `off` lists the learnings as rows |
-| `UAM_TASK_HINT_THRESHOLD` | 0.82 | how close a prompt must be to a task for its title to appear; measured on the default embedding model |
+| `UAM_TASK_HINT_THRESHOLD` | 0.81 | how close a prompt must be to a task for its title to appear; measured on the default embedding model |
 | `UAM_LEARNING_INJECT_THRESHOLD`, `UAM_TASK_INJECT_THRESHOLD`, `UAM_REPORTED_INJECT_THRESHOLD`, `UAM_FAILURE_INJECT_THRESHOLD`, `UAM_TASK_MATCH_THRESHOLD` | 0.84, 0.84, 0.88, 0.8, 0.9 | how close a match must be; measured on the default embedding model |
 | `UAM_MAIL_HOST`, `UAM_MAIL_PORT`, `UAM_MAIL_USER`, `UAM_MAIL_PASSWORD`, `UAM_MAIL_FROM`, `UAM_MAIL_TO` | port 587, from = user | without a host, the next session shows the reports |
 | `UAM_QUESTION_DAYS` | 14 | how long mails name an open question |

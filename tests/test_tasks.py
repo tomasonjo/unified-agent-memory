@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
+
 import pytest
 
+import episodes
 import presence
 import tasks
 from conftest import PROJECT, ROOT, beside_prompt, capture
@@ -15,11 +19,12 @@ ROWS = [
     {**BRIEF, "key": "p:renewal-brief", "version": 1},
     {"key": "p:brief", "name": "brief", "title": "daily brief", "instructions": "x", "version": 1},
 ]
-SCHEDULED = (
-    '<scheduled-task name="monday-brief">\n'
-    "Prepare the weekly renewal brief for Ethan Brooks as of August 21, 2026.\n"
-    "</scheduled-task>"
-)
+def scheduled(text: str, name: str = "monday-brief") -> str:
+    return (f'<scheduled-task name="{name}" file="/x/{name}/SKILL.md">\n'
+            f"This is an automated run of a scheduled task.\n\n{text}\n</scheduled-task>")
+
+
+SCHEDULED = scheduled("Task: renewal-brief\nFor: Ethan Brooks, as of August 21, 2026")
 
 
 def test_the_bundled_task_parses_and_the_skill_points_at_it():
@@ -27,9 +32,11 @@ def test_the_bundled_task_parses_and_the_skill_points_at_it():
     assert found["name"] == "renewal-brief"
     assert found["title"] == "weekly renewal brief"
     assert found["instructions"].startswith("Prepare the renewal brief")
+    assert found["description"].startswith("Use for ")
+    assert tasks.parse_file(tasks.as_file(found)) == found
     skill = (ROLE / "skills" / "renewal-brief" / "SKILL.md").read_text()
     assert "tasks/renewal-brief.md" in skill
-    assert f"Task: {found['title']}" in skill
+    assert f"Task: {found['name']}\n" in skill
 
 
 def test_a_file_without_front_matter_is_refused():
@@ -42,30 +49,37 @@ def test_a_file_without_front_matter_is_refused():
     "/renewal-analysis:renewal-brief for Ethan Brooks as of August 21, 2026",
     "please prepare the Weekly Renewal Brief",
     SCHEDULED,
-    "Something else entirely.\nTask: weekly renewal brief",
 ])
-def test_a_prompt_that_names_the_task_matches_it(prompt):
+def test_a_prompt_that_mentions_the_task_matches_it(prompt):
     assert tasks.match(prompt, ROWS)["name"] == "renewal-brief"
 
 
 @pytest.mark.parametrize("prompt", [
     "Why did renewals drop in March?",
     "Write a briefing on the renewal process.",
-    "Prepare the renewal brief.\nTask: quarterly forecast",
 ])
 def test_other_prompts_match_nothing(prompt):
     assert tasks.match(prompt, ROWS) is None
 
 
-def test_a_scheduled_task_named_after_a_task_gets_it_whatever_its_prompt_says():
-    prompt = '<scheduled-task name="renewal-brief">\nFor Ethan Brooks, as of today.\n</scheduled-task>'
-    assert scheduled_match(prompt, "renewal-brief")["name"] == "renewal-brief"
-    other = '<scheduled-task name="brief">\nThe weekly renewal brief.\n</scheduled-task>'
-    assert scheduled_match(other, "brief")["name"] == "brief"
-
-
-def scheduled_match(prompt, name):
-    return tasks.match(prompt, ROWS, name)
+@pytest.mark.parametrize("prompt, name, missing", [
+    (SCHEDULED, "renewal-brief", None),
+    (scheduled("For Ethan Brooks.", "renewal-brief"), "renewal-brief", None),
+    # The line decides, also against the scheduled task's own name.
+    (scheduled("Task: renewal-brief", "brief"), "renewal-brief", None),
+    (scheduled("Task: renewal-breif", "renewal-brief"), None, "renewal-breif"),
+    # Nothing close to the name is the name.
+    (scheduled("Task: weekly renewal brief"), None, "weekly renewal brief"),
+    (scheduled("Task: Renewal-Brief"), None, "Renewal-Brief"),
+    (scheduled("Prepare the renewal-brief."), None, None),
+    (scheduled("For Ethan Brooks.", "Renewal brief"), None, None),
+    (scheduled("Task:\nrenewal-brief"), None, None),
+    # Code wrote this tag, and a person the request in it.
+    ('<on-demand-run name="renewal-brief">\nTask: brief\n</on-demand-run>', "renewal-brief", None),
+])
+def test_instructions_need_the_exact_name(prompt, name, missing):
+    row, asked = tasks.requested(prompt, ROWS)
+    assert (row and row["name"], asked) == (name, missing)
 
 
 def test_a_plural_names_the_task_too():
@@ -90,6 +104,45 @@ def test_publishing_keeps_the_replaced_text(graph):
         "RETURN p.version AS current, v.version AS earlier, v.instructions AS text",
         project=PROJECT,
     ) == [{"current": 2, "earlier": 1, "text": BRIEF["instructions"]}]
+
+
+@pytest.mark.graph
+def test_a_description_is_part_of_the_version(graph):
+    def held():
+        return tasks.current(episodes.reader(graph.session), PROJECT, "renewal-brief")
+
+    described = {**BRIEF, "description": "Use for renewals that come up."}
+    assert tasks.publish(graph.session, PROJECT, BRIEF) == 1
+    assert tasks.publish(graph.session, PROJECT, described) == 2
+    assert tasks.publish(graph.session, PROJECT, described) == 2
+    # A file or a draft that says nothing about it leaves it.
+    assert tasks.publish(graph.session, PROJECT, BRIEF) == 2
+    assert tasks.publish(graph.session, PROJECT, {**BRIEF, "instructions": "1. Start."}) == 3
+    assert held()["description"] == described["description"]
+    assert tasks.publish(graph.session, PROJECT, {**BRIEF, "description": ""}) == 4
+    assert not held()["description"]
+    assert graph.rows("MATCH (v:TaskVersion) RETURN v.version AS v, v.description AS d ORDER BY v") == [
+        {"v": 1, "d": ""}, {"v": 2, "d": described["description"]},
+        {"v": 3, "d": described["description"]}]
+    with pytest.raises(tasks.Rejected):
+        tasks.publish(graph.session, PROJECT, {**BRIEF, "description": "x" * 301})
+
+
+@pytest.mark.graph
+def test_the_diff_shows_a_changed_description(graph, tmp_path):
+    tasks.publish(graph.session, PROJECT, {**BRIEF, "description": "Use for renewals."})
+    file = tmp_path / "renewal-brief.md"
+    script = ROOT / "skills" / "seed-task" / "scripts" / "seed_task.py"
+
+    def run(task, flag):
+        file.write_text(tasks.as_file(task))
+        return subprocess.run([sys.executable, str(script), str(file), flag],
+                              capture_output=True, text=True, timeout=30).stdout
+
+    said = run({**BRIEF, "description": "Use for all accounts."}, "--diff")
+    assert "-description: Use for renewals." in said and "+description: Use for all accounts." in said
+    assert "already holds this text" in run(BRIEF, "--diff")
+    assert "description: Use for renewals." in run(BRIEF, "--show")
 
 
 def submit(session_id: str, prompt: str) -> dict:
@@ -137,6 +190,10 @@ def test_a_chat_gets_the_title_and_no_step(graph, attended):
         assert "- renewal-brief: weekly renewal brief" in block
         assert 'run_task("renewal-brief")' in block
         assert "List renewals" not in block and "Task instructions" not in block
+    assert "weekly renewal brief. " not in block
+    tasks.publish(graph.session, PROJECT, {**BRIEF, "description": "Use for renewals that come up."})
+    assert "- renewal-brief: weekly renewal brief. Use for renewals that come up.\n" in beside_prompt(
+        graph.session, {**submit("s-chat", "The renewal brief, please."), "prompt_id": "p2"})
     assert hints(graph, "s-chat")[0] == {"task": "renewal-brief", "via": "name", "version": 1}
     assert graph.value("MATCH (:Task)-[x:INJECTED_AT]->() RETURN count(x)") == 0
 
@@ -147,7 +204,31 @@ def test_a_headless_session_without_a_mark_gets_the_instructions(graph, monkeypa
     tasks.publish(graph.session, PROJECT, BRIEF)
     capture("s-cron", "SessionStart", source="startup")
     assert "1. List renewals." in beside_prompt(
-        graph.session, submit("s-cron", "Prepare the weekly renewal brief."))
+        graph.session, submit("s-cron", "Task: renewal-brief\nFor Ethan."))
+
+
+@pytest.mark.graph
+@pytest.mark.parametrize("prompt", [scheduled("Prepare the weekly renewal brief."),
+                                    "Prepare the weekly renewal brief."])
+def test_a_run_that_only_mentions_the_task_gets_the_title(graph, monkeypatch, prompt):
+    monkeypatch.setattr(presence, "attended", lambda: False)
+    tasks.publish(graph.session, PROJECT, BRIEF)
+    capture("s-run", "SessionStart", source="startup")
+    block = beside_prompt(graph.session, submit("s-run", prompt))
+    assert 'run_task("renewal-brief")' in block and "List renewals" not in block
+
+
+@pytest.mark.graph
+def test_a_run_with_an_unknown_name_is_told_to_report_it(graph):
+    prompt = scheduled("Task: renewal-breif\nThe weekly renewal brief for Ethan.")
+    capture("s0", "SessionStart", source="startup")
+    assert beside_prompt(graph.session, submit("s0", prompt)) == ""  # no tasks, so not about ours
+    tasks.publish(graph.session, PROJECT, BRIEF)
+    capture("s1", "SessionStart", source="startup")
+    block = beside_prompt(graph.session, submit("s1", prompt))
+    assert '"renewal-breif"' in block and "It has: renewal-brief." in block
+    assert "Report a problem" in block and "List renewals" not in block
+    assert graph.value("MATCH (:Task)-[x:INJECTED_AT|SUGGESTED_AT]->() RETURN count(x)") == 0
 
 
 @pytest.mark.graph

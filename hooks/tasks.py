@@ -19,13 +19,13 @@ A task is not a task pattern. The learning job creates ``TaskPattern``
 nodes from finished work, to group learnings by the kind of work they
 help with. A person publishes a ``Task`` and replaces its instructions.
 
-A task run gets the instructions pushed: the ``UserPromptSubmit`` hook finds
-the task that the prompt names and places them beside it. Matching is by
-name in code, with no model and no embedding, so each run gets the same
-text. In a chat the hook gives only the title of a task that the prompt
-names, or comes close to in meaning, and the agent pulls the instructions
-with the ``run_task`` tool (``hooks/runs.py``). Both ways go through
-``deliver``.
+Instructions go out for a task's exact name only. A task run gets them
+pushed: the ``UserPromptSubmit`` hook reads the name from the prompt's
+``Task:`` line, or else from the scheduled task, and places them beside the
+prompt. In a chat the hook gives only the title of a task that the prompt
+mentions, or comes close to in meaning, and the agent pulls the instructions
+with the ``run_task`` tool and the name beside the title (``hooks/runs.py``).
+Both ways go through ``deliver``.
 
 The instructions cite the learnings they were distilled from, as
 ``[l12]``. Publishing a version links it to them, and delivery checks that
@@ -53,17 +53,22 @@ import episodes
 import instructions as text_of
 import learnings
 import serving
-from common import create_schema, number_setting
+from common import create_schema, number_setting, prompt_origin, scheduled_task_name
 from instructions import MAX_INSTRUCTION_CHARS, Rejected  # noqa: F401
 from presence import CALL, Refused, approval, caller, check_prompt, typed_refusal
 
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
-_TASK_LINE = re.compile(r"^\s*Task:\s*(.+?)\s*$", re.M | re.I)
+_TASK_LINE = re.compile(r"^[ \t]*Task:[ \t]*(\S.*?)[ \t]*$", re.M)
+
+
+# It stands beside prompts, so it is a sentence or two.
+DESCRIPTION_CHARS = 300
 
 
 def parse_file(text: str) -> dict:
-    """A task file: ``name`` and ``title`` in the front matter, the
-    instructions as the body."""
+    """A task file: ``name``, ``title``, and ``description`` in the front
+    matter, the instructions as the body. The description says when to use
+    the task. A file without one leaves the task's own as it is."""
     match = _FRONTMATTER.match(text.replace("\r\n", "\n"))
     if not match:
         raise ValueError("a task file starts with a front matter block")
@@ -78,7 +83,22 @@ def parse_file(text: str) -> dict:
     if not instructions:
         raise ValueError("the task has no instructions")
     return {"name": fields["name"], "title": fields.get("title") or fields["name"],
+            **({"description": fields["description"]} if "description" in fields else {}),
             "instructions": instructions}
+
+
+def as_file(task: dict) -> str:
+    """The task as ``parse_file`` reads it."""
+    described = f"description: {task['description']}\n" if task.get("description") else ""
+    return (f"---\nname: {task['name']}\ntitle: {task['title']}\n{described}---\n\n"
+            f"{task['instructions']}")
+
+
+def changed(held: dict | None, task: dict) -> bool:
+    """Whether publishing ``task`` would change what the graph holds."""
+    return held is None or any(
+        (held.get(part) or "") != task[part]
+        for part in ("title", "description", "instructions") if task.get(part) is not None)
 
 
 def key(project: str, name: str) -> str:
@@ -92,7 +112,8 @@ ENSURE_SCHEMA = (
 
 CURRENT = """
 MATCH (p:Task {key: $key})
-RETURN p.name AS name, p.title AS title, p.instructions AS instructions, p.version AS version
+RETURN p.name AS name, p.title AS title, p.description AS description,
+       p.instructions AS instructions, p.version AS version
 """
 
 PUBLISH = """
@@ -106,6 +127,7 @@ WITH p, p.instructions AS old, p.title AS old_title, p.version AS version
 CALL (p, old, old_title, version) {
   WITH p, old, old_title, version WHERE old IS NOT NULL
   CREATE (v:TaskVersion {key: p.key, name: p.name, title: old_title,
+                              description: coalesce(p.description, ''),
                               version: version, instructions: old,
                               replaced_at: datetime()})
   WITH p, v
@@ -115,6 +137,7 @@ CALL (p, old, old_title, version) {
   CREATE (p)-[:REPLACES]->(v)
 }
 SET p.instructions = $instructions, p.title = $title,
+    p.description = coalesce($description, p.description),
     p.version = version + CASE WHEN old IS NULL THEN 0 ELSE 1 END,
     p.updated_at = datetime()
 RETURN p.version AS version
@@ -174,11 +197,11 @@ def _publish(tx, project: str, task: dict, by: str | None = None, over: int | No
     version = held["version"] if held else 0
     if over is not None and over != version:
         raise Changed(f"{task['name']} is at version {version} now, not {over}")
-    if held and held["instructions"] == task["instructions"] and held["title"] == task["title"]:
+    if not changed(held, task):
         return version
     version = tx.run(
         PUBLISH, project=project, key=task_key, name=task["name"], title=task["title"],
-        instructions=task["instructions"],
+        description=task.get("description"), instructions=task["instructions"],
     ).single()["version"]
     tx.run(KEEP_SOURCES, key=task_key).consume()
     tx.run(LINK_SOURCES, key=task_key, refs=text_of.citations(task["instructions"])).consume()
@@ -200,6 +223,9 @@ def publish(session, project: str, task: dict, by: str | None = None,
     if len(task["instructions"]) > MAX_INSTRUCTION_CHARS:
         raise Rejected("too_long", f"the instructions have {len(task['instructions'])} "
                                    f"characters; the limit is {MAX_INSTRUCTION_CHARS}")
+    if len(task.get("description") or "") > DESCRIPTION_CHARS:
+        raise Rejected("too_long", f"the description has {len(task['description'])} "
+                                   f"characters; the limit is {DESCRIPTION_CHARS}")
     create_schema(session, ENSURE_SCHEMA)
     return session.execute_write(_publish, project, task, by, over)
 
@@ -839,7 +865,7 @@ def unknown(run, project: str, name: str) -> str:
 def show(run, write, *, user: str, project: str, name: str, tool_use_id: str | None = None) -> str:
     """What ``show_task_draft`` does: the open draft of a task in full, and
     a record that this session was shown it."""
-    row = match_name(name, run(FOR_PROJECT, project=project))
+    row = by_name(name, run(FOR_PROJECT, project=project))
     if row is None:
         return unknown(run, project, name)
     found = open_draft(run, row["key"])
@@ -904,8 +930,8 @@ def shell_refusal(run, user: str, name: str, *, first: bool = False) -> str | No
 
 FOR_PROJECT = """
 MATCH (:Project {id: $project})-[:HAS_TASK]->(p:Task)
-RETURN p.key AS key, p.name AS name, p.title AS title, p.instructions AS instructions,
-       p.version AS version
+RETURN p.key AS key, p.name AS name, p.title AS title, p.description AS description,
+       p.instructions AS instructions, p.version AS version
 ORDER BY p.name
 """
 
@@ -918,38 +944,47 @@ def _words(text: str) -> str:
                     for word in re.findall(r"[a-z0-9]+", text.lower()))
 
 
-def match_name(name: str, rows: list[dict]) -> dict | None:
-    """The task called ``name``, by its name or its title."""
-    wanted = _words(name or "")
-    return next((row for row in rows
-                 if wanted in (_words(row["name"]), _words(row["title"]))), None)
+def by_name(name: str | None, rows: list[dict]) -> dict | None:
+    """The task with exactly this name. Instructions go out for nothing less:
+    a guess would have a run follow the wrong ones."""
+    return next((row for row in rows if row["name"] == (name or "").strip()), None)
 
 
-def match(prompt: str, rows: list[dict], scheduled_task: str | None = None) -> dict | None:
-    """The task a prompt names, or None.
+def requested(prompt: str, rows: list[dict]) -> tuple[dict | None, str | None]:
+    """The task a run is told to do, and the name it was told when no task
+    has it.
 
-    A scheduled task with the same name as a task in the graph is that
-    task, whatever its stored prompt says: the name and the project are
-    then the whole key, and the instructions live in the graph. Next, a
-    ``Task:`` line in the prompt decides when it is there. Otherwise a
-    task matches when the prompt contains its name or its title as
-    whole words, so ``renewal-brief``, ``renewal brief`` and
-    ``/renewal-analysis:renewal-brief`` all name the same one, and so does
-    their plural. When more
+    The line ``Task: <name>`` in the prompt says which one. Without that
+    line, it is the task that has the scheduled task's own name. A run that
+    ``run_task`` started carries the name in its tag, which code wrote, so a
+    line in the person's request does not change it.
+    """
+    line = _TASK_LINE.search(prompt)
+    if line and prompt_origin(prompt) != "on-demand-run":
+        row = by_name(line.group(1), rows)
+        return row, None if row else line.group(1)
+    return by_name(scheduled_task_name(prompt), rows), None
+
+
+def render_missing(project: str, name: str, rows: list[dict]) -> str:
+    """What a scheduled run gets whose ``Task:`` line fits no task."""
+    return (f"This run asks for the task \"{name}\", and {project} has no task with exactly that "
+            f"name. It has: {', '.join(row['name'] for row in rows)}. So no instructions came with "
+            "this prompt. Do not pick one of these and do not do the work without instructions. "
+            "Report a problem, with the name that was asked for and the names there are, so that "
+            "the person can correct the Task line of the scheduled task.")
+
+
+def match(prompt: str, rows: list[dict]) -> dict | None:
+    """The task a text mentions, or None: its name or its title as whole
+    words, so ``renewal-brief``, ``renewal brief``,
+    ``/renewal-analysis:renewal-brief`` and their plural all do. When more
     than one matches, the longest name wins.
+
+    A mention is enough to show a title or to say what a learning is about.
+    It delivers no instructions.
     """
     if not isinstance(prompt, str) or not rows:
-        return None
-    if scheduled_task:
-        for row in rows:
-            if _words(scheduled_task) == _words(row["name"]):
-                return row
-    stated = _TASK_LINE.search(prompt)
-    if stated:
-        wanted = _words(stated.group(1))
-        for row in rows:
-            if wanted in (_words(row["name"]), _words(row["title"])):
-                return row
         return None
     text = f" {_words(prompt)} "
     found = [
@@ -1012,21 +1047,17 @@ ON CREATE SET r.version = p.version
 """
 
 
-def for_prompt(run, project: str, prompt: str,
-               scheduled_task: str | None = None) -> dict | None:
-    return match(prompt, run(FOR_PROJECT, project=project), scheduled_task)
-
-
 # --- the title beside a prompt in a chat --------------------------------------------
 
 # How close a prompt must be to a task, as the index scores of serving.py.
 # Lower than for a learning: a title too many costs a line that the agent can
 # pass over, and a missing one leaves the work without its instructions.
-# On 32 invented prompts and three tasks with bge-small, 0.82 found 10 of 12
-# requests in other words and named a task beside 5 of 20 other prompts.
-HINT_THRESHOLD = 0.82
+# On 66 invented prompts and three tasks with bge-small, 0.81 found 23 of 26
+# requests in other words and named a task beside 9 of 40 other prompts.
+HINT_THRESHOLD = 0.81
 HINT_LIMIT = 2
-# The title and how the instructions begin. The title alone confused tasks.
+# The title and how the instructions begin. The title alone confused tasks, and
+# the description found no more requests. It is there for the agent to judge by.
 HINT_CHARS = 400
 
 ANY_TASK = "RETURN EXISTS { MATCH (p:Task) } AS any"
@@ -1035,8 +1066,8 @@ ANY_TASK = "RETURN EXISTS { MATCH (p:Task) } AS any"
 UNNAMED = """
 MATCH (:Project {id: $project})-[:HAS_TASK]->(p:Task)
 WHERE NOT EXISTS { (p)-[:SUGGESTED_AT|INJECTED_AT]->(:SessionEvent {session_id: $session_id}) }
-RETURN p.key AS key, p.name AS name, p.title AS title, p.instructions AS instructions,
-       p.version AS version, p.embedding AS embedding, p.embedding_of AS embedding_of
+RETURN p.key AS key, p.name AS name, p.title AS title, p.description AS description,
+       p.instructions AS instructions, p.version AS version, p.embedding AS embedding, p.embedding_of AS embedding_of
 ORDER BY p.name
 """
 
@@ -1095,10 +1126,13 @@ def similar(run, write, project: str, vector, session_id: str) -> list[dict]:
 
 
 def render_hint(project: str, rows: list[dict], named: bool = False) -> str:
-    """The titles and how to get the instructions, without a step of them."""
-    listed = "\n".join(f"- {row['name']}: {row['title']}" for row in rows)
+    """The titles, when to use each task, and how to get the instructions,
+    without a step of them."""
+    listed = "\n".join(f"- {row['name']}: {row['title']}"
+                       + (f". {row['description']}" if row.get("description") else "")
+                       for row in rows)
     if named:
-        return (f"This prompt names a task of {project}:\n{listed}\n"
+        return (f"This prompt mentions a task of {project}:\n{listed}\n"
                 "The team keeps instructions for it. Before you start on that work, call the "
                 f"memory tool run_task(\"{rows[0]['name']}\") and follow what it returns.")
     return (f"This prompt may ask for a task of {project}:\n{listed}\n"

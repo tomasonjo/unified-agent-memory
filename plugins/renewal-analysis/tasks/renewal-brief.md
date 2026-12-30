@@ -1,6 +1,7 @@
 ---
 name: renewal-brief
 title: weekly renewal brief
+description: Use for an account executive's upcoming renewals. It lists whose terms end soon, what puts them at risk, and whom to contact first.
 ---
 
 Prepare the renewal brief for the account executive and the date in the

@@ -8,7 +8,7 @@ argument-hint: "[task-name]"
 # Update a task's instructions from stored learnings
 
 A task is work that the project repeats, such as the weekly renewal brief.
-The memory graph holds its current instructions, and the prompt hook
+The memory graph holds its current instructions, and the memory plugin
 delivers them to every harness wired to the graph. What the team finds out
 while doing the work is stored as learnings. This skill moves the learnings
 that have settled into the instructions, with the id of each learning
@@ -93,7 +93,7 @@ Use this when the person wants a change now. `SEED` stands for
    working file unless the person asks.
 
 The graph keeps the replaced instructions as an earlier version. The
-learnings stay in memory after the update. From the next prompt on, every
-session that names the task receives the new version, and the ids in its
-text lead back to the evidence. When one of those learnings is corrected
+learnings stay in memory after the update. From then on, every task run and
+every chat that fetches the instructions receives the new version, and the
+ids in its text lead back to the evidence. When one of those learnings is corrected
 later, the run is told above the instructions which line it concerns.

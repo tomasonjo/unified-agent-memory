@@ -40,7 +40,7 @@ def test_a_request_in_other_words_gets_the_current_instructions(graph):
     tasks.publish(graph.session, PROJECT, BRIEF)
     tasks.publish(graph.session, PROJECT, {**BRIEF, "instructions": "1. Start with payers."})
     here = person(graph, "Which renewals should Ethan worry about?")
-    block = in_chat(graph, here, "Weekly renewal brief")
+    block = in_chat(graph, here)
     assert block.startswith(f"Task instructions, from {PROJECT}: renewal-brief, version 2.")
     assert "1. Start with payers." in block
     assert "Nobody attends" not in block and "report_run" not in block
@@ -73,7 +73,8 @@ def test_an_unknown_task_names_the_ones_there_are(graph):
     here = person(graph, "Run the forecast.")
     assert "It has no tasks yet" in in_chat(graph, here, "forecast")
     tasks.publish(graph.session, PROJECT, BRIEF)
-    assert "It has: renewal-brief." in in_chat(graph, here, "forecast")
+    for name in ("forecast", "weekly renewal brief", "Renewal-Brief"):
+        assert "It has: renewal-brief." in in_chat(graph, here, name)
 
 
 @pytest.mark.graph

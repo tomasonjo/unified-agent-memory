@@ -726,7 +726,8 @@ def test_a_person_doing_the_task_by_hand_gets_the_answers_too(graph, monkeypatch
                          project=PROJECT, name="renewal-brief", tool_use_id=call(chat, "run_task"))
     assert "yes, procurement" in block and "report_run" not in block
     monkeypatch.setattr(presence, "attended", lambda: False)
-    block, _ = hook(graph, "UserPromptSubmit", uuid.uuid4().hex, prompt=asks)
+    assert hook(graph, "UserPromptSubmit", uuid.uuid4().hex, prompt=asks) == ("", "")
+    block, _ = hook(graph, "UserPromptSubmit", uuid.uuid4().hex, prompt="Task: renewal-brief")
     assert "yes, procurement" in block and "report_run" not in block
     assert "new since the last run" in Run(graph, "August 31, 2026").block
 

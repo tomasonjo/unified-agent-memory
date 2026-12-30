@@ -8,13 +8,16 @@ argument-hint: "[task-file]"
 # Publish a task's instructions
 
 A task is work that a project repeats, such as a weekly brief. The graph
-holds its current instructions. The prompt hook places them beside any
-prompt that names the task, in every harness wired to the same graph, so
-publishing here changes what the next run everywhere follows.
+holds its current instructions. Task runs receive them beside their prompt,
+and in a chat the agent fetches them with `run_task`, in every harness wired
+to the same graph, so publishing here changes what the next run everywhere
+follows.
 
 1. Find the file. Use the path in `$ARGUMENTS`. A task file is Markdown
-   with `name` and `title` in its front matter and the instructions as its
-   body. Ask for the path when none is given.
+   with `name`, `title`, and `description` in its front matter and the
+   instructions as its body. The description says in a sentence or two when
+   to use the task. A chat shows it to the agent beside the title. Ask for
+   the path when none is given.
 2. Show the person how the file differs from the instructions in the graph:
 
    ```bash
@@ -42,5 +45,5 @@ steps' own sentences.
 
 The script keeps the instructions it replaces as a `(:TaskVersion)` node,
 linked from the current `Task` with `REPLACES`. A session that already
-received the earlier version keeps it. The next prompt that names the task
-receives the new one, and the prompt's event records which version it got.
+received the earlier version keeps it. The next delivery is the new one, and
+the event of the delivery records which version it was.
