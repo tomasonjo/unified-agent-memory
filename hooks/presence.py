@@ -25,6 +25,7 @@ can write any node without asking.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -59,8 +60,8 @@ WHERE e.timestamp >= datetime() - duration({days: $days}) AND e.timestamp <= $at
   AND ((e.event_name = 'PreToolUse' AND e.tool_name =~ $tools
         AND toLower(e.tool_input) CONTAINS $verb)
        OR any(line IN coalesce(e.session_crons, []) WHERE toLower(line) CONTAINS $verb))
-RETURN coalesce(e.tool_input, '') + ' ' +
-       reduce(t = '', line IN coalesce(e.session_crons, []) | t + line + ' ') AS text
+RETURN e.tool_name AS tool, coalesce(e.tool_input, '') AS input,
+       reduce(t = '', line IN coalesce(e.session_crons, []) | t + line + ' ') AS crons
 ORDER BY e.timestamp DESC LIMIT 1000
 """
 CRON_DAYS = 14
@@ -174,6 +175,20 @@ def agent_wrote(run, user: str, prompt: dict) -> bool:
     return len(words) >= 4 and _set_up(run, user, prompt["at"], words)
 
 
+def _can_submit(tool: str | None, tool_input: str) -> str:
+    """The part of a call's input that can submit a prompt. The description of
+    a shell command is a label that nothing runs, and an agent that publishes
+    writes "Publish renewal-brief" there. An input that was cut is taken whole."""
+    if tool == "Bash":
+        try:
+            found = json.loads(tool_input)
+        except ValueError:
+            return tool_input
+        if isinstance(found, dict):
+            return json.dumps({k: v for k, v in found.items() if k != "description"})
+    return tool_input
+
+
 def _set_up(run, user: str, at, words: list[str]) -> bool:
     # After a dash it is the publishing script's own option, and after a
     # backtick a text that tells the person what to answer. The spacing may
@@ -182,7 +197,8 @@ def _set_up(run, user: str, at, words: list[str]) -> bool:
     for row in run(SET_UP_BY_AN_AGENT, user=user, days=CRON_DAYS, at=at,
                    tools=_PROMPTING_TOOL, verb=max(words, key=len)):
         # The input is stored as JSON, where a new line reads as "\\n".
-        if prompted.search(re.sub(r"\\[ntr]", " ", row["text"].lower())):
+        text = f"{_can_submit(row['tool'], row['input'])} {row['crons']}"
+        if prompted.search(re.sub(r"\\[ntr]", " ", text.lower())):
             return True
     return False
 

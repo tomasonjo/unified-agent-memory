@@ -280,6 +280,21 @@ def test_an_agent_that_sets_up_the_approving_prompt_gets_nothing(brief, tool, to
 
 
 @graph_test
+def test_the_label_of_an_earlier_command_does_not_block_an_approval(brief, terminal):
+    """A second change of a task within days of the first one."""
+    calls("s1", says("s1", "publish renewal-brief"), "Bash",
+          tool_input={**SEED, "description": "Publish renewal-brief as version 2"})
+    prompt = says("s1", "publish renewal-brief")
+    calls("s1", prompt, "Bash", tool_input=SEED)
+    assert shell(brief) is None
+    calls("s2", says("s2", "Go on."), "Bash",
+          tool_input={"command": 'claude --resume s1 -p "publish renewal-brief"', "description": "Go on"})
+    prompt = says("s1", "publish renewal-brief")
+    calls("s1", prompt, "Bash", tool_input=SEED)
+    assert "An agent's tool call" in shell(brief)
+
+
+@graph_test
 def test_a_headless_session_cannot_approve_by_prompt(brief, monkeypatch):
     name = drafted(brief)
     shown(brief, "s1")
@@ -734,7 +749,7 @@ def test_showing_a_task_without_a_draft_or_without_a_node(brief):
     assert "No task 'forecast'" in shown(brief, "s1", "forecast")
     said = tasks.show(episodes.reader(brief.session), brief.session.execute_write,
                       user=MARIA, project="empty", name="x")
-    assert "seed-task" in said
+    assert "the setup skill adds one" in said
 
 
 # --- delivery ------------------------------------------------------------------------------------

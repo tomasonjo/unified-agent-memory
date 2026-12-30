@@ -788,7 +788,7 @@ def run_tasks(db, project: str, name: str | None = None, dry_run: bool = False,
         row = tasks.by_name(name, rows)
         if row is None:
             return [Outcome(name, "skipped", f"project {project} has no task of that name; "
-                                             "seed-task publishes its first version")]
+                                             "the setup skill adds one")]
         rows = [row]
     if rows and not dry_run:
         create_schema(db, tasks.DRAFT_SCHEMA)

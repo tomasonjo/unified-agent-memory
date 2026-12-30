@@ -863,7 +863,7 @@ def test_a_dry_run_stores_nothing(brief, drafter):
 def test_a_task_without_a_node_is_named_and_none_is_made(brief, drafter):
     drafter()
     [outcome] = distill.run_tasks(brief.session, PROJECT, "forecast")
-    assert "seed-task publishes its first version" in outcome.detail
+    assert "the setup skill adds one" in outcome.detail
     assert distill.run_tasks(brief.session, "empty-project") == []
     assert brief.value("MATCH (p:Task) RETURN count(p)") == 1
 

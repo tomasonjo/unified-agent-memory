@@ -873,8 +873,8 @@ def unknown(run, project: str, name: str) -> str:
     """What a caller hears who named a task the project does not have."""
     known = ", ".join(r["name"] for r in run(FOR_PROJECT, project=project))
     return (f"No task {name!r} in project {project}. "
-            + (f"It has: {known}." if known else "It has no tasks yet; seed-task "
-               "publishes the first version of one."))
+            + (f"It has: {known}." if known else "It has no tasks yet; the setup "
+               "skill adds one."))
 
 
 ALL = """
@@ -909,7 +909,7 @@ def listing(run, project: str, name: str | None = None) -> str:
         rows = run(ALL, project=project)
         if not rows:
             return (f"Project {project} has no tasks in the memory graph. A project plugin's setup "
-                    "or seed-task publishes them.")
+                    "publishes them, and /unified-agent-memory:setup adds one of your own.")
         return (f"Tasks of {project} in the memory graph:\n"
                 + "\n".join(f"- {r['name']}, version {r['version']}: {r['title']}"
                             + (f". {r['description']}" if r["description"] else "")
@@ -942,7 +942,9 @@ def show(run, write, *, user: str, project: str, name: str, tool_use_id: str | N
         return unknown(run, project, name)
     found = open_draft(run, row["key"])
     if found is None:
-        return " ".join([f"{row['name']} is at version {row['version']} and has no open draft.",
+        return " ".join([f"{row['name']} is at version {row['version']} and has no open draft. "
+                         "To write a change with the person, load the skill "
+                         "unified-agent-memory:setup and follow \"Change or add a task\".",
                          *full(row["instructions"])])
     calls = (run(CALL, user=user, tool="show_task_draft", tool_use_id=tool_use_id)
              if tool_use_id else [])
@@ -1196,6 +1198,9 @@ def similar(run, write, project: str, vector, session_id: str) -> list[dict]:
                   key=lambda row: -row["score"])[:HINT_LIMIT]
 
 
+TO_CHANGE = "To change its instructions, load the skill unified-agent-memory:setup instead."
+
+
 def render_hint(project: str, rows: list[dict], named: bool = False) -> str:
     """The titles, when to use each task, and how to get the instructions,
     without a step of them."""
@@ -1206,12 +1211,13 @@ def render_hint(project: str, rows: list[dict], named: bool = False) -> str:
         return (f"This prompt mentions a task of {project}:\n{listed}\n"
                 "The team keeps instructions for it. Before you start on that work, call the "
                 f"memory tool run_task(\"{rows[0]['name']}\") and follow what it returns. To show the "
-                f"task or to put it on a schedule, call list_tasks(\"{rows[0]['name']}\") instead.")
+                f"task or to put it on a schedule, call list_tasks(\"{rows[0]['name']}\") instead. "
+                f"{TO_CHANGE}")
     return (f"This prompt may ask for a task of {project}:\n{listed}\n"
             "The team keeps instructions for it. If the request is for that work, call the "
             "memory tool run_task with its name before you start, and follow what it returns. "
             "To show the task or to put it on a schedule, call list_tasks with its name instead. "
-            "Otherwise ignore this.")
+            f"{TO_CHANGE} Otherwise ignore this.")
 
 
 def record_hint(tx, event_id: str, rows: list[dict], via: str) -> None:

@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -60,9 +63,21 @@ def test_the_role_plugin_depends_on_memory_and_reads_it():
         assert "search_learnings" in skill.read_text()
 
 
-@pytest.mark.parametrize("name", ["seed-task", "update-task"])
-def test_only_a_person_starts_a_skill_that_publishes(name):
-    skill = ROOT / "skills" / name / "SKILL.md"
-    assert frontmatter(skill)["disable-model-invocation"] == "true"
-    for path in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]+)", skill.read_text()):
-        assert (ROOT / path).is_file()
+@pytest.mark.parametrize("folder", sorted(PLUGINS.values()), ids=lambda f: f.name or "root")
+def test_the_files_a_skill_names_exist(folder):
+    for skill in (folder / "skills").glob("*/SKILL.md"):
+        for path in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]+)", skill.read_text()):
+            assert (folder / path).is_file(), path
+
+
+def test_the_project_setup_publishes_its_tasks_with_the_memory_plugins_script(tmp_path):
+    """The path between the two plugins, with a stand-in for uv that prints its arguments."""
+    uv = tmp_path / "uv"
+    uv.write_text('#!/bin/sh\necho "$@"\n')
+    uv.chmod(0o755)
+    script = ROLE / "skills" / "setup" / "scripts" / "seed_tasks.py"
+    said = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=30,
+                          env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}",
+                               "UAM_PLUGIN_ROOT": str(ROOT)}).stdout
+    assert str(ROOT / "skills" / "setup" / "scripts" / "seed_task.py") in said
+    assert "renewal-brief.md --if-absent" in said

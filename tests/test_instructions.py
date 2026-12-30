@@ -9,7 +9,7 @@ import tasks
 from conftest import ROOT
 from instructions import SECTION, Edit, Rejected
 
-BUNDLED = tasks.parse_file((ROOT / "plugins" / "renewal-analysis" / "tasks"
+BUNDLED = tasks.parse_file((ROOT / "plugins" / "renewal-analysis" / "skills" / "setup" / "tasks"
                             / "renewal-brief.md").read_text())["instructions"]
 TEXT = ("Prepare the brief.\n\n## Steps\n\n"
         "1. Due soon. List the customers whose terms end by the close of\n"
@@ -350,6 +350,6 @@ def test_comparing_shows_the_teams_rules_as_what_they_are():
         assert edited(*edits, text=before).replace("\n\n", "\n") == after.replace("\n\n", "\n")
 
 
-def test_the_skill_writes_the_section_as_code_knows_it():
-    skill = (ROOT / "skills/update-task/SKILL.md").read_text()
+def test_setup_writes_the_section_as_code_knows_it():
+    skill = (ROOT / "skills/setup/references/change-a-task.md").read_text()
     assert f"     {SECTION}\n     - In the plan" in skill

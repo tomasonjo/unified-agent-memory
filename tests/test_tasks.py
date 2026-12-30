@@ -14,7 +14,7 @@ import tasks
 from conftest import PROJECT, ROOT, beside_prompt, capture
 
 ROLE = ROOT / "plugins" / "renewal-analysis"
-BUNDLED = ROLE / "tasks" / "renewal-brief.md"
+BUNDLED = ROLE / "skills" / "setup" / "tasks" / "renewal-brief.md"
 BRIEF = {"name": "renewal-brief", "title": "weekly renewal brief", "instructions": "1. List renewals."}
 ROWS = [
     {**BRIEF, "key": "p:renewal-brief", "version": 1},
@@ -133,7 +133,7 @@ def test_a_description_is_part_of_the_version(graph):
 def test_the_diff_shows_a_changed_description(graph, tmp_path):
     tasks.publish(graph.session, PROJECT, {**BRIEF, "description": "Use for renewals."})
     file = tmp_path / "renewal-brief.md"
-    script = ROOT / "skills" / "seed-task" / "scripts" / "seed_task.py"
+    script = ROOT / "skills" / "setup" / "scripts" / "seed_task.py"
 
     def run(task, flag):
         file.write_text(tasks.as_file(task))
@@ -227,6 +227,7 @@ def test_a_chat_gets_the_title_and_no_step(graph, attended):
         block = beside_prompt(graph.session, submit("s-chat", "Prepare the weekly renewal brief."))
         assert "- renewal-brief: weekly renewal brief" in block
         assert 'run_task("renewal-brief")' in block and 'list_tasks("renewal-brief")' in block
+        assert "unified-agent-memory:setup" in block
         assert "List renewals" not in block and "Task instructions" not in block
     assert "weekly renewal brief. " not in block
     tasks.publish(graph.session, PROJECT, {**BRIEF, "description": "Use for renewals that come up."})
