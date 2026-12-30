@@ -378,6 +378,15 @@ its title, as in a chat.
 A line can cite its learnings, as `[l12]`, and a notice
 above the instructions says when a cited learning changed.
 
+**To put a task on a schedule,** ask for it in a session in the project's
+folder, or run `/unified-agent-memory:setup`. `list_tasks` shows the tasks in
+the graph. With a name, it shows the task's instructions and three details
+that its file can give: `prompt`, what a run is told below the `Task:` line,
+`schedule`, a suggestion, and `tools`, what a run must be allowed. In the
+desktop app the agent can then create the scheduled task. The person picks
+the time, which stays in the app. A schedule that exists keeps running with
+the version of the instructions that is current at each run.
+
 **`run_task`** does a task in the chat or in a session of its own:
 
 | `where` | what happens |
@@ -460,6 +469,7 @@ first. Each time it runs out of time it adds a line to
 | `search_learnings`, `expand_learning` | find and open learnings, with evidence and history |
 | `revise_learning` | pass on a person's verdict |
 | `show_task_draft`, `decide_task_draft` | show and decide a proposed change to a task |
+| `list_tasks` | list the project's tasks, or show one with its instructions and what a schedule for it needs |
 | `run_task` | do a task on request, in the chat or in the background |
 | `report_run`, `list_questions`, `answer_question` | an unattended run's report and the questions it left |
 | `get-schema`, `read-cypher` | from the [official Neo4j MCP server](https://github.com/neo4j/mcp), pinned to read only |

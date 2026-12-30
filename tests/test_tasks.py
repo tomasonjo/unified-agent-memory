@@ -34,6 +34,9 @@ def test_the_bundled_task_parses_and_the_skill_points_at_it():
     assert found["instructions"].startswith("Prepare the renewal brief")
     assert found["description"].startswith("Use for ")
     assert tasks.parse_file(tasks.as_file(found)) == found
+    assert tasks.saved_prompt(found) == (
+        "Task: renewal-brief\nFor: <name and email of the account executive>")
+    assert found["schedule"] and "report_run" in found["tools"]
     skill = (ROLE / "skills" / "renewal-brief" / "SKILL.md").read_text()
     assert "tasks/renewal-brief.md" in skill
     assert f"Task: {found['name']}\n" in skill
@@ -122,7 +125,7 @@ def test_a_description_is_part_of_the_version(graph):
     assert tasks.publish(graph.session, PROJECT, {**BRIEF, "description": ""}) == 4
     assert not held()["description"]
     assert graph.rows("MATCH (v:TaskVersion) RETURN v.version AS v, v.description AS d ORDER BY v") == [
-        {"v": 1, "d": ""}, {"v": 2, "d": described["description"]},
+        {"v": 1, "d": None}, {"v": 2, "d": described["description"]},
         {"v": 3, "d": described["description"]}]
     with pytest.raises(tasks.Rejected):
         tasks.publish(graph.session, PROJECT, {**BRIEF, "description": "x" * 301})
@@ -143,6 +146,38 @@ def test_the_diff_shows_a_changed_description(graph, tmp_path):
     assert "-description: Use for renewals." in said and "+description: Use for all accounts." in said
     assert "already holds this text" in run(BRIEF, "--diff")
     assert "description: Use for renewals." in run(BRIEF, "--show")
+
+
+@pytest.mark.graph
+def test_the_list_shows_what_a_schedule_needs(graph):
+    def listed(name=None):
+        return tasks.listing(episodes.reader(graph.session), PROJECT, name)
+
+    assert "has no tasks" in listed()
+    found = tasks.parse_file(BUNDLED.read_text())
+    tasks.publish(graph.session, PROJECT, found)
+    tasks.publish(graph.session, PROJECT, {**BRIEF, "name": "other", "title": "other work"})
+    tasks.publish(graph.session, "another-project", {**BRIEF, "name": "elsewhere"})
+    every = listed()
+    assert "- renewal-brief, version 1: weekly renewal brief. Use for" in every
+    assert f"Suggested schedule: {found['schedule']}." in every and "- other, version 1: other work\n" in every
+    assert "elsewhere" not in every and "Due soon" not in every
+    one = listed("renewal-brief")
+    assert f"```\n{tasks.saved_prompt(found)}\n```" in one
+    assert found["schedule"] in one and found["tools"] in one and found["instructions"] in one
+    assert "```\nTask: other\n```" in listed("other") and "Suggested" not in listed("other")
+    assert "It has: other, renewal-brief." in listed("weekly renewal brief")
+    # Looking at a task is no delivery of it.
+    assert graph.value("MATCH (:Task)-[x:INJECTED_AT]->() RETURN count(x)") == 0
+
+
+@pytest.mark.graph
+def test_the_saved_prompt_brings_the_instructions(graph):
+    found = tasks.parse_file(BUNDLED.read_text())
+    tasks.publish(graph.session, PROJECT, found)
+    capture("s-run", "SessionStart", source="startup")
+    prompt = scheduled(tasks.saved_prompt(found), "every-other-tuesday")
+    assert found["instructions"] in beside_prompt(graph.session, submit("s-run", prompt))
 
 
 def submit(session_id: str, prompt: str) -> dict:
@@ -188,7 +223,7 @@ def test_a_chat_gets_the_title_and_no_step(graph, attended):
     for _ in range(2):  # each request that names it, since the first may be long ago
         block = beside_prompt(graph.session, submit("s-chat", "Prepare the weekly renewal brief."))
         assert "- renewal-brief: weekly renewal brief" in block
-        assert 'run_task("renewal-brief")' in block
+        assert 'run_task("renewal-brief")' in block and 'list_tasks("renewal-brief")' in block
         assert "List renewals" not in block and "Task instructions" not in block
     assert "weekly renewal brief. " not in block
     tasks.publish(graph.session, PROJECT, {**BRIEF, "description": "Use for renewals that come up."})

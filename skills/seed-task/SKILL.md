@@ -14,10 +14,15 @@ to the same graph, so publishing here changes what the next run everywhere
 follows.
 
 1. Find the file. Use the path in `$ARGUMENTS`. A task file is Markdown
-   with `name`, `title`, and `description` in its front matter and the
-   instructions as its body. The description says in a sentence or two when
-   to use the task. A chat shows it to the agent beside the title. Ask for
-   the path when none is given.
+   with its front matter and the instructions as its body. Ask for the path
+   when none is given. The front matter has `name` and `title`, and each of
+   these on one line when it applies:
+   - `description`: when to use the task, in a sentence or two. A chat shows
+     it to the agent beside the title.
+   - `prompt`: what a scheduled run has to be told besides the task's name,
+     with the parts that a person fills in as `<...>`.
+   - `schedule`: how often the task makes sense. People pick their own times.
+   - `tools`: what a run must be allowed to use without asking.
 2. Show the person how the file differs from the instructions in the graph:
 
    ```bash

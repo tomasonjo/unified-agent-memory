@@ -60,7 +60,13 @@ load script takes its connection from the memory plugin's settings.
    It stores each bundled task only when the project has none of that
    name, so instructions the team has revised are left alone. Repeat the line it
    prints.
-7. Report the server, the database, and the customer count in two or three
+7. Show what can run on a schedule. Call `list_tasks` and tell the person the
+   tasks by name, what each is for, and its suggested schedule. Offer to show
+   a task's prompt and instructions, and to set up a schedule at the days and
+   times they choose. When they want one, call `list_tasks` with the task's
+   name and follow what it says about setting it up. For the sample data, add
+   `, as of August 21, 2026` to the `For:` line of the brief.
+8. Report the server, the database, and the customer count in two or three
    lines. Mention that the data stops on August 21, 2026, so questions
    about "this quarter" need that date, and that the brief starts with
    `/renewal-analysis:renewal-brief`.

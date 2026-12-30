@@ -69,7 +69,7 @@ TOOL_EVENTS = ("PreToolUse", SUCCESS_EVENT, FAILURE_EVENT)
 OWN_TOOL = re.compile(
     r"^mcp__(?:plugin_unified-agent-memory_)?memory__"
     r"(?:search_episodic|expand_episodic|search_learnings|expand_learning|revise_learning"
-    r"|show_task_draft|decide_task_draft|run_task|report_run|answer_question|list_questions)$")
+    r"|list_tasks|show_task_draft|decide_task_draft|run_task|report_run|answer_question|list_questions)$")
 
 
 def own_tool(name) -> bool:

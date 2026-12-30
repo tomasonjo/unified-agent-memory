@@ -7,13 +7,19 @@ the graph. From then on the graph holds the current instructions, and
 every harness wired to the same store receives them, whichever machine the
 work runs on.
 
-    (:Project)-[:HAS_TASK]->(:Task {key, name, title, instructions, version})
+    (:Project)-[:HAS_TASK]->(:Task {key, name, title, description, instructions, version,
+                                    prompt, schedule, tools})
     (:Task)-[:REPLACES]->(:TaskVersion)-[:REPLACES]->...
     (:Task)-[:INJECTED_AT]->(:SessionEvent)
     (:Task)-[:SUGGESTED_AT {via: 'name' | 'meaning'}]->(:SessionEvent)
     (:Session {scheduled: true} | {on_demand: true})-[:RUN_OF]->(:Task)
     (:Task|TaskVersion|TaskDraft)-[:DISTILLED_FROM]->(:Learning)
     (:Task)-[:HAS_DRAFT]->(:TaskDraft)-[:DECIDED_IN]->(:SessionEvent)
+
+``prompt``, ``schedule``, and ``tools`` are what a person needs to put the
+task on a schedule: what the saved prompt says below its ``Task:`` line, how
+often the task makes sense, and what a run has to be allowed. The schedule
+is a suggestion. The person's own times stay in the app that starts the runs.
 
 A task is not a task pattern. The learning job creates ``TaskPattern``
 nodes from finished work, to group learnings by the kind of work they
@@ -61,14 +67,17 @@ _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 _TASK_LINE = re.compile(r"^[ \t]*Task:[ \t]*(\S.*?)[ \t]*$", re.M)
 
 
-# It stands beside prompts, so it is a sentence or two.
-DESCRIPTION_CHARS = 300
+# What a task file can say in its front matter besides the name and the title,
+# each on one line. The description stands beside prompts, so it is a sentence
+# or two.
+DETAILS = ("description", "prompt", "schedule", "tools")
+DETAIL_CHARS = 300
 
 
 def parse_file(text: str) -> dict:
-    """A task file: ``name``, ``title``, and ``description`` in the front
-    matter, the instructions as the body. The description says when to use
-    the task. A file without one leaves the task's own as it is."""
+    """A task file: ``name``, ``title``, and the ``DETAILS`` in the front
+    matter, the instructions as the body. A detail that the file does not
+    have leaves the task's own as it is."""
     match = _FRONTMATTER.match(text.replace("\r\n", "\n"))
     if not match:
         raise ValueError("a task file starts with a front matter block")
@@ -83,14 +92,14 @@ def parse_file(text: str) -> dict:
     if not instructions:
         raise ValueError("the task has no instructions")
     return {"name": fields["name"], "title": fields.get("title") or fields["name"],
-            **({"description": fields["description"]} if "description" in fields else {}),
+            **{part: fields[part] for part in DETAILS if part in fields},
             "instructions": instructions}
 
 
 def as_file(task: dict) -> str:
     """The task as ``parse_file`` reads it."""
-    described = f"description: {task['description']}\n" if task.get("description") else ""
-    return (f"---\nname: {task['name']}\ntitle: {task['title']}\n{described}---\n\n"
+    details = "".join(f"{part}: {task[part]}\n" for part in DETAILS if task.get(part))
+    return (f"---\nname: {task['name']}\ntitle: {task['title']}\n{details}---\n\n"
             f"{task['instructions']}")
 
 
@@ -98,7 +107,7 @@ def changed(held: dict | None, task: dict) -> bool:
     """Whether publishing ``task`` would change what the graph holds."""
     return held is None or any(
         (held.get(part) or "") != task[part]
-        for part in ("title", "description", "instructions") if task.get(part) is not None)
+        for part in ("title", *DETAILS, "instructions") if task.get(part) is not None)
 
 
 def key(project: str, name: str) -> str:
@@ -113,6 +122,7 @@ ENSURE_SCHEMA = (
 CURRENT = """
 MATCH (p:Task {key: $key})
 RETURN p.name AS name, p.title AS title, p.description AS description,
+       p.prompt AS prompt, p.schedule AS schedule, p.tools AS tools,
        p.instructions AS instructions, p.version AS version
 """
 
@@ -127,7 +137,8 @@ WITH p, p.instructions AS old, p.title AS old_title, p.version AS version
 CALL (p, old, old_title, version) {
   WITH p, old, old_title, version WHERE old IS NOT NULL
   CREATE (v:TaskVersion {key: p.key, name: p.name, title: old_title,
-                              description: coalesce(p.description, ''),
+                              description: p.description, prompt: p.prompt,
+                              schedule: p.schedule, tools: p.tools,
                               version: version, instructions: old,
                               replaced_at: datetime()})
   WITH p, v
@@ -138,6 +149,9 @@ CALL (p, old, old_title, version) {
 }
 SET p.instructions = $instructions, p.title = $title,
     p.description = coalesce($description, p.description),
+    p.prompt = coalesce($prompt, p.prompt),
+    p.schedule = coalesce($schedule, p.schedule),
+    p.tools = coalesce($tools, p.tools),
     p.version = version + CASE WHEN old IS NULL THEN 0 ELSE 1 END,
     p.updated_at = datetime()
 RETURN p.version AS version
@@ -201,7 +215,7 @@ def _publish(tx, project: str, task: dict, by: str | None = None, over: int | No
         return version
     version = tx.run(
         PUBLISH, project=project, key=task_key, name=task["name"], title=task["title"],
-        description=task.get("description"), instructions=task["instructions"],
+        instructions=task["instructions"], **{part: task.get(part) for part in DETAILS},
     ).single()["version"]
     tx.run(KEEP_SOURCES, key=task_key).consume()
     tx.run(LINK_SOURCES, key=task_key, refs=text_of.citations(task["instructions"])).consume()
@@ -223,9 +237,10 @@ def publish(session, project: str, task: dict, by: str | None = None,
     if len(task["instructions"]) > MAX_INSTRUCTION_CHARS:
         raise Rejected("too_long", f"the instructions have {len(task['instructions'])} "
                                    f"characters; the limit is {MAX_INSTRUCTION_CHARS}")
-    if len(task.get("description") or "") > DESCRIPTION_CHARS:
-        raise Rejected("too_long", f"the description has {len(task['description'])} "
-                                   f"characters; the limit is {DESCRIPTION_CHARS}")
+    for part in DETAILS:
+        if len(task.get(part) or "") > DETAIL_CHARS:
+            raise Rejected("too_long", f"the {part} has {len(task[part])} characters; "
+                                       f"the limit is {DETAIL_CHARS}")
     create_schema(session, ENSURE_SCHEMA)
     return session.execute_write(_publish, project, task, by, over)
 
@@ -862,6 +877,63 @@ def unknown(run, project: str, name: str) -> str:
                "publishes the first version of one."))
 
 
+ALL = """
+MATCH (:Project {id: $project})-[:HAS_TASK]->(p:Task)
+RETURN p.name AS name, p.title AS title, p.description AS description,
+       p.schedule AS schedule, p.version AS version
+ORDER BY p.name
+"""
+
+
+# One text for every session in which a person asks for a schedule.
+TO_SCHEDULE = (
+    "To set it up, ask the person for the parts in <> and for the days and times they want, and "
+    "check that no scheduled task does this already. It has to be a scheduled task of the Claude "
+    "desktop app on this computer. A cloud task has neither this plugin nor its database, and a "
+    "timer inside this session ends with the session, so use neither. When you have the app's tool "
+    "create_scheduled_task, show them the prompt and the times, and create it once they agree. Use "
+    "this prompt and add no steps to it. Without that tool, give them the prompt to create it in "
+    "the app: Code tab, Scheduled, New task, this folder. Then have them start it once with Run "
+    "now and allow what it asks for.")
+
+
+def saved_prompt(task: dict) -> str:
+    """What a scheduled task's prompt says so that its runs do ``task``."""
+    return f"Task: {task['name']}" + (f"\n{task['prompt']}" if task.get("prompt") else "")
+
+
+def listing(run, project: str, name: str | None = None) -> str:
+    """What ``list_tasks`` does: the project's tasks, or one of them with its
+    instructions and what a schedule for it needs."""
+    if not name:
+        rows = run(ALL, project=project)
+        if not rows:
+            return (f"Project {project} has no tasks in the memory graph. A project plugin's setup "
+                    "or seed-task publishes them.")
+        return (f"Tasks of {project} in the memory graph:\n"
+                + "\n".join(f"- {r['name']}, version {r['version']}: {r['title']}"
+                            + (f". {r['description']}" if r["description"] else "")
+                            + (f" Suggested schedule: {r['schedule']}." if r["schedule"] else "")
+                            for r in rows)
+                + "\nlist_tasks with a name shows its instructions and the prompt for a schedule.")
+    task = current(run, project, name.strip())
+    if task is None:
+        return unknown(run, project, name)
+    lines = [f"{task['name']}, version {task['version']}, of {project}: {task['title']}"]
+    if task["description"]:
+        lines.append(task["description"])
+    lines += ["", "To run it on a schedule, a scheduled task in this project's folder needs this "
+                  "prompt, with the parts in <> filled in:", "", "```", saved_prompt(task), "```", ""]
+    if task["schedule"]:
+        lines.append(f"Suggested schedule: {task['schedule']}. The person picks their own days and times.")
+    if task["tools"]:
+        lines.append(f"A run has to be allowed, without asking: {task['tools']}.")
+    lines += ["The steps are not part of the prompt. Each run gets the version that is current then.",
+              TO_SCHEDULE, "", "Its instructions, to look at. To do the task, call run_task:", "",
+              task["instructions"]]
+    return "\n".join(lines)
+
+
 def show(run, write, *, user: str, project: str, name: str, tool_use_id: str | None = None) -> str:
     """What ``show_task_draft`` does: the open draft of a task in full, and
     a record that this session was shown it."""
@@ -1134,10 +1206,12 @@ def render_hint(project: str, rows: list[dict], named: bool = False) -> str:
     if named:
         return (f"This prompt mentions a task of {project}:\n{listed}\n"
                 "The team keeps instructions for it. Before you start on that work, call the "
-                f"memory tool run_task(\"{rows[0]['name']}\") and follow what it returns.")
+                f"memory tool run_task(\"{rows[0]['name']}\") and follow what it returns. To show the "
+                f"task or to put it on a schedule, call list_tasks(\"{rows[0]['name']}\") instead.")
     return (f"This prompt may ask for a task of {project}:\n{listed}\n"
             "The team keeps instructions for it. If the request is for that work, call the "
             "memory tool run_task with its name before you start, and follow what it returns. "
+            "To show the task or to put it on a schedule, call list_tasks with its name instead. "
             "Otherwise ignore this.")
 
 

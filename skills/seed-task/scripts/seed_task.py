@@ -5,8 +5,10 @@
 # ///
 """Publish a task's instructions to the memory graph.
 
-A task file is Markdown with ``name``, ``title``, and ``description`` (when
-to use the task) in its front matter and the instructions as its body. ``--show`` prints the instructions the
+A task file is Markdown with ``name`` and ``title`` in its front matter and
+the instructions as its body. The front matter can also say when to use the
+task (``description``) and what a scheduled run needs (``prompt``,
+``schedule``, ``tools``). ``--show`` prints the instructions the
 graph holds for the file's task, as a task file, or the file itself when
 the graph holds none. ``--diff`` shows how the text in the
 graph differs from the file. ``--publish`` stores the file as the current
@@ -62,7 +64,7 @@ def main() -> int:
                 print(tasks.as_file(held or task))
                 return 0
             if args.diff:
-                # The whole file, since the title and the description are published too.
+                # The whole file, since its front matter is published too.
                 old = tasks.as_file(held) if held else ""
                 new = tasks.as_file({**(held or {}), **task})
                 diff = difflib.unified_diff(old.splitlines(), new.splitlines(),

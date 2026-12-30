@@ -85,8 +85,10 @@ this prompt. Without the `Task:` line, the scheduled task's own name has to
 be `renewal-brief`. When the line gives a name that the project has no task
 for, the run gets no instructions and reports the problem.
 
-A plugin cannot ship the schedule. Each person creates their own task in
-the Claude desktop app. A run in the default permission mode stops at the
+A plugin cannot ship the schedule. Each person has their own scheduled task
+in the Claude desktop app, at the times they choose. `setup` offers to create
+it, and so does any session in the project folder that is asked to put the
+renewal brief on a schedule. A run in the default permission mode stops at the
 first call of each tool and waits for an answer. The brief calls
 `search_learnings` on the memory server, `get-schema` and `read-cypher` on
 the `sales` server, and writes one file under `briefs/`. Start the task

@@ -33,6 +33,8 @@ the agent calls when it wants more than it was given. It announces:
   decision out. The server establishes from the captured record, or from
   a form of its own, that a person approved that draft; an unattended run,
   a subagent, and a text the agent read cannot (``hooks/tasks.py``).
+- ``list_tasks``, which lists the project's tasks, or shows one with its
+  instructions and what a scheduled run of it needs.
 - ``run_task``, which returns a task's current instructions for the agent to
   follow in the chat, or starts a run of the task in a session of its own
   (``hooks/runs.py``).
@@ -391,6 +393,18 @@ async def show_task_draft(
     return await _call(lambda run, write: tasks.show(
         run, write, user=user_id(), project=default_project(), name=task,
         tool_use_id=_tool_use_id(ctx)))
+
+
+@mcp.tool()
+async def list_tasks(task: str | None = None) -> str:
+    """The project's tasks in the memory graph: recurring work whose
+    instructions the team keeps there. Without task, their names and what
+    each is for. With a task's exact name, its instructions, the prompt that
+    a scheduled task needs to run it, a suggested schedule, and the tools a
+    run must be allowed. Use it when the person asks which tasks there are,
+    wants to see one, or wants one on a schedule. It only shows them:
+    run_task does the work."""
+    return await _call(lambda run, write: tasks.listing(run, default_project(), task))
 
 
 @mcp.tool()

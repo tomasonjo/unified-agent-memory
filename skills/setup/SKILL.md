@@ -58,10 +58,19 @@ file themselves.
      settings first: `mcp__plugin_unified-agent-memory_memory`. Say which
      rule it is and add it only when the person agrees. One run started by
      hand shows whether anything else still asks.
-6. When this session has no captured events but the connection works, the
+6. Tasks on a schedule are optional too. Call `list_tasks` and show the
+   person the project's tasks by name, with what each is for and its
+   suggested schedule. When there are none, say that a project plugin's
+   setup or `seed-task` publishes them, and go on. For a task they ask about,
+   call `list_tasks` with its name and show them the prompt and, if they want
+   to read them, the instructions. When they want it on a schedule, follow
+   what the tool says about setting it up. The suggested schedule is only a
+   start: ask which days and times suit them. One task can have several
+   schedules, such as one for each person it is for.
+7. When this session has no captured events but the connection works, the
    hooks started before the settings were right. Ask the person to start a
    new session and run this skill once more.
-7. Report what works in three or four lines. Then offer the project plugin
+8. Report what works in three or four lines. Then offer the project plugin
    once: `claude plugin install renewal-analysis@uam` adds the sales data
    connection and the renewal brief that the book's examples use, and its
    own `setup` skill loads the sample data. Install it only when the

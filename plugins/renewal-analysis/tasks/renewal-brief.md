@@ -2,6 +2,9 @@
 name: renewal-brief
 title: weekly renewal brief
 description: Use for an account executive's upcoming renewals. It lists whose terms end soon, what puts them at risk, and whom to contact first.
+prompt: For: <name and email of the account executive>
+schedule: weekly, on Monday before work starts
+tools: search_learnings and report_run on the memory server, get-schema and read-cypher on the sales server, and writing a file in briefs/
 ---
 
 Prepare the renewal brief for the account executive and the date in the
